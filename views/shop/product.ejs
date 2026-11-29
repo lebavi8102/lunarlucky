@@ -35,9 +35,9 @@
         <% if (save) { %><del><%= money(product.compare_price) %></del><span class="save">Tiết kiệm <%= save %>%</span><% } %>
       </div>
       <% if (rating) { %>
-      <a class="pdp-rating" href="#pr-reviews" aria-label="<%= String(rating.avg).replace('.', ',') %> trên 5 sao, <%= rating.count %> đánh giá">
+      <a class="pdp-rating" href="#pr-reviews" aria-label="<%= rating.avg.toFixed(1) %> trên 5 sao, <%= rating.count %> đánh giá">
         <span class="stars-bar" aria-hidden="true"><span style="width:<%= Math.round(rating.avg / 5 * 100) %>%">★★★★★</span>★★★★★</span>
-        <b><%= String(rating.avg).replace('.', ',') %></b><span class="muted">· <%= rating.count %> đánh giá</span>
+        <span class="pdp-rating-text"><b><%= rating.avg.toFixed(1) %></b> · <%= rating.count %> đánh giá</span>
       </a>
       <% } %>
       <% const freeShip = Number(s.free_ship_threshold) || 0;
@@ -146,8 +146,20 @@
 
   <% if (reviews && reviews.length) { %>
   <section class="section-tight" style="border-top:1px solid var(--line)" aria-labelledby="pr-reviews">
-    <div class="section-head"><div class="stack"><span class="eyebrow"><%= rating ? `Đánh giá từ khách đã mua · ★ ${String(rating.avg).replace('.', ',')}/5 (${rating.count})` : 'Ảnh thật lúc giao' %></span><h2 class="h2" id="pr-reviews">Khách đã nhận <em><%= product.name %></em></h2></div></div>
-    <%- include('../partials/reviews', { reviews }) %>
+    <div class="section-head"><div class="stack">
+      <span class="eyebrow">Đánh giá khách hàng</span>
+      <h2 class="h2" id="pr-reviews"><% if (moreReviews.length) { %>Khách của <em>Lunar</em> nói gì<% } else { %>Khách đã nhận <em><%= product.name %></em><% } %></h2>
+    </div></div>
+    <% if (rating) { %>
+    <div class="rating-summary">
+      <p class="rating-score"><b><%= rating.avg.toFixed(1) %></b><span>/5</span></p>
+      <div>
+        <span class="stars-bar stars-lg" aria-hidden="true"><span style="width:<%= Math.round(rating.avg / 5 * 100) %>%">★★★★★</span>★★★★★</span>
+        <p class="rating-count"><%= rating.count %> lượt nhận xét cho <%= product.name %></p>
+      </div>
+    </div>
+    <% } %>
+    <%- include('../partials/reviews', { reviews: reviews.concat(moreReviews), layout: 'pdp' }) %>
   </section>
   <% } %>
 

@@ -1,17 +1,37 @@
-<%# Đánh giá thật của khách (chỉ bản đã duyệt). Tham số: reviews (mảng), showProduct (hiện tên giỏ — dùng ở trang chủ) %>
-<% if (reviews && reviews.length) { %>
-<div class="review-grid">
+<%# Đánh giá của khách (chỉ bản đã duyệt). Tham số: reviews (mảng), layout ('pdp' = 3 thẻ dàn ngang, điện thoại vuốt) %>
+<% if (reviews && reviews.length) {
+  // Nhãn nguồn hiện cho khách, theo trường "Nguồn lời khen" trong admin (nguồn "Khác" không gắn nhãn)
+  const SOURCE_TAG = { customer: 'Gửi qua link đánh giá', zalo: 'Nhắn qua Zalo', messenger: 'Nhắn qua Fanpage', telegram: 'Ảnh lúc giao' };
+  // Chữ cái đầu của TÊN GỌI: bỏ xưng hô và phần địa danh, lấy chữ cuối ("Chị Thu Hằng · Cầu Giấy" → H)
+  const initial = (full) => {
+    const words = String(full || '').split('·')[0].replace(/[^\p{L}\s]/gu, ' ').trim().split(/\s+/).filter(Boolean);
+    const named = words.length > 1 && /^(anh|chị|cô|chú|bác|em|ông|bà)$/i.test(words[0]) ? words.slice(1) : words;
+    const pick = /^khách$/i.test(named[0] || '') && named.length < 3 ? named[0] : named[named.length - 1];
+    return (pick || 'K').charAt(0).toLocaleUpperCase('vi');
+  };
+  const pdp = locals.layout === 'pdp'; %>
+<div class="review-grid<%= pdp ? ' review-grid-pdp' : '' %>"<% if (pdp) { %> style="--review-cols:<%= Math.min(3, reviews.length) %>"<% } %>>
   <% reviews.forEach(r => { %>
-  <figure class="review-card<%= r.image_id ? '' : ' review-text' %>">
+  <figure class="review-card">
     <% if (r.image_id) { %><img src="<%= img(r.image_id) %>" alt="Lunar Lucky giao quà cho <%= r.customer_name %>" loading="lazy" width="400" height="500"><% } %>
     <figcaption>
-      <% if (r.rating) { %><span class="review-stars" aria-label="<%= r.rating %> trên 5 sao"><%= '★'.repeat(r.rating) %><span><%= '★'.repeat(5 - r.rating) %></span></span><% } %>
-      <% if (r.content) { %><blockquote>“<%= r.content %>”</blockquote><% } %>
-      <span class="review-who">
-        <span class="small muted">— <%= r.customer_name %></span>
-        <% if (r.verified) { %><span class="review-verified" title="Đánh giá gắn với một đơn hàng đã giao"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"/></svg>Đã mua</span><% } %>
+      <span class="review-top">
+        <span class="review-mark" aria-hidden="true">“</span>
+        <% if (r.product_name && r.product_active) { %><a class="review-product" href="/san-pham/<%= r.product_slug %>"><%= r.product_name %></a>
+        <% } else { %><span class="review-product"><%= r.product_name || 'Khách hàng Lunar Lucky' %></span><% } %>
       </span>
-      <% if (locals.showProduct && r.product_slug) { %><a class="review-product small" href="/san-pham/<%= r.product_slug %>"><%= r.product_name %></a><% } %>
+      <% if (r.rating) { %><span class="review-stars" role="img" aria-label="<%= r.rating %> trên 5 sao"><%= '★'.repeat(r.rating) %><span><%= '★'.repeat(5 - r.rating) %></span></span><% } %>
+      <% if (r.content) { %><blockquote><%= r.content %></blockquote><% } %>
+      <span class="review-who">
+        <span class="review-avatar" aria-hidden="true"><%= initial(r.customer_name) %></span>
+        <span class="review-meta">
+          <b class="review-name"><%= r.customer_name %></b>
+          <span class="review-tags">
+            <% if (SOURCE_TAG[r.source]) { %><span class="review-source"><%= SOURCE_TAG[r.source] %></span><% } %>
+            <% if (r.verified) { %><span class="review-verified" title="Đánh giá gắn với một đơn hàng đã giao"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"/></svg>Đã mua</span><% } %>
+          </span>
+        </span>
+      </span>
     </figcaption>
   </figure>
   <% }) %>

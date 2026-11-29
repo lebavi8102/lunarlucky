@@ -178,6 +178,10 @@ router.get('/san-pham/:slug', async (req, res, next) => {
     testimonials.listActive({ productId: product.id, limit: 6, textOk: true }),
     testimonials.ratingSummary(product.id),
   ]);
+  // Giỏ mới có 1–2 đánh giá → thêm đánh giá giỏ khác cho đủ 3 thẻ (đổi tiêu đề; điểm sao + dữ liệu Google vẫn chỉ tính giỏ này)
+  const moreReviews = reviews.length && reviews.length < 3
+    ? await testimonials.listActive({ limit: 3 - reviews.length, textOk: true, excludeIds: reviews.map((r) => r.id) })
+    : [];
 
   res.locals.seo.title = product.seo_title || `${product.name} · Giỏ quà Tết cao cấp | Lunar Lucky`;
   res.locals.seo.description = product.seo_desc || product.short_desc || truncate(product.description, 160);
@@ -219,7 +223,7 @@ router.get('/san-pham/:slug', async (req, res, next) => {
   res.locals.track.events.push({ name: 'view_item', value: product.price, items: [{ item_id: product.id, item_name: product.name, price: product.price, quantity: 1 }] });
   res.render('shop/product', {
     product, category, related, gallery,
-    reviews, rating,
+    reviews, moreReviews, rating,
     earliest: todayVN(Number(res.locals.s.min_delivery_days) || 1),
     contents: lines(product.contents).map(require('../lib/bang-gia').chuanTenMon), // ghi giống catalogue
     giaSi: require('../lib/bang-gia').giaSoLuong(product.slug), // giá theo số lượng (catalogue doanh nghiệp)

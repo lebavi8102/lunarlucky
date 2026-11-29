@@ -88,13 +88,14 @@ async function fromTelegram(msg) {
 }
 
 /** Đánh giá đang hiển thị. Kèm tên/slug giỏ và cờ "Đã mua" (gắn với một đơn có thật). proof_note KHÔNG bao giờ lấy ra. */
-async function listActive({ productId, limit = 8, textOk = false } = {}) {
+async function listActive({ productId, limit = 8, textOk = false, excludeIds = [] } = {}) {
   const rows = await db('testimonials as t')
     .leftJoin('products as p', 'p.id', 't.product_id')
     .leftJoin('orders as o', 'o.code', 't.order_code')
     .select('t.id', 't.customer_name', 't.content', 't.image_id', 't.product_id', 't.rating', 't.source', 't.created_at',
-      'p.name as product_name', 'p.slug as product_slug', 'o.id as order_id')
+      'p.name as product_name', 'p.slug as product_slug', 'p.is_active as product_active', 'o.id as order_id')
     .where('t.is_active', true)
+    .modify((q) => excludeIds.length && q.whereNotIn('t.id', excludeIds))
     .modify((q) => (textOk ? q.andWhere((w) => w.whereNotNull('t.image_id').orWhereNotNull('t.content')) : q.whereNotNull('t.image_id')))
     .modify((q) => productId && q.andWhere('t.product_id', productId))
     .orderBy([{ column: 't.sort', order: 'desc' }, { column: 't.id', order: 'desc' }])

@@ -945,10 +945,10 @@ ul, ol { margin: 0; padding: 0; }
 .pay-steps { margin: 0 0 10px; padding-left: 20px; display: grid; gap: 4px; line-height: 1.5; }
 .review-grid { display: grid; gap: var(--space-4); grid-template-columns: repeat(2, 1fr); }
 @media (min-width: 960px) { .review-grid { grid-template-columns: repeat(4, 1fr); } }
-.review-card { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; display: grid; }
+.review-card { margin: 0; background: #fff; border: 1px solid #e8dfd1; border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 1px 2px rgba(59, 10, 16, .05), 0 10px 28px rgba(59, 10, 16, .08); }
 .review-card img { width: 100%; aspect-ratio: 4/5; object-fit: cover; background: var(--cream-200); }
-.review-card figcaption { padding: 12px 14px 14px; display: grid; gap: 6px; }
-.review-card blockquote { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ink-700); }
+.review-card figcaption { padding: 14px 14px 16px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+.review-card blockquote { margin: 0; font-size: 16px; line-height: 1.65; color: var(--ink-900); overflow-wrap: anywhere; }
 .ship-promise { display: flex; gap: 10px; align-items: flex-start; margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--cream-100); font-size: 14px; line-height: 1.5; color: var(--ink-700); }
 .ship-promise .icon { color: var(--lacquer-700); margin-top: 3px; flex: none; }
 .coupon-box { margin: 4px 0 12px; }
@@ -1145,19 +1145,39 @@ body.has-buy-bar .ai-fab { bottom: 88px; }
 .staff-adjust .input { min-height: 40px; }
 
 /* Đánh giá khách: sao, thẻ không ảnh, chọn sao */
-.review-stars { display: block; color: var(--gold-600, #b8862f); letter-spacing: 2px; font-size: 15px; margin-bottom: 4px; }
-.review-stars span { color: var(--line, #e6ddd0); }
-.review-card.review-text { display: flex; align-items: center; padding: 20px; background: var(--cream-50, #fbf7f0); }
+.review-stars { display: block; color: #c89b3c; letter-spacing: 2px; font-size: 17px; line-height: 1; }
+.review-stars span { color: #e8dfd1; }
 /* Đánh giá chuẩn bán hàng (29/11/2026) */
-.review-who { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.review-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.review-mark { font-family: var(--font-display); font-size: 54px; line-height: .9; height: 30px; color: #c89b3c; opacity: .65; }
+.review-product { font-size: 12px; font-weight: 600; line-height: 1.4; text-align: right; color: var(--lacquer-700); background: var(--cream-100); border: 1px solid #e8dfd1; border-radius: 999px; padding: 3px 10px; text-decoration: none; }
+a.review-product:hover { text-decoration: underline; }
+.review-who { display: flex; align-items: center; gap: 10px; margin-top: auto; padding-top: 10px; border-top: 1px solid #f1ebe1; }
+.review-avatar { flex: none; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--cream-100); border: 1px solid #e8dfd1; color: var(--lacquer-700); font-weight: 700; font-size: 16px; }
+.review-meta { display: grid; gap: 3px; min-width: 0; }
+.review-name { font-size: 14px; font-weight: 700; color: var(--ink-900); }
+.review-tags { display: flex; flex-wrap: wrap; gap: 4px 6px; }
+.review-source { font-size: 12px; color: var(--ink-700); background: var(--cream-100); border-radius: 999px; padding: 2px 8px; }
 .review-verified { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 600; color: #2f7a4b; background: #e9f5ee; border-radius: 999px; padding: 2px 8px 2px 6px; }
 .review-verified .icon { width: 13px; height: 13px; stroke-width: 2.5; }
-.review-product { color: var(--red-700, #8c1218); font-weight: 600; text-decoration: none; }
-.review-product:hover { text-decoration: underline; }
+/* Trang giỏ quà: tối đa 3 cột dàn đều full ngang; điện thoại vuốt ngang */
+.review-grid.review-grid-pdp { grid-template-columns: repeat(var(--review-cols, 3), minmax(0, 1fr)); }
+@media (max-width: 759px) {
+  .review-grid.review-grid-pdp { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; margin-inline: -16px; padding: 4px 16px 18px; scroll-padding-inline: 16px; scrollbar-width: none; }
+  .review-grid-pdp > .review-card { flex: 0 0 84%; scroll-snap-align: start; }
+  .review-grid-pdp > .review-card:only-child { flex-basis: 100%; }
+}
+.rating-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; margin: calc(-1 * var(--space-5)) 0 var(--space-5); padding: 16px 22px; background: #fff; border: 1px solid #e8dfd1; border-radius: 16px; width: fit-content; max-width: 100%; box-shadow: 0 6px 18px rgba(59, 10, 16, .06); }
+.rating-score { margin: 0; color: var(--lacquer-700); font-family: var(--font-display); line-height: 1; }
+.rating-score b { font-size: 52px; font-weight: 700; font-variant-numeric: lining-nums; }
+.rating-score span { font-size: 24px; color: var(--ink-500); }
+.rating-count { margin: 6px 0 0; font-size: 14px; color: var(--ink-700); }
 .pdp-rating { display: inline-flex; align-items: center; gap: 8px; margin: 2px 0 6px; color: var(--ink-900, #2a1a12); text-decoration: none; font-size: 15px; min-height: 32px; }
-.pdp-rating:hover b { text-decoration: underline; }
-.stars-bar { position: relative; display: inline-block; color: var(--line, #e6ddd0); letter-spacing: 2px; font-size: 16px; line-height: 1; }
-.stars-bar > span { position: absolute; inset: 0 auto 0 0; overflow: hidden; white-space: nowrap; color: var(--gold-600, #b8862f); }
+.pdp-rating-text { text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.pdp-rating:hover .pdp-rating-text, .pdp-rating:focus-visible .pdp-rating-text { text-decoration: underline; text-decoration-color: #c89b3c; }
+.stars-bar { position: relative; display: inline-block; color: #e8dfd1; letter-spacing: 2px; font-size: 18px; line-height: 1; }
+.stars-bar > span { position: absolute; inset: 0 auto 0 0; overflow: hidden; white-space: nowrap; color: #c89b3c; }
+.stars-bar.stars-lg { font-size: 30px; }
 .clients-section { background: var(--cream-50, #fbf7f0); }
 .client-grid { display: grid; gap: var(--space-4); grid-template-columns: 1fr; }
 @media (min-width: 720px) { .client-grid { grid-template-columns: repeat(2, 1fr); } }
