@@ -1704,3 +1704,14 @@ a.review-product:hover { text-decoration: underline; }
 }
 .support-toggle .support-icon-close, .support-toggle[aria-expanded="true"] .support-icon-chat { display: none; }
 .support-toggle[aria-expanded="true"] .support-icon-close { display: inline-block; }
+
+/* Trang sản phẩm, điện thoại: màn đầu thấy được tên + giá (kiểm tra 29/11/2026) */
+@media (max-width: 767px) {
+  .pdp-crumbs { flex-wrap: nowrap; overflow: hidden; white-space: nowrap; }
+  .pdp-crumbs li:last-child { display: none; } /* tên giỏ đã có ngay bên dưới */
+  .pdp-crumbs li:nth-last-child(2)::after { content: none; }
+  .pdp .gallery-main { width: min(100%, calc(40vh * 0.8)); width: min(100%, calc(40svh * 0.8)); }
+  .pdp .thumbs { margin-top: 10px; padding-bottom: 0; scrollbar-width: none; }
+  .pdp .thumbs::-webkit-scrollbar { display: none; }
+  .pdp .thumbs button { width: 48px; height: 60px; }
+}

@@ -386,7 +386,7 @@
     });
   }
 
-  /* Trang sản phẩm (điện thoại): hiện thanh "Mua ngay" khi nút mua đã cuộn khỏi màn hình */
+  /* Trang sản phẩm (điện thoại): hiện thanh "Mua ngay" (kèm giá) mỗi khi nút mua chính không nằm trên màn hình — kể cả lúc vừa mở trang */
   const buyBar = $('[data-buy-bar]');
   const buyMain = $('#buy-form button[name=buy_now]'); // nút mua chính
   if (buyBar && buyMain) {
@@ -394,7 +394,8 @@
     let ticking = false;
     const syncBuyBar = () => {
       ticking = false;
-      const show = buyMain.getBoundingClientRect().bottom < 0; // nút mua chính đã cuộn khỏi màn hình (lên phía trên) → hiện thanh; nút hiện lại → ẩn
+      const r = buyMain.getBoundingClientRect(); // nút còn ở dưới (kể cả phần bị thanh 72px che) hoặc đã trôi lên trên → hiện thanh
+      const show = matchMedia('(max-width: 959px)').matches && (r.bottom < 0 || r.top > innerHeight - 72);
       if (buyBar.classList.contains('show') === show) return;
       buyBar.classList.toggle('show', show);
       buyBar.setAttribute('aria-hidden', String(!show));
