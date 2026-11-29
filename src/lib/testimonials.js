@@ -87,13 +87,34 @@ async function fromTelegram(msg) {
   ].join('\n');
 }
 
+/** Đánh giá đang hiển thị. Kèm tên/slug giỏ và cờ "Đã mua" (gắn với một đơn có thật). proof_note KHÔNG bao giờ lấy ra. */
 async function listActive({ productId, limit = 8, textOk = false } = {}) {
-  return db('testimonials')
-    .where({ is_active: true })
-    .modify((q) => (textOk ? q.andWhere((w) => w.whereNotNull('image_id').orWhereNotNull('content')) : q.whereNotNull('image_id')))
-    .modify((q) => productId && q.andWhere({ product_id: productId }))
-    .orderBy([{ column: 'sort', order: 'desc' }, { column: 'id', order: 'desc' }])
+  const rows = await db('testimonials as t')
+    .leftJoin('products as p', 'p.id', 't.product_id')
+    .leftJoin('orders as o', 'o.code', 't.order_code')
+    .select('t.id', 't.customer_name', 't.content', 't.image_id', 't.product_id', 't.rating', 't.source', 't.created_at',
+      'p.name as product_name', 'p.slug as product_slug', 'o.id as order_id')
+    .where('t.is_active', true)
+    .modify((q) => (textOk ? q.andWhere((w) => w.whereNotNull('t.image_id').orWhereNotNull('t.content')) : q.whereNotNull('t.image_id')))
+    .modify((q) => productId && q.andWhere('t.product_id', productId))
+    .orderBy([{ column: 't.sort', order: 'desc' }, { column: 't.id', order: 'desc' }])
     .limit(limit);
+  return rows.map(({ order_id: oid, ...r }) => ({ ...r, verified: Boolean(oid) }));
 }
 
-module.exports = { fromTelegram, listActive, displayName, findOrderByPhone, PHONE_IN_TEXT };
+/** Tóm tắt sao của một giỏ: chỉ tính đánh giá đang hiển thị có chấm sao. null khi chưa có. */
+async function ratingSummary(productId) {
+  const r = await db('testimonials').where({ is_active: true, product_id: productId }).whereNotNull('rating').where('rating', '>', 0)
+    .avg({ avg: 'rating' }).count({ n: '*' }).first();
+  const n = Number(r && r.n) || 0;
+  return n ? { count: n, avg: Math.round(Number(r.avg) * 10) / 10 } : null;
+}
+
+/** "Doanh nghiệp đã tin chọn": chỉ những doanh nghiệp đã đồng ý đăng. */
+async function businessClients(limit = 12) {
+  return db('business_clients').where({ is_active: true })
+    .select('id', 'name', 'logo_id', 'baskets', 'quote', 'person', 'image_id')
+    .orderBy([{ column: 'sort', order: 'desc' }, { column: 'id', order: 'desc' }]).limit(limit);
+}
+
+module.exports = { fromTelegram, listActive, ratingSummary, businessClients, displayName, findOrderByPhone, PHONE_IN_TEXT };

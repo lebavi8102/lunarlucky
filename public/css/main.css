@@ -1148,6 +1148,27 @@ body.has-buy-bar .ai-fab { bottom: 88px; }
 .review-stars { display: block; color: var(--gold-600, #b8862f); letter-spacing: 2px; font-size: 15px; margin-bottom: 4px; }
 .review-stars span { color: var(--line, #e6ddd0); }
 .review-card.review-text { display: flex; align-items: center; padding: 20px; background: var(--cream-50, #fbf7f0); }
+/* Đánh giá chuẩn bán hàng (29/11/2026) */
+.review-who { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.review-verified { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 600; color: #2f7a4b; background: #e9f5ee; border-radius: 999px; padding: 2px 8px 2px 6px; }
+.review-verified .icon { width: 13px; height: 13px; stroke-width: 2.5; }
+.review-product { color: var(--red-700, #8c1218); font-weight: 600; text-decoration: none; }
+.review-product:hover { text-decoration: underline; }
+.pdp-rating { display: inline-flex; align-items: center; gap: 8px; margin: 2px 0 6px; color: var(--ink-900, #2a1a12); text-decoration: none; font-size: 15px; min-height: 32px; }
+.pdp-rating:hover b { text-decoration: underline; }
+.stars-bar { position: relative; display: inline-block; color: var(--line, #e6ddd0); letter-spacing: 2px; font-size: 16px; line-height: 1; }
+.stars-bar > span { position: absolute; inset: 0 auto 0 0; overflow: hidden; white-space: nowrap; color: var(--gold-600, #b8862f); }
+.clients-section { background: var(--cream-50, #fbf7f0); }
+.client-grid { display: grid; gap: var(--space-4); grid-template-columns: 1fr; }
+@media (min-width: 720px) { .client-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 1024px) { .client-grid { grid-template-columns: repeat(3, 1fr); } }
+.client-card { margin: 0; background: var(--surface, #fff); border: 1px solid var(--line, #e6ddd0); border-radius: 14px; padding: 18px; display: grid; gap: 10px; align-content: start; }
+.client-top { display: flex; align-items: center; gap: 12px; }
+.client-logo { width: auto; max-width: 120px; height: 48px; object-fit: contain; }
+.client-name { display: grid; gap: 2px; }
+.client-name b { font-size: 16px; color: var(--ink-900, #2a1a12); }
+.client-card blockquote { margin: 0; font-size: 15px; line-height: 1.55; color: var(--ink-700, #4a3a30); }
+.client-photo { width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 10px; background: var(--cream-200, #f3eadb); }
 .star-pick { display: inline-flex; flex-direction: row-reverse; gap: 4px; }
 .star-pick input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .star-pick label { font-size: 34px; line-height: 1; color: var(--line, #e6ddd0); cursor: pointer; padding: 2px; }

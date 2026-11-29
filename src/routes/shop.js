@@ -150,13 +150,15 @@ router.get('/bo-suu-tap/:slug', async (req, res, next) => {
   const sent = category.slug === 'qua-doanh-nghiep' && req.query['da-gui'] === '1';
   if (sent) res.locals.track.events.push({ name: 'generate_lead', value: 0 }); // gửi yêu cầu báo giá từ trang bộ sưu tập DN
   let bang = null;
+  let clients = [];
   if (category.slug === 'qua-doanh-nghiep') {
+    clients = await testimonials.businessClients(); // "Doanh nghiệp đã tin chọn" — chỉ doanh nghiệp đã đồng ý đăng
     // Trang doanh nghiệp duy nhất (đã gộp /qua-tang-doanh-nghiep vào đây 23/11/2026). Bảng giá công khai đã bỏ theo yêu cầu chủ shop 25/11/2026
     res.locals.seo.title = 'Quà Tết doanh nghiệp 2027 · Báo giá theo số lượng, in logo | Lunar Lucky';
     res.locals.seo.description = 'Giỏ quà Tết doanh nghiệp 2027: báo giá theo số lượng trong 24 giờ, catalogue gửi qua Zalo, in logo doanh nghiệp, giao theo danh sách người nhận.';
   }
   const quoteError = category.slug === 'qua-doanh-nghiep' && req.query.loi === '1';
-  res.render('shop/collection', { ...data, category, sent, bang, quoteError, sorts: Object.keys(SORTS) });
+  res.render('shop/collection', { ...data, category, sent, bang, clients, quoteError, sorts: Object.keys(SORTS) });
 });
 
 router.get('/san-pham/:slug', async (req, res, next) => {
@@ -172,6 +174,10 @@ router.get('/san-pham/:slug', async (req, res, next) => {
   ]);
   const gallery = [product.image_id, ...parseJson(product.gallery, [])].filter(Boolean);
   const url = `${res.locals.siteUrl}/san-pham/${product.slug}`;
+  const [reviews, rating] = await Promise.all([
+    testimonials.listActive({ productId: product.id, limit: 6, textOk: true }),
+    testimonials.ratingSummary(product.id),
+  ]);
 
   res.locals.seo.title = product.seo_title || `${product.name} · Giỏ quà Tết cao cấp | Lunar Lucky`;
   res.locals.seo.description = product.seo_desc || product.short_desc || truncate(product.description, 160);
@@ -194,6 +200,16 @@ router.get('/san-pham/:slug', async (req, res, next) => {
       availability: product.stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
       itemCondition: 'https://schema.org/NewCondition',
     },
+    // Chỉ khai báo sao khi có đánh giá thật đang hiển thị trên trang (Google yêu cầu khớp nội dung nhìn thấy)
+    ...(rating ? {
+      aggregateRating: { '@type': 'AggregateRating', ratingValue: rating.avg, reviewCount: rating.count, bestRating: 5, worstRating: 1 },
+      review: reviews.filter((r) => r.rating && r.content).slice(0, 3).map((r) => ({
+        '@type': 'Review',
+        reviewRating: { '@type': 'Rating', ratingValue: r.rating, bestRating: 5 },
+        author: { '@type': 'Person', name: String(r.customer_name).split('·')[0].trim() },
+        reviewBody: r.content,
+      })),
+    } : {}),
   });
   const crumbs = [['Bộ sưu tập', '/bo-suu-tap']];
   if (category) crumbs.push([category.name, `/bo-suu-tap/${category.slug}`]);
@@ -203,7 +219,7 @@ router.get('/san-pham/:slug', async (req, res, next) => {
   res.locals.track.events.push({ name: 'view_item', value: product.price, items: [{ item_id: product.id, item_name: product.name, price: product.price, quantity: 1 }] });
   res.render('shop/product', {
     product, category, related, gallery,
-    reviews: await testimonials.listActive({ productId: product.id, limit: 6, textOk: true }),
+    reviews, rating,
     earliest: todayVN(Number(res.locals.s.min_delivery_days) || 1),
     contents: lines(product.contents).map(require('../lib/bang-gia').chuanTenMon), // ghi giống catalogue
     giaSi: require('../lib/bang-gia').giaSoLuong(product.slug), // giá theo số lượng (catalogue doanh nghiệp)

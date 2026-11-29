@@ -148,6 +148,26 @@
   </div>
 </section>
 <% } %>
+<% if (isB2b && locals.clients && clients.length) { %>
+<section class="section clients-section" aria-labelledby="clients-title">
+  <div class="container">
+    <div class="section-head center"><span class="eyebrow center">Khách hàng doanh nghiệp</span><h2 class="h2" id="clients-title">Doanh nghiệp <em>đã tin chọn</em></h2></div>
+    <div class="client-grid">
+      <% clients.forEach(c => { %>
+      <figure class="client-card">
+        <div class="client-top">
+          <% if (c.logo_id) { %><img class="client-logo" src="<%= img(c.logo_id) %>" alt="Logo <%= c.name %>" loading="lazy" width="120" height="60"><% } %>
+          <div class="client-name"><b><%= c.name %></b><% if (c.baskets) { %><span class="small muted"><%= c.baskets %> giỏ quà Tết</span><% } %></div>
+        </div>
+        <% if (c.quote) { %><blockquote>“<%= c.quote %>”</blockquote><% } %>
+        <% if (c.person) { %><figcaption class="small muted">— <%= c.person %></figcaption><% } %>
+        <% if (c.image_id) { %><img class="client-photo" src="<%= img(c.image_id) %>" alt="Giỏ quà Lunar Lucky giao cho <%= c.name %>" loading="lazy" width="400" height="300"><% } %>
+      </figure>
+      <% }) %>
+    </div>
+  </div>
+</section>
+<% } %>
 <% if (isB2b) { %>
 <section class="section milestones-section" id="quy-trinh">
   <div class="ms-bg" aria-hidden="true"><img src="/img/b2b-so-luong-1600.webp" alt="" width="1600" height="900" loading="lazy" decoding="async"></div>

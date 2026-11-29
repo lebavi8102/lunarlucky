@@ -1,4 +1,4 @@
-<%# Ảnh khách đã nhận quà. Tham số: reviews (mảng), heading (tùy chọn) %>
+<%# Đánh giá thật của khách (chỉ bản đã duyệt). Tham số: reviews (mảng), showProduct (hiện tên giỏ — dùng ở trang chủ) %>
 <% if (reviews && reviews.length) { %>
 <div class="review-grid">
   <% reviews.forEach(r => { %>
@@ -7,7 +7,11 @@
     <figcaption>
       <% if (r.rating) { %><span class="review-stars" aria-label="<%= r.rating %> trên 5 sao"><%= '★'.repeat(r.rating) %><span><%= '★'.repeat(5 - r.rating) %></span></span><% } %>
       <% if (r.content) { %><blockquote>“<%= r.content %>”</blockquote><% } %>
-      <span class="small muted">— <%= r.customer_name %></span>
+      <span class="review-who">
+        <span class="small muted">— <%= r.customer_name %></span>
+        <% if (r.verified) { %><span class="review-verified" title="Đánh giá gắn với một đơn hàng đã giao"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"/></svg>Đã mua</span><% } %>
+      </span>
+      <% if (locals.showProduct && r.product_slug) { %><a class="review-product small" href="/san-pham/<%= r.product_slug %>"><%= r.product_name %></a><% } %>
     </figcaption>
   </figure>
   <% }) %>

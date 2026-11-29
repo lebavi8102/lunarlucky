@@ -814,18 +814,66 @@ router.use(
       { key: 'customer_name', label: 'Khách', format: 'title' },
       { key: 'content', label: 'Nhận xét' },
       { key: 'order_code', label: 'Mã đơn' },
+      { key: 'source', label: 'Nguồn' },
       { key: 'is_active', label: 'Đang hiển thị', format: 'bool' },
     ],
     fields: [
-      { name: 'image_id', label: 'Ảnh giao hàng', type: 'image', help: 'Shipper có thể gửi ảnh vào nhóm Telegram kèm chú thích /anhgiao MÃĐƠN — ảnh tự vào đây.' },
+      { name: 'image_id', label: 'Ảnh giao hàng / ảnh khách gửi', type: 'image', help: 'Shipper có thể gửi ảnh vào nhóm Telegram kèm chú thích /anhgiao MÃĐƠN — ảnh tự vào đây. KHÔNG đăng ảnh chụp màn hình tin nhắn có tên/số điện thoại khách.' },
       { name: 'customer_name', label: 'Tên hiển thị', type: 'text', required: true, max: 120, help: 'Nên ẩn bớt, VD: "Chị Huyền · Cầu Giấy".' },
-      { name: 'content', label: 'Lời khách nhận xét', type: 'textarea', max: 400 },
-      { name: 'product_id', label: 'Giỏ quà trong ảnh', type: 'select', options: productOptions, numeric: true },
-      { name: 'order_code', label: 'Mã đơn', type: 'text', max: 20 },
-      { name: 'is_active', label: 'Hiển thị trên web (khách đã đồng ý đăng ảnh)', type: 'checkbox' },
+      { name: 'content', label: 'Lời khách nhận xét', type: 'textarea', max: 400, help: 'Chép đúng lời khách (có thể sửa chính tả), không tự thêm ý khen.' },
+      { name: 'rating', label: 'Số sao khách chấm', type: 'select', numeric: true, options: [5, 4, 3, 2, 1].map((n) => ({ value: n, label: '★'.repeat(n) + ` (${n} sao)` })), help: 'Để trống nếu khách không chấm sao (lời khen qua Zalo/Messenger thì chỉ chọn khi khách tự nói số sao).' },
+      { name: 'source', label: 'Nguồn lời khen', type: 'select', options: [
+        { value: 'customer', label: 'Khách tự gửi qua link đánh giá' },
+        { value: 'zalo', label: 'Khách nhắn Zalo' },
+        { value: 'messenger', label: 'Khách nhắn Messenger / Fanpage' },
+        { value: 'telegram', label: 'Ảnh shipper gửi (/anhgiao)' },
+        { value: 'admin', label: 'Khác (ghi rõ ở ghi chú)' },
+      ] },
+      { name: 'product_id', label: 'Giỏ quà khách đã mua', type: 'select', options: productOptions, numeric: true },
+      { name: 'order_code', label: 'Mã đơn', type: 'text', max: 20, help: 'Có mã đơn thật → web hiện nhãn "Đã mua".' },
+      { name: 'proof_note', label: 'Ghi chú nội bộ (không hiện ra web)', type: 'textarea', max: 300, help: 'Lời khen lấy từ đâu, ngày nào, khách đồng ý đăng chưa. VD: "Zalo chị Lan 28/11, đã xin phép đăng".' },
+      { name: 'is_active', label: 'Hiển thị trên web (khách đã đồng ý đăng)', type: 'checkbox' },
       { name: 'sort', label: 'Ưu tiên (số lớn hiện trước)', type: 'number', default: 0 },
     ],
-    validate: (v) => { if (v.sort == null) v.sort = 0; return {}; },
+    validate: (v) => {
+      if (v.sort == null) v.sort = 0;
+      if (v.is_active && ['zalo', 'messenger', 'admin'].includes(v.source) && !String(v.proof_note || '').trim()) {
+        return { proof_note: 'Lời khen lấy từ Zalo/Messenger: ghi lại nguồn và việc khách đã đồng ý đăng trước khi bật hiển thị.' };
+      }
+      return {};
+    },
+  }),
+);
+
+/* ---------- Doanh nghiệp đã tin chọn (trang Quà doanh nghiệp) ---------- */
+router.use(
+  resource({
+    path: 'doanh-nghiep-tin-chon', table: 'business_clients', title: 'Doanh nghiệp đã tin chọn', singular: 'doanh nghiệp', titleField: 'name',
+    searchable: ['name', 'quote', 'person'],
+    orderBy: [{ column: 'is_active', order: 'desc' }, { column: 'sort', order: 'desc' }, { column: 'id', order: 'desc' }],
+    columns: [
+      { key: 'logo_id', label: '', format: 'image' },
+      { key: 'name', label: 'Doanh nghiệp', format: 'title' },
+      { key: 'baskets', label: 'Số giỏ' },
+      { key: 'quote', label: 'Nhận xét' },
+      { key: 'is_active', label: 'Đang hiển thị', format: 'bool' },
+    ],
+    fields: [
+      { name: 'name', label: 'Tên doanh nghiệp hiển thị', type: 'text', required: true, max: 120, help: 'Chỉ đăng khi doanh nghiệp đồng ý. Có thể viết gọn, VD: "Công ty CP ABC".' },
+      { name: 'logo_id', label: 'Logo doanh nghiệp', type: 'image' },
+      { name: 'baskets', label: 'Số giỏ đã đặt', type: 'number', help: 'Để trống nếu doanh nghiệp không muốn công khai.' },
+      { name: 'quote', label: 'Một câu nhận xét', type: 'textarea', max: 300, help: 'Đúng lời người đại diện doanh nghiệp, không tự viết thay.' },
+      { name: 'person', label: 'Người nhận xét', type: 'text', max: 120, help: 'VD: "Chị Mai · Phòng Hành chính".' },
+      { name: 'image_id', label: 'Ảnh giỏ quà đã giao (không bắt buộc)', type: 'image' },
+      { name: 'proof_note', label: 'Ghi chú nội bộ (không hiện ra web)', type: 'textarea', max: 300, help: 'Doanh nghiệp đồng ý đăng qua đâu, ngày nào. VD: "Zalo anh Tùng HCNS 29/11 đồng ý đăng logo + câu nhận xét".' },
+      { name: 'is_active', label: 'Hiển thị trên web (doanh nghiệp đã đồng ý)', type: 'checkbox' },
+      { name: 'sort', label: 'Ưu tiên (số lớn hiện trước)', type: 'number', default: 0 },
+    ],
+    validate: (v) => {
+      if (v.sort == null) v.sort = 0;
+      if (v.is_active && !String(v.proof_note || '').trim()) return { proof_note: 'Ghi lại việc doanh nghiệp đã đồng ý đăng trước khi bật hiển thị.' };
+      return {};
+    },
   }),
 );
 
