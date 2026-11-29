@@ -399,7 +399,7 @@
       if (buyBar.classList.contains('show') === show) return;
       buyBar.classList.toggle('show', show);
       buyBar.setAttribute('aria-hidden', String(!show));
-      $('button', buyBar).tabIndex = show ? 0 : -1;
+      $$('button', buyBar).forEach((b) => { b.tabIndex = show ? 0 : -1; });
       document.body.classList.toggle('has-buy-bar', show);
     };
     const onScroll = () => { if (!ticking) { ticking = true; requestAnimationFrame(syncBuyBar); } };
@@ -483,6 +483,11 @@
     const on = !!(cod && cod.checked && !cod.closest('[hidden]'));
     $$('[data-deposit-row]').forEach((r) => (r.hidden = !on));
     // Ô "Đặt cọc / Còn lại khi nhận hàng" ngay dưới phương thức thanh toán: số lấy từ khung Đơn hàng nên tự đổi theo số lượng / mã giảm giá
+    const codLine = $('[data-cod-line]');
+    if (codLine) {
+      const d = Number($('[data-cod-info]')?.dataset.deposit || 0);
+      codLine.textContent = d ? `Đơn này cọc ${d.toLocaleString('vi-VN')}₫.` : 'Đơn này không cần cọc.';
+    }
     const box = $('[data-cod-box]');
     if (box) {
       const info = $('[data-cod-info]');

@@ -1,10 +1,10 @@
 <%#
-  Ô "Để lại SĐT – gọi lại trong 5 phút". Tham số: source ('san-pham'|'gio-hang'|'thanh-toan'), productId (tùy chọn), title (tùy chọn)
+  Ô "Để lại SĐT – gọi lại" (mốc phản hồi chung: 15 phút, giờ hành chính). Tham số: source ('san-pham'|'gio-hang'|'thanh-toan'), productId (tùy chọn), title (tùy chọn)
 %>
 <details class="callback-box" data-callback>
   <summary>
     <svg class="icon"><use href="#i-phone"/></svg>
-    <span><b><%= typeof title !== 'undefined' && title ? title : 'Cần gấp hoặc chưa biết chọn?' %></b><br><span class="small muted">Để lại số điện thoại, Lunar Lucky gọi lại tư vấn trong 5 phút.</span></span>
+    <span><b><%= typeof title !== 'undefined' && title ? title : 'Cần gấp hoặc chưa biết chọn?' %></b><br><span class="small muted">Để lại số điện thoại, Lunar Lucky gọi lại tư vấn. Phản hồi trong 15 phút (giờ hành chính).</span></span>
     <svg class="icon icon-sm chev"><use href="#i-chevron-down"/></svg>
   </summary>
   <form action="/goi-lai" method="post" class="callback-form" data-callback-form novalidate>
@@ -19,7 +19,7 @@
       <input class="input" id="cb-phone-<%= source %>" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="Số điện thoại" required value="<%= user && user.phone ? user.phone : '' %>">
       <button class="btn" type="submit">Gọi lại cho tôi</button>
     </div>
-    <p class="tiny muted" style="margin-top:8px">Giờ làm việc <%= s.shop_hours || '8:00 – 21:00' %>. Ngoài giờ, Lunar Lucky gọi lại sớm nhất vào sáng hôm sau.</p>
+    <p class="tiny muted" style="margin-top:8px">Ngoài giờ hành chính, Lunar Lucky gọi lại vào đầu giờ làm việc kế tiếp.</p>
     <p class="small" role="status" aria-live="polite" data-callback-msg></p>
   </form>
 </details>

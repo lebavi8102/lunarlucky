@@ -1715,3 +1715,45 @@ a.review-product:hover { text-decoration: underline; }
   .pdp .thumbs::-webkit-scrollbar { display: none; }
   .pdp .thumbs button { width: 48px; height: 60px; }
 }
+
+/* ========== Đợt sửa sau báo cáo kiểm tra 29/11/2026 ========== */
+/* Dải 4 cam kết đầu trang doanh nghiệp */
+.b2b-hero-reply { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 14px; font-weight: 600; color: var(--gold-300); }
+.cod-rule { display: block; margin-top: 6px; color: var(--lacquer-700) !important; }
+.buy-bar-actions { display: flex; gap: 8px; flex: none; }
+/* Thông báo "Đã thêm vào giỏ": đỏ rượu thương hiệu */
+.toast { background: #5a131a; }
+/* Sao: vàng đậm đạt tương phản >= 3:1 trên nền trắng/kem; sao rỗng có viền rõ */
+.review-stars, .stars-bar > span { color: #a87f24; }
+.review-stars span, .stars-bar { color: transparent; -webkit-text-stroke: 1px #9a8355; }
+.stars-bar > span { -webkit-text-stroke: 0; }
+/* Vùng bấm tối thiểu 44×44 ở giỏ hàng và thanh toán */
+.qty.sm, .qty.xs { height: 48px; }
+.qty.sm button, .qty.xs button { width: 44px; height: 44px; }
+.qty.xs input { width: 36px; font-size: 15px; }
+.s-remove { width: 44px; height: 44px; }
+.s-ctrl { flex-wrap: wrap; }
+.remove-btn { min-height: 44px; min-width: 44px; }
+/* Nhãn trên thẻ giỏ: tối thiểu 12px, xuống dòng thay vì cắt chữ */
+.p-badge, .p-retail-label { font-size: 12px; }
+.p-card .p-cat { display: block; white-space: normal; overflow: visible; text-overflow: clip; font-size: 12px; line-height: 1.4; letter-spacing: .03em; }
+
+@media (max-width: 767px) {
+  .p-retail-label { font-size: 12px; letter-spacing: 0.02em; }
+  /* Nút Tư vấn: tròn, chỉ icon */
+  .support-toggle { width: 48px; height: 48px; min-height: 48px; padding: 0; justify-content: center; gap: 0; font-size: 0; }
+  .support-toggle .icon { width: 22px; height: 22px; }
+  /* Thanh mua: hai nút */
+  .buy-bar { gap: 8px; padding-inline: 12px; }
+  .buy-bar .btn { min-height: 46px; padding-inline: 14px; font-size: 14px; }
+  .buy-bar-info span { font-size: 12px; }
+  /* Đầu trang doanh nghiệp: ảnh trang trí thấp lại, tiêu đề + 2 nút nằm gọn màn đầu */
+  .b2b-hero-bg { height: 150px; }
+  .b2b-hero::before { background: linear-gradient(180deg, rgb(42 6 11 / .6) 0, rgb(42 6 11 / .15) 70px, var(--lacquer-900) 146px, var(--lacquer-900) 100%); }
+  .b2b-hero-inner { padding-block: 12px 40px; }
+  .b2b-hero .eyebrow { margin-top: 84px; }
+  .b2b-hero h1 { margin-top: 10px; font-size: clamp(30px, 8.4vw, 38px); }
+  .b2b-hero .lead { margin-top: 10px; font-size: 15px; line-height: 1.5; }
+  .b2b-hero-cta { margin-top: 18px; gap: 10px; }
+  .b2b-hero-points { margin-top: 18px; padding-top: 14px; }
+}

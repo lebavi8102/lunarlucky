@@ -133,15 +133,17 @@
             <input type="radio" name="payment_method" value="cod" <%= values.payment_method === 'cod' ? 'checked' : '' %>>
             <span class="dot"></span>
             <% const dr = pay.depositRule(s); %>
-            <span><strong>Thanh toán khi nhận hàng (COD)</strong><span>Trả tiền mặt khi nhận; Lunar Lucky gọi xác nhận trước khi giao.</span></span>
+            <span><strong>Thanh toán khi nhận hàng (COD)</strong><span>Trả tiền mặt khi nhận; Lunar Lucky gọi xác nhận trước khi giao.</span>
+              <% if (dr.percent || dr.bulkPercent) { const dep = pay.depositFor({ goods: cart.subtotal - cart.discount, qty: cart.count, total: cart.total }, s); %>
+              <span class="cod-rule"><b>Cọc trước qua mã QR:</b> <%= pay.depositText(s) %>. <b data-cod-line><%= dep ? `Đơn này cọc ${money(dep)}.` : 'Đơn này không cần cọc.' %></b></span>
+              <% } %></span>
           </label>
         </div>
         <div class="cod-box" data-cod-box hidden role="status" aria-live="polite">
           <div class="sum-row"><span>Đặt cọc</span><b data-cod-deposit></b></div>
           <div class="sum-row"><span>Còn lại khi nhận hàng</span><b data-cod-rest></b></div>
           <p class="small" data-cod-none hidden>Đơn này không cần đặt cọc, trả toàn bộ khi nhận hàng.</p>
-          <% if (dr.percent || dr.bulkPercent) { %><p class="small muted">Quy định cọc qua mã QR: <%= pay.depositText(s) %>.</p><% } %>
-        </div>
+                  </div>
         <p class="small muted gift-pay-note" data-gift-pay-note <%= values.is_gift ? '' : 'hidden' %>>Đơn gửi tặng: người đặt thanh toán trước bằng chuyển khoản, người nhận quà không phải trả tiền.</p>
       </fieldset>
     </div>
@@ -152,7 +154,7 @@
       <ul class="summary-items" data-summary-items>
         <% cart.lines.forEach(l => { %>
         <li data-line="<%= l.key %>">
-          <span class="thumb"><img src="<%= img(l.image_id) %>" alt="" width="60" height="75" loading="lazy"><span class="q"><%= l.qty %></span></span>
+          <span class="thumb"><img src="<%= img(l.image_id) %>?w=360&f=webp" alt="" width="60" height="75" loading="lazy"><span class="q"><%= l.qty %></span></span>
           <span class="s-info">
             <span class="s-name"><%= l.name %></span>
             <span class="s-ctrl">

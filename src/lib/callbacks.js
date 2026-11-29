@@ -1,5 +1,5 @@
 /**
- * "Để lại SĐT – Lunar Lucky gọi lại trong 5 phút":
+ * "Để lại SĐT – Lunar Lucky gọi lại trong 15 phút (giờ hành chính)":
  * lưu yêu cầu, báo ngay vào nhóm Telegram (chủ đề Đơn hàng) kèm nút "✅ Đã gọi".
  */
 const db = require('../db');
@@ -19,7 +19,7 @@ function messageText(r) {
     r.interest ? `🎁 Quan tâm: ${e(r.interest)}` : null,
     r.note ? `📝 ${e(r.note)}` : null,
     `🕒 ${e(r.created_label || '')}${r.source ? ` · từ ${e(SOURCE[r.source] || r.source)}` : ''}`,
-    r.status === 'done' ? `\n✅ Đã gọi${r.handled_by ? ` · ${e(r.handled_by)}` : ''}` : '\nGọi lại cho khách trong 5 phút, chốt đơn và tạo đơn trong admin nếu khách đồng ý.',
+    r.status === 'done' ? `\n✅ Đã gọi${r.handled_by ? ` · ${e(r.handled_by)}` : ''}` : '\nGọi lại cho khách trong 15 phút (giờ hành chính), chốt đơn và tạo đơn trong admin nếu khách đồng ý.',
   ]
     .filter((x) => x !== null)
     .join('\n');

@@ -30,7 +30,7 @@
       <ul class="cart-lines">
         <% cart.lines.forEach(l => { %>
         <li class="cart-line">
-          <a class="thumb" href="<%= l.url %>"><img src="<%= img(l.image_id) %>" alt="" width="112" height="140" loading="lazy"></a>
+          <a class="thumb" href="<%= l.url %>"><img src="<%= img(l.image_id) %>?w=360&f=webp" alt="" width="112" height="140" loading="lazy"></a>
           <div>
             <h3><a href="<%= l.url %>"><%= l.name %></a></h3>
             <div class="price small" style="margin-top:4px"><%= money(l.unitPrice) %><% if (l.comparePrice && l.comparePrice > l.unitPrice) { %> <del><%= money(l.comparePrice) %></del><% } %></div>

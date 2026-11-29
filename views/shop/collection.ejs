@@ -26,11 +26,12 @@
       <a class="btn btn-lg b2b-btn-light" href="<%= s.zalo_url %>" target="_blank" rel="noopener">Nhắn Zalo tư vấn</a>
     </div>
     <ul class="b2b-hero-points">
-      <li><svg class="icon icon-sm"><use href="#i-tag"/></svg><span>Từ 10 giỏ: <strong>giá theo số lượng</strong></span></li>
-      <li><svg class="icon icon-sm"><use href="#i-sparkle"/></svg><span><strong>In logo</strong> doanh nghiệp</span></li>
-      <li><svg class="icon icon-sm"><use href="#i-truck"/></svg><span>Giao theo <strong>danh sách</strong> người nhận</span></li>
-      <li><svg class="icon icon-sm"><use href="#i-clock"/></svg><span>Phản hồi trong <strong>24 giờ</strong></span></li>
+      <li><svg class="icon icon-sm"><use href="#i-gift"/></svg><span><strong>Gửi mẫu thật</strong> duyệt trước</span></li>
+      <li><svg class="icon icon-sm"><use href="#i-file"/></svg><span>Xuất <strong>hóa đơn VAT</strong> đầy đủ</span></li>
+      <li><svg class="icon icon-sm"><use href="#i-sparkle"/></svg><span><strong>Miễn phí in logo</strong> công ty</span></li>
+      <li><svg class="icon icon-sm"><use href="#i-tag"/></svg><span><strong>Chiết khấu tốt</strong> theo số lượng</span></li>
     </ul>
+    <p class="b2b-hero-reply"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-clock"/></svg> Phản hồi trong 15 phút (giờ hành chính)</p>
     <a class="b2b-hero-more" href="#quy-trinh">Xem quy trình &amp; các mốc số lượng <svg class="icon icon-sm"><use href="#i-arrow"/></svg></a>
   </div>
 </section>
@@ -88,6 +89,7 @@
     <p class="small muted collection-count" style="margin-bottom:24px"><%= total %> giỏ quà</p>
 
     <% if (products.length) { %>
+      <h2 class="sr-only"><%= isB2b ? 'Mẫu giỏ quà Tết cho doanh nghiệp' : 'Danh sách giỏ quà Tết' %></h2>
       <div class="product-grid cols-4">
         <% products.forEach((p, i) => { %><%- include('../partials/product-card', { p, i, catName: category ? null : catById[p.category_id], b2bNote: isB2b ? bulkFrom : 0 }) %><% }) %>
       </div>
@@ -109,11 +111,11 @@
     <div>
       <span class="eyebrow">Báo giá số lượng</span>
       <h2 class="h2" style="margin-top:16px">Nhận <em>báo giá &amp; catalogue</em> quà Tết doanh nghiệp</h2>
-      <p class="lead" style="margin-top:20px">Để lại số giỏ và ngân sách, Lunar Lucky gửi qua Zalo bảng giá theo số lượng cùng catalogue đầy đủ các mẫu, thường trong ngày làm việc.</p>
+      <p class="lead" style="margin-top:20px">Để lại số giỏ và ngân sách, Lunar Lucky gửi qua Zalo bảng giá theo số lượng cùng catalogue đầy đủ các mẫu. Phản hồi trong 15 phút (giờ hành chính).</p>
       <ul class="feature-list" style="margin-top:32px">
         <li><span class="feature-ico"><svg class="icon"><use href="#i-file"/></svg></span><div><strong>Báo giá theo số lượng</strong><span>Đặt càng nhiều giá càng tốt. Giá hiển thị trên trang là giá lẻ 1 giỏ.</span></div></li>
         <li><span class="feature-ico"><svg class="icon"><use href="#i-gift"/></svg></span><div><strong>Catalogue đầy đủ mẫu</strong><span>Ảnh thật và thành phần từng giỏ, tiện chọn và trình duyệt nội bộ.</span></div></li>
-        <li><span class="feature-ico"><svg class="icon"><use href="#i-sparkle"/></svg></span><div><strong>In logo doanh nghiệp</strong><span>Tư vấn cách in logo theo mẫu và số lượng.</span></div></li>
+        <li><span class="feature-ico"><svg class="icon"><use href="#i-sparkle"/></svg></span><div><strong>Miễn phí in logo công ty</strong><span>Tư vấn cách in logo theo mẫu và số lượng.</span></div></li>
       </ul>
     </div>
     <div class="card">
@@ -195,7 +197,7 @@
     </ul>
     <p class="milestone-foot small muted">Thời gian dự kiến tính từ khi duyệt mẫu và hoàn tất đặt cọc; chưa gồm thời gian vận chuyển. Lịch cụ thể được xác nhận trong báo giá. Từ 500 giỏ có thể thiết kế hộp riêng theo nhận diện thương hiệu.</p>
     <div class="milestone-notes">
-      <div><h3>Chi phí rõ ràng</h3><p>Báo giá tách rõ tiền quà, tùy chỉnh logo, vận chuyển và VAT nếu áp dụng. Hỗ trợ xuất hóa đơn theo thông tin doanh nghiệp cung cấp.</p></div>
+      <div><h3>Chi phí rõ ràng</h3><p>Miễn phí in logo công ty. Báo giá tách rõ tiền quà, vận chuyển và VAT; xuất hóa đơn VAT đầy đủ theo thông tin doanh nghiệp cung cấp.</p></div>
       <div><h3>Duyệt mẫu trước khi làm</h3><p>Thống nhất mẫu giỏ, thiết kế logo và báo giá trước khi triển khai.</p></div>
       <div><h3>Đặt cọc &amp; thanh toán</h3><p>Mức cọc, thời điểm thanh toán phần còn lại và điều kiện áp dụng được ghi rõ trong báo giá.</p></div>
     </div>

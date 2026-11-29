@@ -91,9 +91,11 @@ app.get('/media/:id', async (req, res, next) => {
     }
   }
   // ?w=480: bản thu nhỏ cho thẻ sản phẩm (ảnh gốc 1080px quá nặng cho ô ~210px trên điện thoại)
-  const small = req.query.w && /^image\/(jpeg|webp|png)$/.test(m.mime) ? await require('./lib/thumb').thumb(id, m.data, req.query.w) : null;
+  // ?f=webp: bản WebP cho trang web (đường dẫn không có tham số vẫn trả ảnh gốc cho Facebook, Zalo, email)
+  const webp = req.query.f === 'webp';
+  const small = (req.query.w || webp) && /^image\/(jpeg|webp|png)$/.test(m.mime) ? await require('./lib/thumb').thumb(id, m.data, req.query.w, webp) : null;
   res.set({
-    'Content-Type': small ? 'image/jpeg' : m.mime,
+    'Content-Type': small ? (webp ? 'image/webp' : 'image/jpeg') : m.mime,
     'Cache-Control': 'public, max-age=31536000, immutable',
     'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'",
     'X-Content-Type-Options': 'nosniff',

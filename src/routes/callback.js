@@ -43,7 +43,7 @@ router.post('/goi-lai', limiter, async (req, res) => {
   }
 
   await callbacks.create({ name, phone, productId, interest, note, source });
-  const ok = `Cảm ơn ${name}! Lunar Lucky sẽ gọi lại số ${phone} trong ít phút.`;
+  const ok = `Cảm ơn ${name}! Lunar Lucky sẽ gọi lại số ${phone}. Phản hồi trong 15 phút (giờ hành chính).`;
   if (wantsJson(req)) return res.json({ ok: true, message: ok });
   flash(req, 'success', ok);
   res.redirect(back);

@@ -70,6 +70,7 @@ async function listing(req, res, category) {
   }
   const [{ n }] = await q.clone().count({ n: '*' });
   const products = await q
+    .orderByRaw('CASE WHEN stock > 0 THEN 0 ELSE 1 END') // giỏ hết hàng luôn xuống cuối, mọi kiểu sắp xếp
     .orderBy(SORTS[sort].map(([column, order]) => ({ column, order })))
     .limit(perPage)
     .offset((page - 1) * perPage);
@@ -144,7 +145,7 @@ router.get('/bo-suu-tap/:slug', async (req, res, next) => {
   if (!category) return next();
   const data = await listing(req, res, category);
   res.locals.seo.title = `${category.name} · Giỏ quà Tết 2027 | Lunar Lucky`;
-  res.locals.seo.description = truncate(`${category.name}: ${category.tagline || category.description || 'giỏ quà Tết tuyển chọn'}. Giỏ quà Tết Lunar Lucky đóng hộp sơn mài, giao toàn quốc, miễn phí giao từ 1.500.000₫.`, 160);
+  res.locals.seo.description = truncate(`${category.name}: ${category.tagline || category.description || 'giỏ quà Tết tuyển chọn'}. Giỏ quà, hộp quà Tết tuyển chọn của Lunar Lucky, giao toàn quốc, miễn phí giao từ 1.500.000₫.`, 160);
   if (category.image_id) res.locals.seo.image = `${res.locals.siteUrl}/media/${category.image_id}`;
   res.locals.jsonLd.push(breadcrumb(res, [['Bộ sưu tập', '/bo-suu-tap'], [category.name, `/bo-suu-tap/${category.slug}`]]));
   const sent = category.slug === 'qua-doanh-nghiep' && req.query['da-gui'] === '1';
@@ -154,8 +155,8 @@ router.get('/bo-suu-tap/:slug', async (req, res, next) => {
   if (category.slug === 'qua-doanh-nghiep') {
     clients = await testimonials.businessClients(); // "Doanh nghiệp đã tin chọn" — chỉ doanh nghiệp đã đồng ý đăng
     // Trang doanh nghiệp duy nhất (đã gộp /qua-tang-doanh-nghiep vào đây 23/11/2026). Bảng giá công khai đã bỏ theo yêu cầu chủ shop 25/11/2026
-    res.locals.seo.title = 'Quà Tết doanh nghiệp 2027 · Báo giá theo số lượng, in logo | Lunar Lucky';
-    res.locals.seo.description = 'Giỏ quà Tết doanh nghiệp 2027: báo giá theo số lượng trong 24 giờ, catalogue gửi qua Zalo, in logo doanh nghiệp, giao theo danh sách người nhận.';
+    res.locals.seo.title = 'Quà Tết doanh nghiệp 2027 · Báo giá số lượng | Lunar Lucky';
+    res.locals.seo.description = 'Giỏ quà Tết doanh nghiệp 2027: giá theo số lượng, miễn phí in logo, xuất hóa đơn VAT. Phản hồi trong 15 phút giờ hành chính.';
   }
   const quoteError = category.slug === 'qua-doanh-nghiep' && req.query.loi === '1';
   res.render('shop/collection', { ...data, category, sent, bang, clients, quoteError, sorts: Object.keys(SORTS) });
@@ -184,7 +185,7 @@ router.get('/san-pham/:slug', async (req, res, next) => {
     : [];
 
   res.locals.seo.title = product.seo_title || `${product.name} · Giỏ quà Tết cao cấp | Lunar Lucky`;
-  res.locals.seo.description = product.seo_desc || product.short_desc || truncate(product.description, 160);
+  res.locals.seo.description = truncate(product.seo_desc || product.short_desc || product.description, 155);
   res.locals.seo.type = 'product';
   if (product.image_id) res.locals.seo.image = `${res.locals.siteUrl}/media/${product.image_id}`;
   res.locals.jsonLd.push({

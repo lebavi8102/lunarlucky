@@ -17,7 +17,7 @@
       <ul class="hero-trust">
         <li><svg class="icon"><use href="#i-calendar"/></svg> Hà Nội giao đúng ngày hẹn</li>
         <li><svg class="icon"><use href="#i-gift"/></svg> Gửi tặng không kèm hóa đơn giá</li>
-        <li><svg class="icon"><use href="#i-box"/></svg> Hộp sơn mài thủ công</li>
+        <li><svg class="icon"><use href="#i-box"/></svg> Giỏ &amp; hộp quà tuyển chọn</li>
       </ul>
     </div>
     <div class="hero-stage" role="img" aria-label="Ba giỏ quà Tết Lunar Lucky trên bục trưng bày, trang trí cành mai, bao lì xì, đèn lồng và quạt giấy"></div>
@@ -28,7 +28,7 @@
   <div class="container usp-grid">
     <div class="usp-item"><svg class="icon"><use href="#i-leaf"/></svg><div><strong>Hạn dùng tối thiểu 3 tháng</strong><span>Không hàng cận date, nguồn gốc rõ ràng</span></div></div>
     <div class="usp-item"><svg class="icon"><use href="#i-truck"/></svg><div><strong>Hà Nội giao đúng ngày, đúng buổi</strong><span>Tỉnh khác 2–4 ngày · kèm ảnh khi quà tới tay</span></div></div>
-    <div class="usp-item"><svg class="icon"><use href="#i-shield"/></svg><div><strong>Đổi mới nếu hư hỏng</strong><span>Hỗ trợ trong 24 giờ sau khi nhận</span></div></div>
+    <div class="usp-item"><svg class="icon"><use href="#i-shield"/></svg><div><strong>Đổi mới nếu hư hỏng</strong><span>Báo trong 24 giờ từ khi nhận</span></div></div>
   </div>
 </section>
 
@@ -105,7 +105,7 @@
     <div class="cat-grid">
       <% categories.slice(0, 4).forEach((c, i) => { %>
       <a class="cat-card reveal" style="--d:<%= i * 90 %>ms" href="/bo-suu-tap/<%= c.slug %>">
-        <div class="arch"><img src="<%= img(c.image_id) %>" alt="" loading="lazy" width="600" height="800"></div>
+        <div class="arch"><img src="<%= img(c.image_id) %>?w=480&f=webp" srcset="<%= img(c.image_id) %>?w=360&f=webp 360w, <%= img(c.image_id) %>?w=480&f=webp 480w, <%= img(c.image_id) %>?w=720&f=webp 720w" sizes="(max-width: 959px) 50vw, 300px" alt="" loading="lazy" width="600" height="800"></div>
         <h3><%= c.name %></h3>
         <% if (c.tagline) { %><p><%= c.tagline %></p><% } %>
         <span class="cat-cta">Khám phá <svg class="icon icon-sm" aria-hidden="true"><use href="#i-arrow"/></svg></span>
@@ -204,7 +204,7 @@
     <div class="post-grid">
       <% posts.forEach((p, i) => { %>
       <article class="post-card reveal" style="--d:<%= i * 90 %>ms">
-        <div class="media"><img src="<%= img(p.cover_id) %>" alt="" loading="lazy" width="900" height="600"></div>
+        <div class="media"><img src="<%= img(p.cover_id) %>?w=720&f=webp" srcset="<%= img(p.cover_id) %>?w=480&f=webp 480w, <%= img(p.cover_id) %>?w=720&f=webp 720w, <%= img(p.cover_id) %>?w=1080&f=webp 1080w" sizes="(max-width: 767px) 100vw, 400px" alt="" loading="lazy" width="900" height="600"></div>
         <div class="meta"><time datetime="<%= fmt.toDate(p.published_at)?.toISOString() %>"><%= fmt.longDate(p.published_at) %></time></div>
         <h3><a href="/blog/<%= p.slug %>"><%= p.title %></a></h3>
         <p><%= p.excerpt %></p>

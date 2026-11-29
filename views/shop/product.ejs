@@ -12,13 +12,13 @@
     <div class="pdp-gallery" data-gallery>
       <div class="gallery-main">
         <%# Ảnh gốc rộng tới 1600px: màn hình thường lấy bản 720/1080 cho nhẹ, màn hình mịn lấy bản gốc cho nét %>
-        <% const srcsetOf = (id) => `${img(id)}?w=720 720w, ${img(id)}?w=1080 1080w, ${img(id)} 1600w`; %>
-        <img src="<%= img(gallery[0]) %>" srcset="<%= srcsetOf(gallery[0]) %>" sizes="(min-width: 960px) 620px, 100vw" alt="<%= product.name %>" width="800" height="1000" fetchpriority="high" data-gallery-main>
+        <% const srcsetOf = (id) => `${img(id)}?w=480&f=webp 480w, ${img(id)}?w=720&f=webp 720w, ${img(id)}?w=1080&f=webp 1080w, ${img(id)}?f=webp 1600w`; %>
+        <img src="<%= img(gallery[0]) %>" srcset="<%= srcsetOf(gallery[0]) %>" sizes="(min-width: 960px) 620px, (max-width: 767px) 280px, 520px" alt="<%= product.name %>" width="800" height="1000" fetchpriority="high" data-gallery-main>
       </div>
       <% if (gallery.length > 1) { %>
       <ul class="thumbs" aria-label="Ảnh sản phẩm">
         <% gallery.forEach((id, i) => { %>
-          <li><button type="button" aria-label="Xem ảnh <%= i + 1 %>" aria-current="<%= i === 0 %>" data-src="<%= img(id) %>" data-srcset="<%= srcsetOf(id) %>"><img src="<%= img(id) %>?w=360" alt="" loading="lazy" width="76" height="92"></button></li>
+          <li><button type="button" aria-label="Xem ảnh <%= i + 1 %>" aria-current="<%= i === 0 %>" data-src="<%= img(id) %>" data-srcset="<%= srcsetOf(id) %>"><img src="<%= img(id) %>?w=360&f=webp" alt="" loading="lazy" width="76" height="92"></button></li>
         <% }) %>
       </ul>
       <% } %>
@@ -78,7 +78,10 @@
       <% if (s.messenger_url) { %><p class="buy-ask-note small muted">Dùng Facebook? <a href="<%= s.messenger_url %>?text=<%= encodeURIComponent(askProduct) %>" target="_blank" rel="noopener">Nhắn Messenger</a></p><% } %>
       <div class="buy-bar" data-buy-bar aria-hidden="true">
         <div class="buy-bar-info"><span><%= product.name %></span><b><%= money(product.price) %></b></div>
-        <button class="btn" type="submit" form="buy-form" name="buy_now" value="1" data-no-ajax tabindex="-1">Mua ngay</button>
+        <div class="buy-bar-actions">
+          <button class="btn btn-ghost" type="submit" form="buy-form" tabindex="-1">Thêm vào giỏ</button>
+          <button class="btn" type="submit" form="buy-form" name="buy_now" value="1" data-no-ajax tabindex="-1">Mua ngay</button>
+        </div>
       </div>
       <p class="stock-note <%= product.stock <= 5 ? 'low' : '' %>">
         <svg class="icon icon-sm"><use href="#i-<%= product.stock <= 5 ? 'alert' : 'check' %>"/></svg>
@@ -93,7 +96,7 @@
       <ul class="pdp-trust">
         <li><svg class="icon"><use href="#i-calendar"/></svg><span><strong>Giao đúng ngày hẹn</strong>Hà Nội chọn ngày, chọn buổi</span></li>
         <li><svg class="icon"><use href="#i-gift"/></svg><span><strong>Gửi tặng thay bạn</strong>Không kèm hóa đơn giá</span></li>
-        <li><svg class="icon"><use href="#i-shield"/></svg><span><strong>Đổi mới nếu hư hỏng</strong>Hỗ trợ trong 24 giờ</span></li>
+        <li><svg class="icon"><use href="#i-shield"/></svg><span><strong>Đổi mới nếu hư hỏng</strong>Báo trong 24 giờ từ khi nhận</span></li>
       </ul>
       <a class="pdp-b2b" href="/bo-suu-tap/qua-doanh-nghiep#nhan-bao-gia">
         <span class="pdp-b2b-ico"><svg class="icon"><use href="#i-building"/></svg></span>
@@ -135,7 +138,7 @@
       <div class="pdp-acc-body">
         <dl class="pdp-qa">
           <dt>Trường hợp nào được đổi?</dt><dd>Giỏ vỡ, móp, hư hỏng khi vận chuyển; giao sai mẫu hoặc thiếu món; sản phẩm hết hạn hoặc có dấu hiệu hư hỏng. Hư hỏng khi nhận: đổi mới trong 24 giờ. Đổi ý khi giỏ còn nguyên vẹn, đúng mẫu thì không áp dụng đổi trả.</dd>
-          <dt>Cần gửi ảnh và liên hệ trong bao lâu?</dt><dd>Trong <b>24 giờ</b> kể từ khi nhận. Bạn nên quay video khi mở giỏ, rồi gửi mã đơn kèm ảnh/video qua Zalo, hotline <%= s.shop_phone %> hoặc email. Lunar Lucky phản hồi trong ngày.</dd>
+          <dt>Cần gửi ảnh và liên hệ trong bao lâu?</dt><dd>Trong <b>24 giờ</b> kể từ khi nhận. Bạn nên quay video khi mở giỏ, rồi gửi mã đơn kèm ảnh/video qua Zalo, hotline <%= s.shop_phone %> hoặc email. Lunar Lucky phản hồi trong 15 phút (giờ hành chính).</dd>
           <dt>Ai chịu phí khi lỗi do shop hoặc vận chuyển?</dt><dd>Lunar Lucky chịu. Bạn được đổi giỏ mới tương đương, giao bổ sung miễn phí, hoặc hoàn tiền phần món bị lỗi qua chuyển khoản trong 3 ngày làm việc.</dd>
           <dt>Giỏ giao trực tiếp cho người nhận quà thì sao?</dt><dd>Người nhận cứ quay video khi mở giỏ và gửi ảnh/video cho bạn (hoặc nhắn thẳng Lunar Lucky). Bạn báo mã đơn trong 24 giờ kể từ lúc quà tới tay. Lunar Lucky xử lý với bạn, người nhận không phải trả khoản nào.</dd>
         </dl>

@@ -6,8 +6,8 @@
     <% } else if (p.badge) { %>
       <span class="p-badge <%= /giới hạn|cao cấp/i.test(p.badge) ? 'gold' : '' %>"><%= p.badge %></span>
     <% } %>
-    <% const src0 = img(p.image_id); const sm = p.image_id ? (w) => `${src0}?w=${w}` : null; %>
-    <img src="<%= sm ? sm(480) : src0 %>" <% if (sm) { %>srcset="<%= sm(360) %> 360w, <%= sm(480) %> 480w, <%= sm(720) %> 720w, <%= src0 %> 1080w" sizes="(max-width: 767px) 50vw, (max-width: 1199px) 33vw, 300px"<% } %> alt="<%= p.name %>" loading="lazy" decoding="async" width="800" height="1000">
+    <% const src0 = img(p.image_id); const sm = p.image_id ? (w) => `${src0}?w=${w}&f=webp` : null; %>
+    <img src="<%= sm ? sm(480) : src0 %>" <% if (sm) { %>srcset="<%= sm(360) %> 360w, <%= sm(480) %> 480w, <%= sm(720) %> 720w, <%= src0 %>?f=webp 1080w" sizes="(max-width: 767px) 50vw, (max-width: 1199px) 33vw, 300px"<% } %> alt="<%= p.name %>" loading="lazy" decoding="async" width="800" height="1000">
     <% if (p.stock > 0) { %>
     <form class="p-quick" action="/gio-hang/them" method="post" data-add-to-cart data-track-id="<%= p.id %>" data-track-name="<%= p.name %>" data-track-price="<%= p.price %>">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
