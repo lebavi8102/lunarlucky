@@ -73,17 +73,18 @@
 </footer>
 
 <div class="float-contact no-print" aria-label="Liên hệ nhanh">
-  <a href="<%= s.zalo_url %>" class="zalo" target="_blank" rel="noopener" aria-label="Nhắn Zalo">Zalo</a>
-  <a href="<%= s.messenger_url %>" target="_blank" rel="noopener" aria-label="Nhắn Messenger"><svg class="icon"><use href="#i-chat"/></svg></a>
-  <a href="tel:<%= s.shop_phone.replace(/\s/g, '') %>" aria-label="Gọi hotline <%= s.shop_phone %>"><svg class="icon"><use href="#i-phone"/></svg></a>
+  <a href="<%= s.zalo_url %>" class="brand-zalo" target="_blank" rel="noopener" aria-label="Nhắn Zalo" title="Nhắn Zalo"><svg class="brand-glyph" aria-hidden="true"><use href="#b-zalo"/></svg></a>
+  <a href="<%= s.messenger_url %>" class="brand-messenger" target="_blank" rel="noopener" aria-label="Nhắn Messenger" title="Nhắn Messenger"><svg class="brand-glyph" aria-hidden="true"><use href="#b-messenger"/></svg></a>
+  <a href="tel:<%= s.shop_phone.replace(/\s/g, '') %>" class="brand-phone" aria-label="Gọi hotline <%= s.shop_phone %>" title="Gọi <%= s.shop_phone %>"><svg class="brand-glyph" aria-hidden="true"><use href="#b-phone"/></svg></a>
 </div>
 
 <%# Điện thoại: MỘT nút "Hỗ trợ" thay cho hai nút nổi; bấm mở: AI tư vấn / Zalo / Gọi điện %>
 <div class="support-fab no-print" data-support>
   <div class="support-menu" data-support-menu role="menu" hidden>
     <% if (aiReady) { %><button type="button" class="support-item" role="menuitem" data-support-ai><svg class="icon icon-sm"><use href="#i-sparkle"/></svg> Tư vấn chọn quà (AI)</button><% } %>
-    <a class="support-item" role="menuitem" href="<%= s.zalo_url %>" target="_blank" rel="noopener"><svg class="icon icon-sm"><use href="#i-chat"/></svg> Nhắn Zalo</a>
-    <a class="support-item" role="menuitem" href="tel:<%= s.shop_phone.replace(/\s/g, '') %>"><svg class="icon icon-sm"><use href="#i-phone"/></svg> Gọi điện</a>
+    <a class="support-item" role="menuitem" href="<%= s.zalo_url %>" target="_blank" rel="noopener"><span class="brand-dot brand-zalo" aria-hidden="true"><svg class="brand-glyph"><use href="#b-zalo"/></svg></span> Nhắn Zalo</a>
+    <a class="support-item" role="menuitem" href="<%= s.messenger_url %>" target="_blank" rel="noopener"><span class="brand-dot brand-messenger" aria-hidden="true"><svg class="brand-glyph"><use href="#b-messenger"/></svg></span> Nhắn Messenger</a>
+    <a class="support-item" role="menuitem" href="tel:<%= s.shop_phone.replace(/\s/g, '') %>"><span class="brand-dot brand-phone" aria-hidden="true"><svg class="brand-glyph"><use href="#b-phone"/></svg></span> Gọi điện</a>
   </div>
   <button type="button" class="support-toggle" data-support-toggle aria-haspopup="menu" aria-expanded="false"><svg class="icon icon-sm"><use href="#i-chat"/></svg> Hỗ trợ</button>
 </div>
