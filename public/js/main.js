@@ -653,14 +653,22 @@
     }
   });
 
-  // Điện thoại: nút "Hỗ trợ" gộp — bấm mở AI tư vấn / Zalo / Gọi; bấm ra ngoài hoặc Esc thì đóng
+  // Nút "Tư vấn" gộp — bấm mở Zalo / Messenger / Gọi (máy có chuột: rê vào là mở); bấm ra ngoài hoặc Esc thì đóng
   const sup = $('[data-support]');
   if (sup) {
     const toggle = $('[data-support-toggle]', sup);
     const menu = $('[data-support-menu]', sup);
     const setSup = (open) => { menu.hidden = !open; toggle.setAttribute('aria-expanded', String(open)); };
-    toggle.addEventListener('click', () => setSup(menu.hidden));
-    document.addEventListener('click', (e) => { if (!sup.contains(e.target)) setSup(false); });
+    const mouseMq = matchMedia('(hover: hover) and (pointer: fine)');
+    let closeTimer;
+    let hoverOpenedAt = 0;
+    sup.addEventListener('mouseenter', () => { if (mouseMq.matches) { clearTimeout(closeTimer); if (menu.hidden) { hoverOpenedAt = Date.now(); setSup(true); } } });
+    // Chờ một nhịp rồi mới đóng, để chuột đi qua khe giữa nút và menu không bị tắt
+    sup.addEventListener('mouseleave', () => { if (mouseMq.matches) closeTimer = setTimeout(() => setSup(false), 250); });
+    // Bấm nút = bật/tắt (dấu × là đóng). Riêng cú bấm ngay sau khi menu vừa mở do rê chuột thì giữ mở
+    toggle.addEventListener('click', (e) => setSup(e.detail > 0 && Date.now() - hoverOpenedAt < 600 ? true : menu.hidden));
+    // pointerdown thay cho click: iPhone không báo "click" khi chạm vào vùng trống
+    document.addEventListener('pointerdown', (e) => { if (!sup.contains(e.target)) setSup(false); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setSup(false); });
     $('[data-support-ai]', sup)?.addEventListener('click', () => { setSup(false); $('.ai-fab')?.click(); }); // dùng đúng chatbot AI hiện có
   }
