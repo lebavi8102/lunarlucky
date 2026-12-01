@@ -926,7 +926,7 @@ async function runTool(name, input, req, out) {
   }
   if (name === 'send_catalogue') {
     if (req.aiChannel !== 'messenger') return { error: 'Chỉ dùng trên Messenger.' };
-    const url = String(s.catalogue_url || '').trim();
+    const url = require('./catalogue-link').catalogueLink(s.catalogue_url);
     if (!/^https?:\/\//.test(url)) return { error: 'Chưa có file catalogue trong hệ thống → gọi transfer_to_human để nhân viên gửi catalogue (summary ghi số lượng + tầm giá khách nói).' };
     out.catalogue = { url };
     return { ok: true, message: 'Hệ thống sẽ gửi file catalogue ngay sau tin của em. Trả lời khách 1–2 câu ngắn: báo em gửi catalogue quà Tết doanh nghiệp 2027 (giá đã chia theo số lượng) và nếu biết tầm giá thì chỉ phân khúc/trang phù hợp. KHÔNG gửi ảnh giỏ, KHÔNG chuyển người, không hỏi thêm câu nào khác.' };

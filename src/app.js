@@ -47,6 +47,8 @@ app.use(
       // Có mã phiên bản (?v=hash, đổi khi tệp đổi) → điện thoại khách lưu hẳn 1 năm, khỏi tải lại
       if (config.isProd && res.req && res.req.query && res.req.query.v) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
       else if (/\.(css|js)$/.test(file) && config.isProd) res.setHeader('Cache-Control', 'public, max-age=86400');
+      // catalogue PDF mở bằng link không mã phiên bản (link cũ đã gửi khách): chỉ nhớ 5 phút để thay file là thấy bản mới
+      else if (/\.pdf$/i.test(file) && config.isProd) res.setHeader('Cache-Control', 'public, max-age=300');
     },
   }),
 );

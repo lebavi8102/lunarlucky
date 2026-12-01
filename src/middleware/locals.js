@@ -2,6 +2,7 @@ const config = require('../config');
 const settings = require('../lib/settings');
 const fmt = require('../lib/format');
 const { cartCount } = require('../lib/cart');
+const { catalogueLink } = require('../lib/catalogue-link');
 
 /**
  * Mã phiên bản file tĩnh = hash nội dung CSS/JS lúc khởi động.
@@ -59,6 +60,7 @@ module.exports = async function locals(req, res, next) {
   res.locals.money = fmt.money;
   res.locals.img = img;
   res.locals.asset = asset;
+  res.locals.catalogueLink = catalogueLink;
   res.locals.pay = PAY; // tiền cọc / tiền cần trả / tiền thu COD dùng trong giao diện
   res.locals.siteUrl = config.siteUrl;
   res.locals.path = req.path;

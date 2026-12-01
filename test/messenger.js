@@ -82,7 +82,7 @@ const msg = (text, extra = {}) => ({ object: 'page', entry: [{ messaging: [{ sen
     sent.length = 0;
     await m.handleWebhook(msg('50 giỏ tầm 700k, gửi em catalogue nhé'));
     const fileMsg = sent.find((b) => b.message && b.message.attachment && b.message.attachment.type === 'file');
-    ok(fileMsg && fileMsg.message.attachment.payload.url === sCat.catalogue_url && /lunar-lucky-catalogue-qua-tet-2027\.pdf$/.test(sCat.catalogue_url), 'Gọi send_catalogue → gửi thẳng file PDF catalogue vào chat');
+    ok(fileMsg && fileMsg.message.attachment.payload.url === require('../src/lib/catalogue-link').catalogueLink(sCat.catalogue_url) && /\?v=[0-9a-f]{10}$/.test(fileMsg.message.attachment.payload.url) && /lunar-lucky-catalogue-qua-tet-2027\.pdf$/.test(sCat.catalogue_url), 'Gọi send_catalogue → gửi thẳng file PDF catalogue vào chat');
     await new Promise((r) => setTimeout(r, 400));
     const nhac = sent.filter((b) => b.message && /xem catalogue thấy mẫu nào ưng chưa/.test(b.message.text || ''));
     const thCat = await db('messenger_threads').where({ psid: PSID }).first();
