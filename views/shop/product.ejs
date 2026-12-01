@@ -31,7 +31,8 @@
       <% if (category) { %><a class="eyebrow" href="/bo-suu-tap/<%= category.slug %>"><%= category.name %></a><% } %>
       <h1><%= product.name %></h1>
       <div class="price">
-        <span><%= money(product.price) %></span>
+        <span><%= money(product.price) %></span><small class="price-kind">giá lẻ / 1 giỏ</small>
+        <a class="pdp-bulk-line" href="/bo-suu-tap/qua-doanh-nghiep#nhan-bao-gia">Doanh nghiệp: báo giá sỉ từ 10 giỏ&nbsp;→</a>
         <% if (save) { %><del><%= money(product.compare_price) %></del><span class="save">Tiết kiệm <%= save %>%</span><% } %>
       </div>
       <% if (rating) { %>
@@ -77,7 +78,7 @@
       <a class="btn btn-quiet btn-block buy-ask" href="<%= s.zalo_url %>" target="_blank" rel="noopener" data-ask="<%= askProduct %>"><svg class="icon"><use href="#i-chat"/></svg> Hỏi về giỏ này qua Zalo</a>
       <% if (s.messenger_url) { %><p class="buy-ask-note small muted">Dùng Facebook? <a href="<%= s.messenger_url %>?text=<%= encodeURIComponent(askProduct) %>" target="_blank" rel="noopener">Nhắn Messenger</a></p><% } %>
       <div class="buy-bar" data-buy-bar aria-hidden="true">
-        <div class="buy-bar-info"><span><%= product.name %></span><b><%= money(product.price) %></b></div>
+        <div class="buy-bar-info"><span>Giá lẻ / 1 giỏ</span><b><%= money(product.price) %></b></div>
         <div class="buy-bar-actions">
           <button class="btn btn-ghost" type="submit" form="buy-form" tabindex="-1">Thêm vào giỏ</button>
           <button class="btn" type="submit" form="buy-form" name="buy_now" value="1" data-no-ajax tabindex="-1">Mua ngay</button>

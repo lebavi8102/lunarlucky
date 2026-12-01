@@ -1787,3 +1787,16 @@ html.zoom-open, html.zoom-open body { overflow: hidden; }
 .zoom-tip { position: absolute; z-index: 2; left: 12px; right: 12px; bottom: calc(14px + env(safe-area-inset-bottom)); margin: 0; text-align: center; font-size: 13px; color: rgb(255 255 255 / .75); pointer-events: none; }
 .zoom.is-zoomed .zoom-tip, .zoom.is-zoomed .zoom-prev, .zoom.is-zoomed .zoom-next { display: none; }
 @media print { .zoom, .gallery-zoom { display: none !important; } }
+
+/* Giá lẻ ghi rõ cạnh con số; dòng xin giá sỉ cho doanh nghiệp (01/12/2026) */
+.price .price-kind { font-size: 13px; font-weight: 500; letter-spacing: 0; color: var(--ink-700); white-space: nowrap; margin-left: -4px; align-self: baseline; }
+.p-bulk-note, .pdp-bulk-line { display: inline-block; font-size: 13px; font-weight: 600; color: var(--lacquer-700); text-decoration: underline; text-underline-offset: 3px; line-height: 1.5; }
+.p-bulk-note { padding-block: 2px; }
+.pdp-info .price { flex-wrap: wrap; }
+.pdp-info .price .pdp-bulk-line { flex-basis: 100%; order: 3; font-size: 14px; padding-block: 4px; }
+@media (max-width: 767px) {
+  /* Điện thoại: dòng giá sỉ nằm ngay dưới giá lẻ (trên giá gạch), thấy được ngay màn đầu */
+  .pdp-info .price .pdp-bulk-line { order: 1; }
+  .pdp-info .price del, .pdp-info .price .save { order: 2; }
+  .pdp .gallery-main { width: min(100%, calc(38vh * 0.8)); width: min(100%, calc(38svh * 0.8)); }
+}
