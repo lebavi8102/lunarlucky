@@ -1800,3 +1800,27 @@ html.zoom-open, html.zoom-open body { overflow: hidden; }
   .pdp-info .price del, .pdp-info .price .save { order: 2; }
   .pdp .gallery-main { width: min(100%, calc(38vh * 0.8)); width: min(100%, calc(38svh * 0.8)); }
 }
+
+/* ========== Thẻ giỏ quà: giá cũ ở trên, giá lẻ to, dải giá sỉ ở đáy (chủ shop duyệt 01/12/2026) ========== */
+.p-card { padding-bottom: 0; }
+.p-body .p-old { margin-top: 6px; min-height: 19px; font-size: 13px; line-height: 19px; color: var(--text-muted); white-space: nowrap; overflow: hidden; }
+.p-old b { margin-left: 8px; font-weight: 600; color: var(--jade-700); }
+.p-body .price { margin-top: 0; column-gap: 6px; }
+.p-card .price .price-kind { margin-left: 0; font-size: 12.5px; }
+.p-bulk { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 44px; margin: 12px -10px 0; padding: 8px 14px; border-top: 1px solid #ead9b4; border-radius: 0 0 15px 15px; background: #fbf3e2; color: #6b4a12; font-size: 13.5px; font-weight: 600; text-decoration: none; }
+.p-bulk:hover { background: #f6e8c9; color: var(--lacquer-700); }
+.p-bulk .icon { flex: none; }
+.p-add .btn { background: #5a131a; border-color: #5a131a; color: #fff; }
+.p-add .btn:hover { background: var(--lacquer-900); color: #fff; }
+@media (max-width: 767px) {
+  .p-card { padding-bottom: 0; }
+  .p-card .p-cat { display: none; } /* đã có hàng nút lọc loại quà phía trên */
+  .p-card .p-title { font-size: 19px; }
+  .p-card .price { font-size: 17px; }
+  .p-body .p-old { font-size: 12px; }
+  .p-add .btn { min-height: 42px; font-size: 13.5px; }
+  .p-bulk { margin-inline: -8px; padding-inline: 10px; font-size: 12.5px; border-radius: 0 0 13px 13px; }
+  /* Nút Tư vấn tự nấp khi đang cuộn xuống, để không đè lên nút trên thẻ */
+  .support-fab { transition: opacity 180ms var(--ease), transform 180ms var(--ease), visibility 0s linear 0s; }
+  body.fab-scrolling .support-fab { opacity: 0; transform: translateY(14px); visibility: hidden; pointer-events: none; transition: opacity 180ms var(--ease), transform 180ms var(--ease), visibility 0s linear 180ms; }
+}

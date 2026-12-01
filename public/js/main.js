@@ -606,6 +606,22 @@
     setTimeout(tick, 5000);
   }
 
+  /* Điện thoại: đang cuộn xuống thì giấu nút "Tư vấn"; cuộn lên hoặc dừng lại thì hiện (không giấu khi menu đang mở) */
+  const fabBox = $('[data-support]');
+  if (fabBox) {
+    let lastY = scrollY;
+    let idle;
+    const show = () => document.body.classList.remove('fab-scrolling');
+    addEventListener('scroll', () => {
+      const dy = scrollY - lastY;
+      lastY = scrollY;
+      clearTimeout(idle);
+      if (dy < 0) return show();
+      if (dy > 3 && $('[data-support-menu]', fabBox).hidden) document.body.classList.add('fab-scrolling');
+      idle = setTimeout(show, 700);
+    }, { passive: true });
+  }
+
   /* Ô "Để lại SĐT – gọi lại" */
   $$('[data-callback-form]').forEach((form) => {
     form.addEventListener('submit', async (e) => {

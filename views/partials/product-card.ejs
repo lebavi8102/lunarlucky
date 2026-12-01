@@ -21,20 +21,20 @@
     <% if (typeof catName !== 'undefined' && catName) { %><span class="p-cat"><%= catName %></span><% } %>
     <h3 class="p-title"><a href="/san-pham/<%= p.slug %>"><%= p.name %></a></h3>
     <% if (p.short_desc) { %><p class="p-desc"><%= p.short_desc %></p><% } %>
-    <div class="price">
-      <span><%= money(p.price) %></span><small class="price-kind">giá lẻ</small>
-      <% if (p.compare_price && p.compare_price > p.price) { %><del><%= money(p.compare_price) %></del><% } %>
-    </div>
-    <%# Chủ shop 01/12/2026: giỏ nào cũng ghi rõ giá lẻ + lối xin giá sỉ, để khách doanh nghiệp không tưởng đây là giá sỉ %>
-    <a class="p-bulk-note" href="/bo-suu-tap/qua-doanh-nghiep#nhan-bao-gia">Báo giá sỉ từ 10 giỏ&nbsp;→</a>
+    <%# Dòng giá cũ luôn chiếm chỗ (kể cả khi trống) để hai thẻ cạnh nhau thẳng hàng %>
+    <% const off = p.compare_price && p.compare_price > p.price ? Math.round((1 - p.price / p.compare_price) * 100) : 0; %>
+    <p class="p-old"><% if (p.compare_price && p.compare_price > p.price) { %><del><%= money(p.compare_price) %></del><% if (off) { %><b>−<%= off %>%</b><% } %><% } %></p>
+    <div class="price"><span><%= money(p.price) %></span><small class="price-kind">giá lẻ</small></div>
     <% if (p.stock > 0) { %>
     <%# Điện thoại / cảm ứng: nút nằm DƯỚI giá, không đè lên ảnh (máy tính vẫn dùng nút hiện khi rê chuột lên ảnh ở trên) %>
     <form class="p-add" action="/gio-hang/them" method="post" data-add-to-cart data-track-id="<%= p.id %>" data-track-name="<%= p.name %>" data-track-price="<%= p.price %>">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <input type="hidden" name="product_id" value="<%= p.id %>">
       <input type="hidden" name="qty" value="1">
-      <button class="btn btn-sm btn-ghost" type="submit"><svg class="icon icon-sm"><use href="#i-plus"/></svg> Thêm vào giỏ</button>
+      <button class="btn btn-sm" type="submit"><svg class="icon icon-sm"><use href="#i-plus"/></svg> Thêm vào giỏ</button>
     </form>
     <% } %>
   </div>
+  <%# Chủ shop 01/12/2026: giỏ nào cũng có lối xin giá sỉ, tách hẳn khỏi giá lẻ để khách doanh nghiệp không nhầm %>
+  <a class="p-bulk" href="/bo-suu-tap/qua-doanh-nghiep#nhan-bao-gia"><span>Từ 10 giỏ: giá sỉ</span><svg class="icon icon-sm" aria-hidden="true"><use href="#i-chevron-right"/></svg></a>
 </article>
