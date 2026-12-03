@@ -170,4 +170,4 @@ ${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" Co
   return zip(files);
 }
 
-module.exports = { buildXlsx };
+module.exports = { buildXlsx, zip };

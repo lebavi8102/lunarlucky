@@ -135,6 +135,8 @@ async function tick() {
     await notify.telegram(await ads.report(todayVN(-1)), null, { topic: 'ops' });
   }
   if (h >= 8 && h < 21) await remindStale();
+  // Bot kế toán: báo cáo tuần tối Chủ nhật, nhắc hạn nộp VAT (chỉ khi đã chọn chủ đề KẾ TOÁN)
+  await require('./ke-toan').tick().catch((err) => console.error('[kế toán] tự động lỗi:', err.message));
   // 22h: AI rút bài học từ các cuộc trò chuyện có nhân viên trả lời → chờ chủ shop duyệt
   if (h >= 22 && String(s.ai_learn) !== '0' && s.ai_learn_last !== day) {
     await settings.save({ ai_learn_last: day });

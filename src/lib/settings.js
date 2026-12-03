@@ -19,6 +19,12 @@ const DEFAULTS = {
   order_sheet_url: '', // link file Google Sheets bảng đơn (hiện nút mở trong admin)
   telegram_ship_thread: '',
   telegram_money_thread: '',
+  telegram_ketoan_thread: '', // chủ đề KẾ TOÁN (/chonketoan)
+  ke_toan_tu_ngay: '2026-12-09', // sổ kế toán công ty tính từ ngày này (ngày nộp hồ sơ thành lập)
+  ke_toan_vat: '8', // % VAT tạm tính trên doanh thu (giá đã gồm VAT)
+  ke_toan_chi_lon: '5000000', // khoản chi từ mức này → nhắc người còn lại xem lại
+  ke_toan_bao_cao: '1', // 0 = tắt báo cáo tuần + nhắc VAT
+  ke_toan_model: 'claude-haiku-5-5', // mô hình AI đọc tin / hóa đơn (rẻ nhất)
   telegram_consult_thread: '',
   telegram_error_thread: '',
   telegram_chat_thread: '',

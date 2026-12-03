@@ -1,0 +1,166 @@
+/**
+ * Kiểm thử bot KẾ TOÁN (giả lập Telegram + Claude — KHÔNG gọi API thật, không tốn tiền):
+ * ghi sổ từ tin nhắn / ảnh hóa đơn, nút Lưu / Đổi loại / Bỏ, quyền quản trị viên, báo cáo, VAT, xuất Excel + ảnh,
+ * nhập hàng không trừ lãi 2 lần.
+ * Chạy: node test/ke-toan.js   (chỉ database local)
+ */
+require('dotenv').config({ path: require('path').join(__dirname, '..', '.env'), quiet: true });
+process.env.ANTHROPIC_API_KEY = 'test-key-khong-dung-that';
+const db = require('../src/db');
+const settings = require('../src/lib/settings');
+const config = require('../src/config');
+const tg = require('../src/lib/telegram-orders');
+const kt = require('../src/lib/ke-toan');
+const profit = require('../src/lib/profit');
+const { todayVN } = require('../src/lib/format');
+
+if (db.isMysql && !process.env.ALLOW_REMOTE) {
+  console.error('Test này ghi dữ liệu — chỉ chạy với database local.');
+  process.exit(1);
+}
+
+const GROUP = -1007770001;
+const THREAD = 4242;
+const ADMIN = 101;
+const STAFF = 777; // không phải quản trị viên
+const sent = [];
+const docs = [];
+config.telegram.token = 'test-token';
+global.fetch = async (url, opt = {}) => {
+  if (!String(url).startsWith('https://api.telegram.org/')) throw new Error(`Test chặn gọi mạng ngoài: ${url}`);
+  if (url.includes('/file/bot')) return { ok: true, status: 200, arrayBuffer: async () => Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, 0, 1, 1, 0]) };
+  const method = url.split('/').pop();
+  if (method === 'sendDocument') {
+    const fd = opt.body; const f = fd.get('document');
+    docs.push({ name: f.name, size: f.size, caption: fd.get('caption'), thread: fd.get('message_thread_id') });
+    return { ok: true, status: 200, json: async () => ({ ok: true, result: { message_id: 1 } }) };
+  }
+  const body = JSON.parse(opt.body || '{}');
+  if (method === 'getChatMember') return { ok: true, status: 200, json: async () => ({ ok: true, result: { status: body.user_id === STAFF ? 'member' : 'administrator' } }) };
+  if (method === 'getFile') return { ok: true, status: 200, json: async () => ({ ok: true, result: { file_path: 'photos/hd.jpg' } }) };
+  sent.push({ method, ...body });
+  return { ok: true, status: 200, json: async () => ({ ok: true, result: { message_id: 900 + sent.length } }) };
+};
+
+// Claude giả: đọc chữ trong tin → trả công cụ tương ứng
+let aiCalls = 0;
+kt._setClient({ messages: { create: async (p) => {
+  aiCalls++;
+  if (!p.tools) return { content: [{ type: 'text', text: 'Tháng này lãi tạm tính 1.000.000đ ạ.' }] };
+  const last = p.messages.at(-1).content;
+  const hasImg = last.some((c) => c.type === 'image');
+  const t = last.find((c) => c.type === 'text').text;
+  const use = (name, input) => ({ content: [{ type: 'tool_use', id: 't1', name, input }] });
+  if (hasImg) return use('ghi_so', { loai: 'nhap_hang', so_tien: 10800000, ngay: todayVN(), noi_dung: 'Nhập 200 hộp Danisa', nha_cung_cap: 'NCC Minh Anh', co_hoa_don: true, thue_suat: 8, tien_vat: 800000, so_hoa_don: '0000456' });
+  if (/quảng cáo/.test(t)) return use('ghi_so', { loai: 'chi_phi', nhom: 'Quảng cáo (Facebook, Zalo...)', so_tien: 3000000, ngay: todayVN(-1), noi_dung: 'Quảng cáo Facebook', nguoi: 'Vĩ' });
+  if (/góp vốn/.test(t)) return use('ghi_so', { loai: 'gop_von', so_tien: 25000000, ngay: todayVN(), noi_dung: 'Góp vốn điều lệ', nguoi: 'Huyền' });
+  if (/lãi bao nhiêu/.test(t)) return use('hoi', { cau_hoi: t });
+  if (/không rõ tiền/.test(t)) return use('ghi_so', { loai: 'chi_phi', so_tien: 0, ngay: todayVN(), noi_dung: 'chi ship', thieu: 'Ship hết bao nhiêu tiền ạ?' });
+  return use('khong_ro', { tra_loi: 'Em chưa hiểu.' });
+} } });
+
+let passed = 0; let failed = 0;
+const ok = (c, name) => { if (c) { passed++; console.log(`✔ ${name}`); } else { failed++; console.log(`✘ ${name}`); } };
+let mid = 5000;
+const msg = (text, extra = {}) => ({ update_id: ++mid, message: { message_id: ++mid, chat: { id: GROUP, type: 'supergroup' }, from: { id: ADMIN, first_name: 'Vĩ' }, is_topic_message: true, message_thread_id: THREAD, text, ...extra } });
+const lastSend = () => sent.filter((x) => x.method === 'sendMessage').at(-1);
+const cbOf = (data, message_id = 901) => ({ update_id: ++mid, callback_query: { id: `cb${mid}`, data, from: { id: ADMIN, first_name: 'Huyền' }, message: { message_id, chat: { id: GROUP, type: 'supergroup' } } } });
+const draftId = (m) => Number((/kt:ok:(\d+)/.exec(JSON.stringify(m.reply_markup)) || [])[1]);
+
+(async () => {
+  const keep = await settings.all();
+  const startCount = Number((await db('expenses').count({ n: '*' }).first()).n);
+  await settings.save({ telegram_chat_id: String(GROUP), telegram_ketoan_thread: String(THREAD), ke_toan_tu_ngay: todayVN(-40), telegram_admin_only: '1' });
+  const made = [];
+  try {
+    // 1) Nhân viên (không phải quản trị viên) nhắn vào chủ đề KẾ TOÁN → bị chặn, không gọi AI
+    const before = aiCalls;
+    await tg.handleUpdate({ ...msg('chi 3tr quảng cáo'), message: { ...msg('chi 3tr quảng cáo').message, from: { id: STAFF, first_name: 'Ship' } } });
+    ok(/chỉ quản trị viên/.test(lastSend().text) && aiCalls === before, 'Người không phải quản trị viên không ghi sổ được (không tốn lượt AI)');
+
+    // 2) Nhắn chi phí → thẻ nháp có nút Lưu
+    await tg.handleUpdate(msg('chi 3tr quảng cáo fb hôm qua'));
+    let m = lastSend();
+    const d1 = draftId(m);
+    ok(d1 && /Kiểm tra trước khi ghi sổ/.test(m.text) && /3\.000\.000/.test(m.text) && m.message_thread_id === THREAD, 'Tin "chi 3tr quảng cáo" → thẻ kiểm tra trong chủ đề KẾ TOÁN');
+    // Bấm Lưu
+    await tg.handleUpdate(cbOf(`kt:ok:${d1}`));
+    const e1 = await db('expenses').orderBy('id', 'desc').first();
+    made.push(e1.id);
+    ok(e1.loai === 'chi_phi' && e1.amount === 3000000 && e1.category === 'Quảng cáo (Facebook, Zalo...)' && e1.source === 'telegram' && e1.created_by === 'Huyền', 'Bấm ✅ Lưu → vào sổ: chi phí quảng cáo 3tr, ghi tên người bấm');
+    ok(sent.some((x) => x.method === 'editMessageText' && /Đã ghi sổ/.test(x.text)), 'Thẻ đổi thành "Đã ghi sổ"');
+    // Bấm Lưu lần 2 → không ghi trùng
+    await tg.handleUpdate(cbOf(`kt:ok:${d1}`));
+    ok(Number((await db('expenses').count({ n: '*' }).first()).n) === startCount + 1, 'Bấm Lưu 2 lần không ghi trùng');
+
+    // 3) Ảnh hóa đơn → nhập hàng có VAT đầu vào + lưu ảnh chứng từ
+    await tg.handleUpdate(msg(undefined, { photo: [{ file_id: 'small' }, { file_id: 'big' }], caption: '' }));
+    m = lastSend();
+    const d2 = draftId(m);
+    ok(/Nhập hàng/.test(m.text) && /có hóa đơn VAT 8%/i.test(m.text) && /800\.000/.test(m.text) && /không trừ vào lãi/.test(m.text), 'Ảnh hóa đơn → thẻ nhập hàng, VAT 8%, tiền VAT 800k, nhắc không trừ lãi');
+    await tg.handleUpdate(cbOf(`kt:ok:${d2}`));
+    const e2 = await db('expenses').orderBy('id', 'desc').first();
+    made.push(e2.id);
+    ok(e2.loai === 'nhap_hang' && e2.has_invoice && e2.vat_amount === 800000 && e2.receipt_id && e2.invoice_no === '0000456', 'Lưu nhập hàng kèm số hóa đơn + ảnh chứng từ');
+
+    // 4) Nhập hàng KHÔNG trừ vào lãi (giá vốn đã tính theo đơn) — chỉ chi phí vận hành trừ
+    const r = await profit.report({ from: todayVN(-2), to: todayVN() });
+    const qc = await db('expenses').whereBetween('spent_on', [todayVN(-2), todayVN()]).where((q) => q.where('loai', 'chi_phi').orWhereNull('loai')).sum({ s: 'amount' }).first();
+    ok(r.expenses === Number(qc.s) && !Object.keys(r.expenseByCat).includes('Nhập hàng'), 'Báo cáo lợi nhuận chỉ trừ chi phí vận hành, không trừ tiền nhập hàng lần 2');
+
+    // 5) Đổi loại trên thẻ, rồi Bỏ
+    await tg.handleUpdate(msg('Huyền góp vốn 25tr'));
+    const d3 = draftId(lastSend());
+    await tg.handleUpdate(cbOf(`kt:L:${d3}`));
+    ok(sent.at(-1).method === 'answerCallbackQuery' && sent.some((x) => x.method === 'editMessageText' && /kt:l:/.test(JSON.stringify(x.reply_markup))), 'Nút Đổi loại hiện danh sách loại');
+    await tg.handleUpdate(cbOf(`kt:l:${d3}:thu_khac`));
+    ok(JSON.parse((await db('ke_toan_nhap').where({ id: d3 }).first()).data).loai === 'thu_khac', 'Chọn loại khác → nháp đổi loại');
+    await tg.handleUpdate(cbOf(`kt:x:${d3}`));
+    ok((await db('ke_toan_nhap').where({ id: d3 }).first()).status === 'bo', 'Bấm ❌ Bỏ → không ghi sổ');
+
+    // 6) Thiếu số tiền → hỏi lại, không tạo nháp
+    const nNhap = Number((await db('ke_toan_nhap').count({ n: '*' }).first()).n);
+    await tg.handleUpdate(msg('chi ship không rõ tiền'));
+    ok(/bao nhiêu tiền/.test(lastSend().text) && Number((await db('ke_toan_nhap').count({ n: '*' }).first()).n) === nNhap, 'Không rõ số tiền → bot hỏi lại, không đoán');
+
+    // 7) Hỏi số liệu → trả lời (AI giả)
+    await tg.handleUpdate(msg('tháng này lãi bao nhiêu?'));
+    ok(/lãi tạm tính/.test(lastSend().text), 'Hỏi "tháng này lãi bao nhiêu" → bot trả lời');
+
+    // 8) Lệnh /baocao /vat /congno
+    await tg.handleUpdate(msg('/baocao'));
+    ok(/Báo cáo tháng/.test(lastSend().text) && /Lãi tạm tính/.test(lastSend().text), '/baocao → báo cáo tháng');
+    await tg.handleUpdate(msg('/vat'));
+    ok(/VAT Q\d\/\d{4}/.test(lastSend().text) && /Hạn nộp/.test(lastSend().text), '/vat → VAT quý + hạn nộp');
+    await tg.handleUpdate(msg('/congno'));
+    ok(/nợ/.test(lastSend().text), '/congno → khách còn nợ');
+    // nhân viên gõ lệnh kế toán → bị chặn
+    await tg.handleUpdate({ ...msg('/baocao'), message: { ...msg('/baocao').message, from: { id: STAFF, first_name: 'Ship' } } });
+    ok(/chỉ dành cho quản trị viên/.test(lastSend().text), 'Nhân viên gõ /baocao → bị chặn');
+
+    // 9) Xuất cho kế toán: Excel + zip ảnh chứng từ
+    await tg.handleUpdate(msg('/xuatketoan'));
+    ok(docs.length === 2 && /\.xlsx$/.test(docs[0].name) && /\.zip$/.test(docs[1].name) && docs[0].size > 1000 && String(docs[0].thread) === String(THREAD), '/xuatketoan → gửi file Excel + file zip ảnh chứng từ vào chủ đề KẾ TOÁN');
+
+    // 10) Quý, hạn nộp VAT
+    const q = kt.quarterOf('2027-02-15');
+    ok(q.ten === 'Q1/2027' && q.from === '2027-01-01' && q.to === '2027-03-31' && q.han === '2027-04-30', 'Quý 1/2027: hạn nộp VAT 30/4/2027');
+    ok(kt.quarterOf('2026-12-20').han === '2027-01-31', 'Quý 4/2026: hạn nộp 31/1/2027');
+
+    // 11) Tin trong chủ đề khác không bị bot kế toán đọc
+    const n0 = aiCalls;
+    await tg.handleUpdate({ ...msg('chi 3tr quảng cáo'), message: { ...msg('chi 3tr quảng cáo').message, message_thread_id: 1 } });
+    ok(aiCalls === n0, 'Tin ở chủ đề khác → bot kế toán bỏ qua');
+  } catch (err) {
+    failed++;
+    console.error(err);
+  } finally {
+    if (made.length) await db('expenses').whereIn('id', made).del();
+    await db('ke_toan_nhap').del();
+    await db('ke_toan_chung_tu').del();
+    await settings.save({ telegram_chat_id: keep.telegram_chat_id || '', telegram_ketoan_thread: keep.telegram_ketoan_thread || '', ke_toan_tu_ngay: keep.ke_toan_tu_ngay || '2026-12-09', telegram_admin_only: keep.telegram_admin_only ?? '1' });
+    console.log(`\n${passed} đạt, ${failed} lỗi`);
+    await db.destroy();
+    process.exit(failed ? 1 : 0);
+  }
+})();

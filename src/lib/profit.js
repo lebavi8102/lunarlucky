@@ -19,6 +19,11 @@ const EXPENSE_CATEGORIES = [
   'Hosting & phần mềm',
   'Nhân công',
   'Phí ngân hàng / SePay',
+  // thêm 03/12/2026 (bot kế toán)
+  'Lương, thưởng',
+  'Kế toán, dịch vụ, pháp lý',
+  'Mặt bằng, điện nước',
+  'Thuế, phí khác',
   'Khác',
 ];
 
@@ -98,7 +103,8 @@ async function report({ from, to }) {
   const cogs = sum([...byOrder.values()], (x) => x.cost);
   const gross = revenue - cogs;
 
-  const expenseRows = await db('expenses').whereBetween('spent_on', [from, to]).select('category', 'amount');
+  // Chỉ chi phí vận hành trừ vào lãi. Nhập hàng (giá vốn đã tính theo từng đơn), góp vốn, rút tiền, nộp thuế… không tính ở đây.
+  const expenseRows = await db('expenses').whereBetween('spent_on', [from, to]).andWhere((q) => q.where('loai', 'chi_phi').orWhereNull('loai')).select('category', 'amount');
   const expenseByCat = {};
   for (const e of expenseRows) expenseByCat[e.category] = (expenseByCat[e.category] || 0) + Number(e.amount);
   const expenses = sum(expenseRows, (e) => e.amount);

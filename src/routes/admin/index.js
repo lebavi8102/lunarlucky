@@ -623,19 +623,28 @@ const profit = require('../../lib/profit');
 
 router.use(
   resource({
-    path: 'chi-phi', table: 'expenses', title: 'Chi phí', singular: 'khoản chi', titleField: 'category',
-    searchable: ['category', 'note'], orderBy: [{ column: 'spent_on', order: 'desc' }, { column: 'id', order: 'desc' }],
+    path: 'chi-phi', table: 'expenses', title: 'Sổ thu chi', singular: 'khoản', titleField: 'category',
+    lookups: async () => ({ loai: require('../../lib/ke-toan').LOAI }),
+    searchable: ['category', 'note', 'supplier', 'invoice_no'], orderBy: [{ column: 'spent_on', order: 'desc' }, { column: 'id', order: 'desc' }],
     columns: [
       { key: 'spent_on', label: 'Ngày', format: 'ymd' },
-      { key: 'category', label: 'Loại chi phí', format: 'title' },
+      { key: 'loai', label: 'Loại', format: 'lookup', lookup: 'loai' },
+      { key: 'category', label: 'Nhóm', format: 'title' },
       { key: 'amount', label: 'Số tiền', format: 'money' },
       { key: 'note', label: 'Ghi chú' },
+      { key: 'created_by', label: 'Người ghi' },
     ],
     fields: [
-      { name: 'spent_on', label: 'Ngày chi', type: 'date', required: true, get default() { return todayVN(); } },
+      { name: 'spent_on', label: 'Ngày', type: 'date', required: true, get default() { return todayVN(); } },
       {
-        name: 'category', label: 'Loại chi phí', type: 'select', required: true,
-        options: profit.EXPENSE_CATEGORIES.map((c) => ({ value: c, label: c })), default: profit.EXPENSE_CATEGORIES[0],
+        // 03/12: bot kế toán — chỉ "Chi phí" trừ vào lãi; nhập hàng (giá vốn đã tính theo đơn), góp vốn, rút tiền, nộp thuế không trừ
+        name: 'loai', label: 'Loại khoản', type: 'select', required: true, default: 'chi_phi',
+        options: Object.entries(require('../../lib/ke-toan').LOAI).map(([value, label]) => ({ value, label })),
+        help: 'Chỉ "Chi phí" trừ vào lãi. Nhập hàng không trừ lãi (giá vốn đã tính theo từng đơn bán).',
+      },
+      {
+        name: 'category', label: 'Nhóm chi phí', type: 'select', required: true,
+        options: [...profit.EXPENSE_CATEGORIES, 'Nhập hàng', 'Thuế VAT', 'Thuế khác', 'Góp vốn', 'Rút tiền', 'Thu khác'].map((c) => ({ value: c, label: c })), default: profit.EXPENSE_CATEGORIES[0],
       },
       { name: 'amount', label: 'Số tiền (₫)', type: 'money', required: true },
       { name: 'note', label: 'Ghi chú', type: 'text', max: 300, help: 'VD: Ship GHTK 12 đơn tuần 2/12, in 200 thẻ cảm ơn...' },

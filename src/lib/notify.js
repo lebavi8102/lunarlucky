@@ -123,6 +123,8 @@ async function telegram(html, chatIdOverride, extra = {}) {
     // Tư vấn khách (yêu cầu gọi lại, báo giá doanh nghiệp, khách Fanpage cần người thật): mặc định chủ đề General ("TƯ VẤN KHÁCH"), đổi bằng /chontuvan
     // Báo lỗi hệ thống (AI lỗi…): chủ đề BÁO LỖI (/chonloi); chưa chọn → chủ đề tư vấn khách
     // Khách Fanpage cần gặp nhân viên: chủ đề CHAT VỚI KHÁCH (/chonchat); chưa chọn → chủ đề tư vấn khách
+    // Kế toán (số tiền công ty): chỉ gửi vào chủ đề KẾ TOÁN đã chọn bằng /chonketoan — chưa chọn thì không gửi
+    if (topic === 'ketoan' && !st.telegram_ketoan_thread) return null;
     let thread = topic === 'error'
       ? st.telegram_error_thread || st.telegram_consult_thread || ''
       : topic === 'chat'

@@ -570,13 +570,24 @@ async function aiSwitchMarkup() {
     : { text: '🟢 Bật AI Fanpage', callback_data: 'ai:set:1' }], row] } };
 }
 
+const KE_TOAN_CMDS = ['ketoan', 'baocao', 'vat', 'congno', 'xuatketoan'];
+
+/** Tin thường (không phải lệnh) gửi trong chủ đề KẾ TOÁN của nhóm đơn hàng. */
+async function isKeToanMessage(msg) {
+  if (!msg || String(msg.text || '').startsWith('/') || !msg.is_topic_message || !msg.message_thread_id) return false;
+  const st = await settings.all();
+  if (!st.telegram_ketoan_thread || String(msg.message_thread_id) !== String(st.telegram_ketoan_thread)) return false;
+  if (msg.from && msg.from.is_bot) return false;
+  return String(msg.chat.id) === String(await notify.telegramChatId());
+}
+
 async function handleCommand(msg) {
   const text = String(msg.text || '').trim();
   const m = /^\/([a-z_]+)(?:@\w+)?(?:\s+([\s\S]*))?$/i.exec(text);
   if (!m) return;
   const cmd = m[1].toLowerCase();
   const args = (m[2] || '').trim();
-  if (!['ai', 'ton', 'nhap', 'giam', 'dat', 'kho', 'help', 'start', 'chondon', 'chonsi', 'chonkho', 'chonanh', 'chonnhac', 'chonship', 'chontien', 'chontuvan', 'chonloi', 'chonchat', 'giao', 'thu', 'doingay'].includes(cmd)) return;
+  if (!['ai', 'ton', 'nhap', 'giam', 'dat', 'kho', 'help', 'start', 'chondon', 'chonsi', 'chonkho', 'chonanh', 'chonnhac', 'chonship', 'chontien', 'chontuvan', 'chonloi', 'chonchat', 'giao', 'thu', 'doingay', 'chonketoan', ...KE_TOAN_CMDS].includes(cmd)) return;
 
   // Chỉ nhận lệnh từ đúng nhóm/cuộc trò chuyện đã chọn trong admin
   const allowed = await notify.telegramChatId();
@@ -595,7 +606,11 @@ async function handleCommand(msg) {
   if (String(msg.chat.id) !== String(allowed)) return;
 
   // Lệnh sửa tồn kho / đổi chủ đề nhận tin: chỉ quản trị viên nhóm (shipper, người ngoài không đụng được)
-  const ADMIN_CMDS = ['ai', 'nhap', 'giam', 'dat', 'chondon', 'chonsi', 'chonkho', 'chonanh', 'chonnhac', 'chonship', 'chontien', 'chontuvan', 'chonloi', 'chonchat'];
+  const ADMIN_CMDS = ['ai', 'nhap', 'giam', 'dat', 'chondon', 'chonsi', 'chonkho', 'chonanh', 'chonnhac', 'chonship', 'chontien', 'chontuvan', 'chonloi', 'chonchat', 'chonketoan'];
+  // Lệnh kế toán (số tiền công ty): LUÔN chỉ quản trị viên nhóm, kể cả khi tắt telegram_admin_only
+  if (KE_TOAN_CMDS.includes(cmd) && msg.chat.type !== 'private' && !(await isGroupAdmin(msg.chat.id, msg.from && msg.from.id))) {
+    return reply(msg, 'Lệnh kế toán chỉ dành cho quản trị viên nhóm.');
+  }
   if (ADMIN_CMDS.includes(cmd) && String((await settings.all()).telegram_admin_only) !== '0'
       && msg.chat.type !== 'private' && !(await isGroupAdmin(msg.chat.id, msg.from && msg.from.id))) {
     return reply(msg, 'Lệnh này chỉ dành cho quản trị viên nhóm (sửa tồn kho, đổi chủ đề nhận tin).');
@@ -638,6 +653,19 @@ async function handleCommand(msg) {
       chonnhac: '✅ Từ giờ <b>tin nhắc việc</b> sẽ gửi vào chủ đề này: 7h sáng việc hôm nay, nhắc đơn quá 2 giờ chưa xác nhận, 21h chốt ngày + tiền COD.',
       chonanh: '✅ Đây là chủ đề <b>ảnh giao hàng</b>. Shipper chỉ cần gửi <b>ảnh kèm số điện thoại khách</b> (vd <code>0912345678 khách khen giỏ đẹp</code>) → bot tự tìm đơn, lưu vào web chờ duyệt.\nQuên ghi số? Trả lời (reply) vào ảnh bằng SĐT khách.',
     }[cmd]);
+  }
+  if (cmd === 'chonketoan') {
+    if (!msg.is_topic_message || !msg.message_thread_id) return reply(msg, 'Tạo chủ đề KẾ TOÁN rồi gõ lệnh này <b>bên trong</b> chủ đề đó.');
+    await settings.save({ telegram_ketoan_thread: String(msg.message_thread_id) });
+    return reply(msg, `✅ Đây là chủ đề <b>KẾ TOÁN</b>.\n\n${require('./ke-toan').HELP}`);
+  }
+  if (KE_TOAN_CMDS.includes(cmd)) {
+    try {
+      return await require('./ke-toan').command(cmd, args, msg);
+    } catch (err) {
+      console.error('[kế toán] lệnh lỗi:', err.message);
+      return reply(msg, `⚠️ Lỗi: ${e(err.message)}`);
+    }
   }
   if (cmd === 'ton') return reply(msg, await stockList(args));
   if (cmd === 'giao') return reply(msg, await deliveryList(args));
@@ -690,13 +718,25 @@ async function handleUpdate(update) {
     const from = String(update.message.migrate_from_chat_id || update.message.chat.id);
     const to = String(update.message.migrate_to_chat_id || update.message.chat.id);
     if (current === from && from !== to) {
-      await settings.save({ telegram_chat_id: to, telegram_order_thread: '', telegram_wholesale_thread: '', telegram_stock_thread: '', telegram_photo_thread: '', telegram_ops_thread: '', telegram_ship_thread: '', telegram_money_thread: '' });
+      await settings.save({ telegram_chat_id: to, telegram_order_thread: '', telegram_wholesale_thread: '', telegram_stock_thread: '', telegram_photo_thread: '', telegram_ops_thread: '', telegram_ship_thread: '', telegram_money_thread: '', telegram_ketoan_thread: '' });
       console.log(`[telegram] nhóm chuyển mã ${from} → ${to}, đã cập nhật`);
     }
     return;
   }
   if (update.message) {
     await rememberChat(update.message.chat);
+    if (await isKeToanMessage(update.message)) {
+      const m0 = update.message;
+      if (m0.chat.type !== 'private' && !(await isGroupAdmin(m0.chat.id, m0.from && m0.from.id))) {
+        return reply(m0, 'Chủ đề KẾ TOÁN: chỉ quản trị viên nhóm được ghi sổ / hỏi số liệu.');
+      }
+      try {
+        return await require('./ke-toan').onMessage(m0);
+      } catch (err) {
+        console.error('[kế toán] lỗi:', err.message);
+        return reply(m0, `⚠️ Chưa ghi được: ${e(err.message)}`);
+      }
+    }
     update = { ...update, message: await asPhotoCommand(update.message) };
     if (/^\/anhgiao/i.test(String(update.message.caption || update.message.text || ''))) {
       console.log(`[telegram] /anhgiao từ nhóm ${update.message.chat.id} · ảnh: ${update.message.photo ? 'có' : update.message.reply_to_message?.photo ? 'trả lời ảnh' : 'không'}`);
@@ -725,6 +765,16 @@ async function handleUpdate(update) {
   const cb = update.callback_query;
   if (!cb || !cb.data || !cb.message) return;
 
+  if (/^kt:/.test(cb.data)) { // nút trên thẻ ghi sổ kế toán
+    if (String(cb.message.chat.id) !== String(await notify.telegramChatId())) return answer(cb, 'Cuộc trò chuyện này không có quyền xử lý.', true);
+    if (cb.message.chat.type !== 'private' && !(await isGroupAdmin(cb.message.chat.id, cb.from && cb.from.id))) return answer(cb, 'Chỉ quản trị viên nhóm được ghi sổ kế toán.', true);
+    try {
+      return answer(cb, await require('./ke-toan').onCallback(cb));
+    } catch (err) {
+      console.error('[kế toán] nút lỗi:', err.message);
+      return answer(cb, `Lỗi: ${err.message}`.slice(0, 190), true);
+    }
+  }
   // Nút "▶️ Bật lại AI" dưới tin khách Fanpage cần gặp nhân viên (nhóm đơn hàng hoặc nhóm CHAT VỚI KHÁCH)
   if (cb.data === 'ai:done') return answer(cb, 'AI đã được bật lại cho khách này.');
   const sw = /^ai:(?:set:([01])|m:(haiku|sonnet|opus|auto))$/.exec(cb.data);
@@ -890,6 +940,12 @@ async function ensureWebhook() {
       { command: 'chontuvan', description: 'Chọn chủ đề này cho tin tư vấn khách (gọi lại)' },
       { command: 'chonloi', description: 'Chọn chủ đề này để nhận báo lỗi hệ thống' },
       { command: 'chonchat', description: 'Chọn chủ đề này cho khách Fanpage cần gặp nhân viên' },
+      { command: 'chonketoan', description: 'Chọn chủ đề này làm KẾ TOÁN (ghi sổ, báo cáo, VAT)' },
+      { command: 'ketoan', description: 'Hướng dẫn bot kế toán' },
+      { command: 'baocao', description: 'Báo cáo lãi: /baocao, /baocao tuan, thangtruoc, quy, nam' },
+      { command: 'vat', description: 'VAT quý này tạm tính + hạn nộp' },
+      { command: 'congno', description: 'Khách còn nợ tiền' },
+      { command: 'xuatketoan', description: 'Xuất Excel + ảnh chứng từ cho kế toán: /xuatketoan quytruoc' },
     ],
   }).catch((err) => console.error('[telegram] không đặt được menu lệnh:', err.message));
   return { ok: true, url };
