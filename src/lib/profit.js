@@ -60,14 +60,23 @@ function presetRange(key, today = ymd(new Date())) {
 // Đơn đã hoàn tiền (khách trả hàng) không còn là doanh thu
 const isPaid = (o) => o.status !== 'cancelled' && o.payment_status !== 'refunded' && (o.payment_status === 'paid' || o.status === 'completed');
 
-async function report({ from, to }) {
+async function report({ from, to, entity = null }) {
   const start = startOf(from);
   const end = startOf(addDays(to, 1));
 
-  const orders = await db('orders')
+  const allOrders = await db('orders')
     .where('created_at', '>=', start)
     .andWhere('created_at', '<', end)
-    .select('id', 'code', 'status', 'payment_status', 'payment_method', 'subtotal', 'discount', 'adjustment', 'shipping_fee', 'vat_fee', 'total', 'created_at');
+    .select('id', 'code', 'status', 'payment_status', 'payment_method', 'subtotal', 'discount', 'adjustment', 'shipping_fee', 'vat_fee', 'total', 'created_at', 'phap_nhan');
+  let orders = allOrders;
+  // entity: chỉ tính đơn của 1 pháp nhân (sổ kế toán công ty) — đơn của pháp nhân khác gom vào "excluded" để hiện riêng
+  let excluded = { orders: 0, revenue: 0 };
+  if (entity) {
+    const map = await require('./phap-nhan').classify(allOrders);
+    const other = allOrders.filter((o) => map.get(o.id) !== entity && isPaid(o));
+    excluded = { orders: other.length, revenue: other.reduce((a, o) => a + o.subtotal - o.discount + (Number(o.adjustment) || 0) + o.shipping_fee, 0) };
+    orders = allOrders.filter((o) => map.get(o.id) === entity);
+  }
   const paid = orders.filter(isPaid);
   const pending = orders.filter((o) => o.status !== 'cancelled' && !isPaid(o));
 
@@ -130,7 +139,7 @@ async function report({ from, to }) {
     pendingValue: sum(pending, (o) => o.total),
     cancelled: orders.filter((o) => o.status === 'cancelled').length,
     refunded: orders.filter((o) => o.payment_status === 'refunded').length,
-    goods, shipping, vatCollected, revenue, cogs, gross, expenses, expenseByCat, net,
+    goods, shipping, vatCollected, revenue, cogs, gross, expenses, expenseByCat, net, excluded,
     grossMargin: revenue ? gross / revenue : 0,
     netMargin: revenue ? net / revenue : 0,
     avgOrder: paid.length ? Math.round(revenue / paid.length) : 0,

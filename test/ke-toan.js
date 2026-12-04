@@ -72,6 +72,7 @@ const draftId = (m) => Number((/kt:ok:(\d+)/.exec(JSON.stringify(m.reply_markup)
   const startCount = Number((await db('expenses').count({ n: '*' }).first()).n);
   await settings.save({ telegram_chat_id: String(GROUP), telegram_ketoan_thread: String(THREAD), ke_toan_tu_ngay: todayVN(-40), telegram_admin_only: '1' });
   const made = [];
+  const madeOrders = [];
   try {
     // 1) Nhân viên (không phải quản trị viên) nhắn vào chủ đề KẾ TOÁN → bị chặn, không gọi AI
     const before = aiCalls;
@@ -147,6 +148,35 @@ const draftId = (m) => Number((/kt:ok:(\d+)/.exec(JSON.stringify(m.reply_markup)
     ok(q.ten === 'Q1/2027' && q.from === '2027-01-01' && q.to === '2027-03-31' && q.han === '2027-04-30', 'Quý 1/2027: hạn nộp VAT 30/4/2027');
     ok(kt.quarterOf('2026-12-20').han === '2027-01-31', 'Quý 4/2026: hạn nộp 31/1/2027');
 
+    // 12) Tách pháp nhân: đơn sỉ (≥ 10 giỏ) trước ngày công ty tự ký → Thành Anh Gift, không vào sổ công ty
+    const p0 = await db('products').first();
+    const mk = async (code, qty, total) => {
+      const [id] = await db('orders').insert({ code, customer_name: 'Thử pháp nhân', phone: '0912345678', address: 'x', province: 'Hà Nội',
+        delivery_date: todayVN(), payment_method: 'bank', payment_status: 'paid', status: 'new', subtotal: total, discount: 0, shipping_fee: 0, vat_fee: 0, total, created_at: new Date() });
+      const oid = typeof id === 'object' ? id.id : id;
+      madeOrders.push(oid);
+      await db('order_items').insert({ order_id: oid, product_id: p0.id, name: p0.name, price: total / qty, qty, line_total: total, unit_cost: 0 });
+      return oid;
+    };
+    await settings.save({ ke_toan_b2b_tu_ngay: '' });
+    const base = await kt.summary({ from: todayVN(), to: todayVN() });
+    await mk('LNPN0001LEAA', 2, 1000000);           // đơn lẻ → Lunar
+    const si = await mk('LNPN0002SIAA', 20, 12000000); // đơn sỉ → Thành Anh
+    let sm = await kt.summary({ from: todayVN(), to: todayVN() });
+    ok(sm.revenue - base.revenue === 1000000 && sm.thanhAnh.orders - base.thanhAnh.orders === 1 && sm.thanhAnh.revenue - base.thanhAnh.revenue === 12000000,
+      'Đơn sỉ (chưa đặt ngày chuyển) → Thành Anh Gift, KHÔNG vào doanh thu công ty; đơn lẻ → công ty Lunar');
+    ok(/Thành Anh Gift \(KHÔNG tính vào sổ công ty\)/.test(kt.reportText(sm)), 'Báo cáo hiện riêng dòng đơn Thành Anh Gift');
+    await tg.handleUpdate(msg('/phapnhan LNPN0002SIAA lunar'));
+    ok((await db('orders').where({ id: si }).first()).phap_nhan === 'lunar' && /Công ty Lunar/.test(lastSend().text), '/phapnhan MÃĐƠN lunar → gán tay đơn sỉ về công ty');
+    sm = await kt.summary({ from: todayVN(), to: todayVN() });
+    ok(sm.revenue - base.revenue === 13000000, 'Đơn gán tay về Lunar → vào doanh thu công ty');
+    await tg.handleUpdate(msg('/phapnhan LNPN0002SIAA tudong'));
+    await tg.handleUpdate(msg(`/phapnhan tu ${todayVN().slice(8, 10)}/${todayVN().slice(5, 7)}`));
+    sm = await kt.summary({ from: todayVN(), to: todayVN() });
+    ok((await settings.all()).ke_toan_b2b_tu_ngay === todayVN() && sm.revenue - base.revenue === 13000000, '/phapnhan tu <hôm nay> → đơn sỉ từ hôm nay tự tính là công ty Lunar');
+    await tg.handleUpdate(msg('/phapnhan'));
+    ok(/Đơn thuộc pháp nhân nào/.test(lastSend().text), '/phapnhan → hiện quy tắc + đơn Thành Anh tháng này');
+
     // 11) Tin trong chủ đề khác không bị bot kế toán đọc
     const n0 = aiCalls;
     await tg.handleUpdate({ ...msg('chi 3tr quảng cáo'), message: { ...msg('chi 3tr quảng cáo').message, message_thread_id: 1 } });
@@ -156,9 +186,10 @@ const draftId = (m) => Number((/kt:ok:(\d+)/.exec(JSON.stringify(m.reply_markup)
     console.error(err);
   } finally {
     if (made.length) await db('expenses').whereIn('id', made).del();
+    if (madeOrders.length) { await db('order_items').whereIn('order_id', madeOrders).del(); await db('orders').whereIn('id', madeOrders).del(); }
     await db('ke_toan_nhap').del();
     await db('ke_toan_chung_tu').del();
-    await settings.save({ telegram_chat_id: keep.telegram_chat_id || '', telegram_ketoan_thread: keep.telegram_ketoan_thread || '', ke_toan_tu_ngay: keep.ke_toan_tu_ngay || '2026-12-09', telegram_admin_only: keep.telegram_admin_only ?? '1' });
+    await settings.save({ telegram_chat_id: keep.telegram_chat_id || '', telegram_ketoan_thread: keep.telegram_ketoan_thread || '', ke_toan_tu_ngay: keep.ke_toan_tu_ngay || '2026-12-09', ke_toan_b2b_tu_ngay: keep.ke_toan_b2b_tu_ngay || '', telegram_admin_only: keep.telegram_admin_only ?? '1' });
     console.log(`\n${passed} đạt, ${failed} lỗi`);
     await db.destroy();
     process.exit(failed ? 1 : 0);

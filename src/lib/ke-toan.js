@@ -70,7 +70,7 @@ const vatIn = (amount, rate) => Math.round((Number(amount) || 0) * rate / (100 +
 
 // ------------------------------------------------------------------ tổng hợp số liệu
 async function summary(p) {
-  const r = await profit.report({ from: p.from, to: p.to });
+  const r = await profit.report({ from: p.from, to: p.to, entity: 'lunar' }); // chỉ đơn của công ty Lunar (đơn ký qua Thành Anh Gift tách riêng)
   const rows = await db('expenses').whereBetween('spent_on', [p.from, p.to])
     .select('loai', 'category', 'amount', 'has_invoice', 'vat_amount', 'paid_by', 'note', 'spent_on', 'supplier');
   const by = {};
@@ -84,7 +84,7 @@ async function summary(p) {
   const vatPaid = rows.filter((x) => x.loai === 'nop_thue' && x.category === 'Thuế VAT').reduce((a, x) => a + Number(x.amount), 0);
   return {
     ...p, revenue: r.revenue, orders: r.orders, cogs: r.cogs, gross: r.gross, expenses: r.expenses, expenseByCat: r.expenseByCat,
-    net: r.net, missingCost: r.missingCost, pendingOrders: r.pendingOrders, pendingValue: r.pendingValue,
+    net: r.net, missingCost: r.missingCost, thanhAnh: r.excluded || { orders: 0, revenue: 0 }, pendingOrders: r.pendingOrders, pendingValue: r.pendingValue,
     nhapHang: by.nhap_hang || 0, gopVon: by.gop_von || 0, rutTien: by.rut_tien || 0, nopThue: by.nop_thue || 0, thuKhac: by.thu_khac || 0,
     vatRate: rate, vatOut, vatInput, vatDue: Math.max(0, vatOut - vatInput), vatPaid, chiKhongHoaDon: noHd,
     lonNhat: rows.filter((x) => (x.loai || 'chi_phi') !== 'gop_von').sort((a, b) => b.amount - a.amount).slice(0, 5),
@@ -96,10 +96,11 @@ async function congNo(limit = 10) {
   const start = s.ke_toan_tu_ngay || '2000-01-01';
   const rows = await db('orders').whereNot('status', 'cancelled').whereNotIn('payment_status', ['paid', 'refunded'])
     .where('created_at', '>=', new Date(`${start}T00:00:00+07:00`))
-    .select('id', 'code', 'customer_name', 'phone', 'total', 'deposit_amount', 'payment_status', 'payment_method', 'status', 'created_at', 'delivery_date')
+    .select('id', 'code', 'customer_name', 'phone', 'total', 'deposit_amount', 'payment_status', 'payment_method', 'status', 'created_at', 'delivery_date', 'phap_nhan')
     .orderBy('created_at', 'asc');
   const pay = require('./payment');
-  const list = rows.map((o) => ({ ...o, due: pay.amountDue(o) })).filter((o) => o.due > 0);
+  const pn = await require('./phap-nhan').classify(rows);
+  const list = rows.filter((o) => pn.get(o.id) === 'lunar').map((o) => ({ ...o, due: pay.amountDue(o) })).filter((o) => o.due > 0);
   return { total: list.reduce((a, o) => a + o.due, 0), count: list.length, top: list.slice(0, limit) };
 }
 
@@ -131,6 +132,7 @@ function reportText(sm, title) {
   if (sm.nopThue) flow.push(`đã nộp thuế ${money(sm.nopThue)}`);
   if (sm.thuKhac) flow.push(`thu khác ${money(sm.thuKhac)}`);
   if (flow.length) L.push(`🔁 Tiền ra vào khác: ${flow.join(' · ')}`);
+  if (sm.thanhAnh && sm.thanhAnh.orders) L.push(`🏢 Đơn ký qua Thành Anh Gift (KHÔNG tính vào sổ công ty): ${sm.thanhAnh.orders} đơn · ${money(sm.thanhAnh.revenue)}`);
   if (sm.pendingOrders) L.push(`⏳ Đơn chưa thu tiền trong kỳ: ${sm.pendingOrders} đơn · ${money(sm.pendingValue)}`);
   if (sm.chiKhongHoaDon) L.push(`⚠️ Chi không có hóa đơn: ${money(sm.chiKhongHoaDon)} — khó tính vào chi phí, nên xin hóa đơn.`);
   L.push('', '<i>Số tạm tính để quản lý. Số thuế chính thức do kế toán khai.</i>');
@@ -153,7 +155,7 @@ async function vatText(day = todayVN()) {
 
 async function congNoText() {
   const c = await congNo();
-  if (!c.count) return '✅ Không có đơn nào đang nợ tiền.';
+  if (!c.count) return '✅ Không có đơn nào của công ty Lunar đang nợ tiền.';
   const { date } = require('./format');
   const L = [`🧾 <b>Khách còn nợ: ${money(c.total)}</b> (${c.count} đơn)`];
   for (const o of c.top) L.push(`• <code>${e(o.code)}</code> ${e(o.customer_name)} — còn ${money(o.due)} · đặt ${date(o.created_at)}`);
@@ -402,7 +404,7 @@ async function onCallback(cb) {
 async function answerQuestion(question) {
   const today = todayVN();
   const [thang, thangTruoc, tuan, quy] = await Promise.all(['thang', 'thangtruoc', 'tuan', 'quy'].map(async (k) => summary(await clamp(period(k, today)))));
-  const pick = (s) => ({ ky: `${s.ten} (${s.from} → ${s.to})`, doanh_thu: s.revenue, so_don: s.orders, gia_von: s.cogs, chi_phi_van_hanh: s.expenses, chi_phi_theo_nhom: s.expenseByCat, lai_tam_tinh: s.net, vat_phai_nop_tam: s.vatDue, lai_sau_vat: s.net - s.vatDue, nhap_hang: s.nhapHang, gop_von: s.gopVon, rut_tien: s.rutTien, da_nop_thue: s.nopThue, chi_khong_hoa_don: s.chiKhongHoaDon, khoan_lon_nhat: s.lonNhat.map((x) => ({ ngay: x.spent_on, loai: x.loai, nhom: x.category, so_tien: x.amount, noi_dung: x.note })) });
+  const pick = (s) => ({ ky: `${s.ten} (${s.from} → ${s.to})`, doanh_thu: s.revenue, so_don: s.orders, gia_von: s.cogs, chi_phi_van_hanh: s.expenses, chi_phi_theo_nhom: s.expenseByCat, lai_tam_tinh: s.net, vat_phai_nop_tam: s.vatDue, lai_sau_vat: s.net - s.vatDue, don_thanh_anh_gift_khong_tinh: s.thanhAnh, nhap_hang: s.nhapHang, gop_von: s.gopVon, rut_tien: s.rutTien, da_nop_thue: s.nopThue, chi_khong_hoa_don: s.chiKhongHoaDon, khoan_lon_nhat: s.lonNhat.map((x) => ({ ngay: x.spent_on, loai: x.loai, nhom: x.category, so_tien: x.amount, noi_dung: x.note })) });
   const v = await vatQuarter(today);
   const c = await congNo(5);
   const data = { hom_nay: today, thang_nay: pick(thang), thang_truoc: pick(thangTruoc), bay_ngay_qua: pick(tuan), quy_nay: pick(quy),
@@ -427,8 +429,11 @@ async function exportFiles(key = 'thang') {
   const sm = await summary(p);
   const rate = sm.vatRate;
   const start = new Date(`${p.from}T00:00:00+07:00`); const end = new Date(`${addDays(p.to, 1)}T00:00:00+07:00`);
-  const orders = (await db('orders').where('created_at', '>=', start).andWhere('created_at', '<', end).orderBy('created_at'))
+  const paidAll = (await db('orders').where('created_at', '>=', start).andWhere('created_at', '<', end).orderBy('created_at'))
     .filter(profit.isPaid);
+  const pn = await require('./phap-nhan').classify(paidAll);
+  const orders = paidAll.filter((o) => pn.get(o.id) === 'lunar');
+  const ordersTA = paidAll.filter((o) => pn.get(o.id) === 'thanh_anh');
   const ex = await db('expenses').whereBetween('spent_on', [p.from, p.to]).orderBy('spent_on').orderBy('id');
   const xlsx = buildXlsx([
     { name: 'Tổng hợp', columns: [{ header: 'Chỉ tiêu', key: 'k', width: 44 }, { header: 'Số tiền', key: 'v', width: 18, type: 'money' }],
@@ -438,6 +443,7 @@ async function exportFiles(key = 'thang') {
         { k: 'Lãi tạm tính', v: sm.net }, { k: `VAT đầu ra tạm tính (${rate}%)`, v: sm.vatOut }, { k: 'VAT đầu vào (hóa đơn đã ghi)', v: sm.vatInput },
         { k: 'VAT phải nộp tạm tính', v: sm.vatDue }, { k: 'Nhập hàng (tiền chi)', v: sm.nhapHang }, { k: 'Góp vốn', v: sm.gopVon },
         { k: 'Rút tiền (tạm ứng, chia lãi)', v: sm.rutTien }, { k: 'Đã nộp thuế', v: sm.nopThue }, { k: 'Chi không có hóa đơn', v: sm.chiKhongHoaDon },
+        { k: `Đơn ký qua Thành Anh Gift — KHÔNG thuộc công ty (${sm.thanhAnh.orders} đơn)`, v: sm.thanhAnh.revenue },
       ] },
     { name: 'Doanh thu theo đơn', columns: [
       { header: 'Ngày', key: 'd', width: 12, type: 'datetime' }, { header: 'Mã đơn', key: 'c', width: 16 }, { header: 'Khách', key: 'n', width: 24 },
@@ -445,6 +451,10 @@ async function exportFiles(key = 'thang') {
       { header: 'Cần xuất HĐ VAT', key: 'h', width: 12 }, { header: 'Tên công ty (HĐ)', key: 'cty', width: 28 }, { header: 'MST', key: 'mst', width: 14 },
       { header: 'Thanh toán', key: 'pm', width: 12 }],
       rows: orders.map((o) => { const r = o.subtotal - o.discount + (Number(o.adjustment) || 0) + o.shipping_fee; return { d: o.created_at, c: o.code, n: o.customer_name, r, v: vatIn(r, rate), h: o.needs_vat ? 'Có' : '', cty: o.vat_company || '', mst: o.vat_tax_code || '', pm: o.payment_method }; }) },
+    { name: 'Đơn Thành Anh Gift', columns: [
+      { header: 'Ngày', key: 'd', width: 12, type: 'datetime' }, { header: 'Mã đơn', key: 'c', width: 16 }, { header: 'Khách', key: 'n', width: 24 },
+      { header: 'Tiền hàng + ship', key: 'r', width: 16, type: 'money' }, { header: 'Ghi chú', key: 'g', width: 40 }],
+      rows: ordersTA.map((o) => ({ d: o.created_at, c: o.code, n: o.customer_name, r: o.subtotal - o.discount + (Number(o.adjustment) || 0) + o.shipping_fee, g: 'Ký hợp đồng / xuất hóa đơn qua Thành Anh Gift — không thuộc sổ công ty Lunar' })) },
     { name: 'Sổ thu chi', columns: [
       { header: 'Ngày', key: 'spent_on', width: 12, type: 'date' }, { header: 'Loại', key: 'loai', width: 12 }, { header: 'Nhóm', key: 'category', width: 26 },
       { header: 'Số tiền', key: 'amount', width: 15, type: 'money' }, { header: 'Nội dung', key: 'note', width: 36 }, { header: 'Nhà cung cấp / người', key: 'supplier', width: 24 },
@@ -494,12 +504,65 @@ const HELP = [
   '<code>/baocao</code> tháng này · <code>/baocao tuan</code> · <code>/baocao thangtruoc</code> · <code>/baocao quy</code> · <code>/baocao nam</code>',
   '<code>/vat</code> VAT quý này + hạn nộp · <code>/congno</code> khách còn nợ',
   '<code>/xuatketoan</code> tháng này · <code>/xuatketoan quytruoc</code> → file Excel + ảnh chứng từ gửi kế toán',
+  '<code>/phapnhan</code> đơn nào của Thành Anh Gift / công ty Lunar · <code>/phapnhan MÃĐƠN lunar</code> · <code>/phapnhan tu 15/12</code>',
   '',
   'Tự động: báo cáo tuần tối Chủ nhật · nhắc hạn nộp VAT trước 7 ngày và 1 ngày.',
 ].join('\n');
 
+const pDay = (t) => {
+  const m = /^(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{2,4}))?$/.exec(String(t || '').trim());
+  if (!m) return null;
+  const y = m[3] ? (m[3].length === 2 ? `20${m[3]}` : m[3]) : todayVN().slice(0, 4);
+  const d = `${y}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+  return /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(d) ? d : null;
+};
+
+/** /phapnhan · /phapnhan MÃĐƠN lunar|thanhanh|tudong · /phapnhan tu 15/12 · /phapnhan tu xoa · /phapnhan batdau 9/12 */
+async function phapNhanCommand(args) {
+  const pnLib = require('./phap-nhan');
+  const parts = String(args || '').trim().split(/\s+/).filter(Boolean);
+  const s = await settings.all();
+  if (parts[0] && /^tu$/i.test(parts[0])) {
+    if (/^(xoa|xóa|0)$/i.test(parts[1] || '')) { await settings.save({ ke_toan_b2b_tu_ngay: '' }); return '✅ Đơn sỉ lại tính là <b>Thành Anh Gift</b> (chưa có ngày công ty Lunar tự ký).'; }
+    const d = pDay(parts[1]);
+    if (!d) return 'Sai ngày. Ví dụ: <code>/phapnhan tu 15/12</code>';
+    await settings.save({ ke_toan_b2b_tu_ngay: d });
+    return `✅ Đơn sỉ đặt từ <b>${dmy(d)}</b> tính là <b>Công ty Lunar</b>; đơn sỉ trước ngày đó vẫn là Thành Anh Gift.`;
+  }
+  if (parts[0] && /^batdau$/i.test(parts[0])) {
+    const d = pDay(parts[1]);
+    if (!d) return 'Sai ngày. Ví dụ: <code>/phapnhan batdau 9/12</code>';
+    await settings.save({ ke_toan_tu_ngay: d });
+    return `✅ Sổ kế toán công ty Lunar tính từ <b>${dmy(d)}</b>.`;
+  }
+  if (parts[0] && /^LN/i.test(parts[0])) {
+    const o = await db('orders').where({ code: parts[0].toUpperCase() }).first();
+    if (!o) return `Không tìm thấy đơn <code>${e(parts[0])}</code>.`;
+    const v = { lunar: 'lunar', thanhanh: 'thanh_anh', thanh_anh: 'thanh_anh', ta: 'thanh_anh', tudong: null, auto: null }[String(parts[1] || '').toLowerCase()];
+    if (v === undefined) return `Đơn <code>${e(o.code)}</code> đang tính: <b>${pnLib.TEN[await pnLib.of(o)]}</b>${o.phap_nhan ? ' (gán tay)' : ' (tự động)'}.\nĐổi: <code>/phapnhan ${e(o.code)} lunar</code> · <code>thanhanh</code> · <code>tudong</code>`;
+    await db('orders').where({ id: o.id }).update({ phap_nhan: v });
+    return `✅ Đơn <code>${e(o.code)}</code> → <b>${pnLib.TEN[await pnLib.of({ ...o, phap_nhan: v })]}</b>${v ? '' : ' (tự động theo quy tắc)'}.`;
+  }
+  // không tham số: quy tắc + đơn Thành Anh tháng này
+  const p = await clamp(period('thang'));
+  const start = new Date(`${p.from}T00:00:00+07:00`);
+  const rows = await db('orders').where('created_at', '>=', start).whereNot('status', 'cancelled').orderBy('created_at').select('id', 'code', 'customer_name', 'total', 'created_at', 'phap_nhan');
+  const pn = await pnLib.classify(rows);
+  const ta = rows.filter((o) => pn.get(o.id) === 'thanh_anh');
+  const min = Number(s.wholesale_min_qty) > 1 ? Number(s.wholesale_min_qty) : 10;
+  const L = ['🏢 <b>Đơn thuộc pháp nhân nào</b>',
+    `• Đơn sỉ (từ ${min} giỏ) ${s.ke_toan_b2b_tu_ngay ? `đặt trước <b>${dmy(s.ke_toan_b2b_tu_ngay)}</b>` : '(chưa đặt ngày chuyển)'} → <b>Thành Anh Gift</b>`,
+    '• Còn lại → <b>Công ty Lunar</b> (vào sổ kế toán)',
+    `• Sổ công ty tính từ: <b>${dmy(s.ke_toan_tu_ngay) || '—'}</b>`, '',
+    `Đơn Thành Anh Gift ${p.ten}: <b>${ta.length}</b>`];
+  for (const o of ta.slice(0, 15)) L.push(`• <code>${e(o.code)}</code> ${e(o.customer_name)} — ${money(o.total)}${o.phap_nhan ? ' (gán tay)' : ''}`);
+  L.push('', 'Lệnh: <code>/phapnhan MÃĐƠN lunar</code> · <code>/phapnhan MÃĐƠN thanhanh</code> · <code>/phapnhan tu 15/12</code> (ngày công ty Lunar tự ký đơn sỉ) · <code>/phapnhan batdau 9/12</code> (ngày bắt đầu sổ)');
+  return L.join('\n');
+}
+
 async function command(cmd, args, msg) {
   const a = String(args || '').toLowerCase().replace(/\s+/g, '');
+  if (cmd === 'phapnhan') return reply(msg, await phapNhanCommand(args));
   if (cmd === 'ketoan') return reply(msg, HELP);
   if (cmd === 'baocao') {
     const key = ['tuan', 'thang', 'thangtruoc', 'quy', 'quytruoc', 'nam'].includes(a) ? a : 'thang';
