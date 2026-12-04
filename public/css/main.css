@@ -867,10 +867,9 @@ ul, ol { margin: 0; padding: 0; }
   body.ai-open .support-fab, body.kb-open .support-fab { display: none; }
   body.kb-open .buy-bar, body.kb-open .cart-bar { display: none; }
 
-  /* Trang sản phẩm: tên + giá lên sớm, ảnh giữ nguyên tỉ lệ 4:5 và hiện trọn giỏ */
+  /* Trang sản phẩm: ảnh giữ nguyên tỉ lệ 4:5 và hiện trọn giỏ */
   .pdp-crumbs { padding-top: 8px; }
   .pdp { gap: 16px; padding-block: 8px var(--space-6); }
-  .gallery-main { width: min(100%, calc(min(112vw, 47vh) * 0.8)); width: min(100%, calc(min(112vw, 47svh) * 0.8)); margin-inline: auto; }
   .pdp-info h1 { margin-top: 6px; }
   .pdp-info .price { margin-top: 8px; }
 
@@ -1705,12 +1704,11 @@ a.review-product:hover { text-decoration: underline; }
 .support-toggle .support-icon-close, .support-toggle[aria-expanded="true"] .support-icon-chat { display: none; }
 .support-toggle[aria-expanded="true"] .support-icon-close { display: inline-block; }
 
-/* Trang sản phẩm, điện thoại: màn đầu thấy được tên + giá (kiểm tra 29/11/2026) */
+/* Trang sản phẩm, điện thoại: đường dẫn một dòng, ảnh nhỏ gọn (29/11/2026) */
 @media (max-width: 767px) {
   .pdp-crumbs { flex-wrap: nowrap; overflow: hidden; white-space: nowrap; }
   .pdp-crumbs li:last-child { display: none; } /* tên giỏ đã có ngay bên dưới */
   .pdp-crumbs li:nth-last-child(2)::after { content: none; }
-  .pdp .gallery-main { width: min(100%, calc(40vh * 0.8)); width: min(100%, calc(40svh * 0.8)); }
   .pdp .thumbs { margin-top: 10px; padding-bottom: 0; scrollbar-width: none; }
   .pdp .thumbs::-webkit-scrollbar { display: none; }
   .pdp .thumbs button { width: 48px; height: 60px; }
@@ -1798,7 +1796,9 @@ html.zoom-open, html.zoom-open body { overflow: hidden; }
   /* Điện thoại: dòng giá sỉ nằm ngay dưới giá lẻ (trên giá gạch), thấy được ngay màn đầu */
   .pdp-info .price .pdp-bulk-line { order: 1; }
   .pdp-info .price del, .pdp-info .price .save { order: 2; }
-  .pdp .gallery-main { width: min(100%, calc(38vh * 0.8)); width: min(100%, calc(38svh * 0.8)); }
+  /* Ảnh sản phẩm tràn gần hết bề ngang (chủ shop 04/12/2026: ảnh cũ bé); giá đã có ở thanh mua dưới đáy */
+  .pdp .pdp-gallery { padding-inline: 0; margin-inline: -6px; }
+  .pdp .gallery-main { width: 100%; margin-inline: auto; }
 }
 
 /* ========== Thẻ giỏ quà: giá cũ ở trên, giá lẻ to, dải giá sỉ ở đáy (chủ shop duyệt 01/12/2026) ========== */
