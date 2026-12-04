@@ -197,7 +197,22 @@ const draftId = (m) => Number((/kt:ok:(\d+)/.exec(JSON.stringify(m.reply_markup)
     await tg.handleUpdate(msg('chi 3tr quảng cáo'));
     await tg.handleUpdate(msg('/baocao'));
     ok(aiCalls === a1 && /nhóm tài chính riêng/.test(lastSend().text), 'Đã chọn nhóm riêng → nhóm đơn hàng không ghi sổ, không hiện số tiền');
+    // gửi ở chủ đề khác (vd General) của nhóm tài chính riêng → bot vẫn đọc
+    const a2 = aiCalls;
+    await tg.handleUpdate({ ...sm2('chi 3tr quảng cáo fb'), message: { ...sm2('chi 3tr quảng cáo fb').message, is_topic_message: false, message_thread_id: undefined } });
+    ok(aiCalls === a2 + 1 && /Kiểm tra trước khi ghi sổ/.test(lastSend().text), 'Nhóm tài chính riêng: gửi ở chủ đề General vẫn ghi sổ được');
     await settings.save({ telegram_ketoan_chat_id: '', telegram_ketoan_thread: String(THREAD) });
+
+    // 14) Chi phí TRƯỚC THÀNH LẬP: kỳ đầu (bắt đầu đúng ngày mở sổ) gộp cả khoản ghi trước ngày đó
+    const mo = todayVN(-3);
+    await settings.save({ ke_toan_tu_ngay: mo });
+    const [pre] = await db('expenses').insert({ spent_on: todayVN(-10), loai: 'chi_phi', category: 'Kế toán, dịch vụ, pháp lý', amount: 2052000, note: 'Dịch vụ thành lập công ty', has_invoice: true, vat_amount: 152000 });
+    made.push(typeof pre === 'object' ? pre.id : pre);
+    const kyDau = await kt.summary(await kt.clamp({ from: todayVN(-20), to: todayVN() }));
+    const kySau = await kt.summary(await kt.clamp({ from: todayVN(-1), to: todayVN() }));
+    ok(kyDau.truocThanhLap === 2052000 && kyDau.expenseByCat['Chi phí trước thành lập'] === 2052000 && /chi phí trước thành lập/.test(kt.reportText(kyDau)), 'Kỳ đầu: gộp phí thành lập (ghi trước ngày mở sổ) vào chi phí + ghi chú trên báo cáo');
+    ok(!kySau.truocThanhLap, 'Kỳ sau: không tính lại chi phí trước thành lập');
+    ok(kyDau.vatInput === (await kt.summary({ from: mo, to: todayVN() })).vatInput, 'Hóa đơn trước thành lập không tính VAT đầu vào của công ty');
 
     // 11) Tin trong chủ đề khác không bị bot kế toán đọc
     const n0 = aiCalls;

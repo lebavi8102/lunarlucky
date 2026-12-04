@@ -585,9 +585,10 @@ async function isKeToanMessage(msg) {
   const st = await settings.all();
   if (!st.telegram_ketoan_thread && !st.telegram_ketoan_chat_id) return false;
   if (String(msg.chat.id) !== (await keToanChatId())) return false;
-  // Đã chọn chủ đề → chỉ tin trong chủ đề đó; nhóm riêng không chia chủ đề → mọi tin trong nhóm
-  if (st.telegram_ketoan_thread) return !!msg.is_topic_message && String(msg.message_thread_id) === String(st.telegram_ketoan_thread);
-  return !msg.is_topic_message;
+  // Nhóm TÀI CHÍNH riêng (chỉ vợ chồng chủ shop) → đọc tin ở MỌI chủ đề của nhóm đó (04/12)
+  if (st.telegram_ketoan_chat_id) return true;
+  // Kế toán trong nhóm đơn hàng → chỉ tin trong chủ đề KẾ TOÁN
+  return !!st.telegram_ketoan_thread && !!msg.is_topic_message && String(msg.message_thread_id) === String(st.telegram_ketoan_thread);
 }
 
 /** Bot có phải quản trị viên nhóm không (không phải → Telegram không gửi tin thường/ảnh cho bot). */

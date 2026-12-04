@@ -63,7 +63,9 @@ function period(key, today = todayVN()) {
 async function clamp(p) {
   const s = await settings.all();
   const start = /^\d{4}-\d{2}-\d{2}$/.test(String(s.ke_toan_tu_ngay || '')) ? s.ke_toan_tu_ngay : '';
-  return start && p.from < start ? { ...p, from: start > p.to ? p.to : start } : p;
+  // first: kỳ bắt đầu đúng ngày mở sổ → gộp cả các khoản chi TRƯỚC THÀNH LẬP (phí thành lập, cọc...) vào kỳ này
+  if (start && p.from <= start) return { ...p, from: start > p.to ? p.to : start, first: true, batDau: start };
+  return p;
 }
 const vatRate = async () => { const r = Number((await settings.all()).ke_toan_vat); return Number.isFinite(r) && r >= 0 ? r : 8; };
 const vatIn = (amount, rate) => Math.round((Number(amount) || 0) * rate / (100 + rate));
@@ -71,20 +73,26 @@ const vatIn = (amount, rate) => Math.round((Number(amount) || 0) * rate / (100 +
 // ------------------------------------------------------------------ tổng hợp số liệu
 async function summary(p) {
   const r = await profit.report({ from: p.from, to: p.to, entity: 'lunar' }); // chỉ đơn của công ty Lunar (đơn ký qua Thành Anh Gift tách riêng)
-  const rows = await db('expenses').whereBetween('spent_on', [p.from, p.to])
+  // Kỳ đầu tiên: lấy cả các khoản ghi trước ngày mở sổ (chi phí trước thành lập)
+  const rows = await db('expenses').whereBetween('spent_on', [p.first ? '0000-01-01' : p.from, p.to])
     .select('loai', 'category', 'amount', 'has_invoice', 'vat_amount', 'paid_by', 'note', 'spent_on', 'supplier');
+  const pre = p.first ? rows.filter((x) => x.spent_on < p.from) : [];
+  const preChiPhi = pre.filter((x) => (x.loai || 'chi_phi') === 'chi_phi').reduce((a, x) => a + Number(x.amount), 0);
   const by = {};
   for (const x of rows) by[x.loai || 'chi_phi'] = (by[x.loai || 'chi_phi'] || 0) + Number(x.amount);
   const rate = await vatRate();
   const vatOut = vatIn(r.revenue, rate);
-  const vatInput = rows.filter((x) => ['chi_phi', 'nhap_hang'].includes(x.loai || 'chi_phi') && x.has_invoice)
+  // hóa đơn trước thành lập chưa đứng tên công ty → không tính VAT đầu vào
+  const vatInput = rows.filter((x) => x.spent_on >= p.from && ['chi_phi', 'nhap_hang'].includes(x.loai || 'chi_phi') && x.has_invoice)
     .reduce((a, x) => a + (Number(x.vat_amount) || 0), 0);
   const noHd = rows.filter((x) => ['chi_phi', 'nhap_hang'].includes(x.loai || 'chi_phi') && !x.has_invoice)
     .reduce((a, x) => a + Number(x.amount), 0);
   const vatPaid = rows.filter((x) => x.loai === 'nop_thue' && x.category === 'Thuế VAT').reduce((a, x) => a + Number(x.amount), 0);
   return {
-    ...p, revenue: r.revenue, orders: r.orders, cogs: r.cogs, gross: r.gross, expenses: r.expenses, expenseByCat: r.expenseByCat,
-    net: r.net, missingCost: r.missingCost, thanhAnh: r.excluded || { orders: 0, revenue: 0 }, pendingOrders: r.pendingOrders, pendingValue: r.pendingValue,
+    ...p, revenue: r.revenue, orders: r.orders, cogs: r.cogs, gross: r.gross,
+    expenses: r.expenses + preChiPhi,
+    expenseByCat: preChiPhi ? { ...r.expenseByCat, 'Chi phí trước thành lập': preChiPhi } : r.expenseByCat,
+    net: r.net - preChiPhi, truocThanhLap: preChiPhi, missingCost: r.missingCost, thanhAnh: r.excluded || { orders: 0, revenue: 0 }, pendingOrders: r.pendingOrders, pendingValue: r.pendingValue,
     nhapHang: by.nhap_hang || 0, gopVon: by.gop_von || 0, rutTien: by.rut_tien || 0, nopThue: by.nop_thue || 0, thuKhac: by.thu_khac || 0,
     vatRate: rate, vatOut, vatInput, vatDue: Math.max(0, vatOut - vatInput), vatPaid, chiKhongHoaDon: noHd,
     lonNhat: rows.filter((x) => (x.loai || 'chi_phi') !== 'gop_von').sort((a, b) => b.amount - a.amount).slice(0, 5),
@@ -117,6 +125,7 @@ async function vatQuarter(day = todayVN()) {
 // ------------------------------------------------------------------ văn bản báo cáo
 function reportText(sm, title) {
   const L = [`📊 <b>${e(title || `Báo cáo ${sm.ten}`)}</b> (${dmy(sm.from)} – ${dmy(sm.to)})`, ''];
+  if (sm.truocThanhLap) L.push(`<i>Kỳ đầu: đã gộp ${money(sm.truocThanhLap)} chi phí trước thành lập (trước ${dmy(sm.from)}).</i>`, '');
   L.push(`💵 Doanh thu: <b>${money(sm.revenue)}</b> (${sm.orders} đơn đã thu tiền)`);
   L.push(`📦 Giá vốn hàng bán: ${money(sm.cogs)}${sm.missingCost ? ` <i>(thiếu giá vốn ${sm.missingCost} giỏ)</i>` : ''}`);
   L.push(`💸 Chi phí vận hành: ${money(sm.expenses)}`);
@@ -434,12 +443,13 @@ async function exportFiles(key = 'thang') {
   const pn = await require('./phap-nhan').classify(paidAll);
   const orders = paidAll.filter((o) => pn.get(o.id) === 'lunar');
   const ordersTA = paidAll.filter((o) => pn.get(o.id) === 'thanh_anh');
-  const ex = await db('expenses').whereBetween('spent_on', [p.from, p.to]).orderBy('spent_on').orderBy('id');
+  const ex = await db('expenses').whereBetween('spent_on', [p.first ? '0000-01-01' : p.from, p.to]).orderBy('spent_on').orderBy('id');
   const xlsx = buildXlsx([
     { name: 'Tổng hợp', columns: [{ header: 'Chỉ tiêu', key: 'k', width: 44 }, { header: 'Số tiền', key: 'v', width: 18, type: 'money' }],
       rows: [
         { k: `Kỳ: ${dmy(p.from)} – ${dmy(p.to)}` },
         { k: 'Doanh thu (đơn đã thu tiền)', v: sm.revenue }, { k: 'Giá vốn hàng bán', v: sm.cogs }, { k: 'Chi phí vận hành', v: sm.expenses },
+        ...(sm.truocThanhLap ? [{ k: `Trong đó chi phí trước thành lập (trước ${dmy(p.from)})`, v: sm.truocThanhLap }] : []),
         { k: 'Lãi tạm tính', v: sm.net }, { k: `VAT đầu ra tạm tính (${rate}%)`, v: sm.vatOut }, { k: 'VAT đầu vào (hóa đơn đã ghi)', v: sm.vatInput },
         { k: 'VAT phải nộp tạm tính', v: sm.vatDue }, { k: 'Nhập hàng (tiền chi)', v: sm.nhapHang }, { k: 'Góp vốn', v: sm.gopVon },
         { k: 'Rút tiền (tạm ứng, chia lãi)', v: sm.rutTien }, { k: 'Đã nộp thuế', v: sm.nopThue }, { k: 'Chi không có hóa đơn', v: sm.chiKhongHoaDon },
@@ -461,7 +471,8 @@ async function exportFiles(key = 'thang') {
       { header: 'Có HĐ VAT', key: 'hd', width: 10 }, { header: 'Thuế suất', key: 'vat_rate', width: 9 }, { header: 'Tiền VAT', key: 'vat_amount', width: 13, type: 'money' },
       { header: 'Số HĐ', key: 'invoice_no', width: 12 }, { header: 'Người chi/nhận', key: 'paid_by', width: 14 }, { header: 'Tài khoản', key: 'account', width: 14 },
       { header: 'Ảnh chứng từ', key: 'anh', width: 16 }, { header: 'Mã sổ', key: 'id', width: 8 }],
-      rows: ex.map((x) => ({ ...x, loai: LOAI[x.loai] || x.loai, hd: x.has_invoice ? 'Có' : 'Không', anh: x.receipt_id ? `chungtu_${x.id}` : '' })) },
+      rows: ex.map((x) => ({ ...x, loai: LOAI[x.loai] || x.loai, hd: x.has_invoice ? 'Có' : 'Không', anh: x.receipt_id ? `chungtu_${x.id}` : '',
+        note: x.spent_on < p.from ? `[Trước thành lập] ${x.note || ''}` : x.note })) },
   ]);
   const anh = ex.filter((x) => x.receipt_id);
   let zipBuf = null;
