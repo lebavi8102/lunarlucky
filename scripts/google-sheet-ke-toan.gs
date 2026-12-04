@@ -2,6 +2,7 @@
  * Mã dán vào file Google Sheet "Thu chi Lunar Lucky" (Tiện ích mở rộng → Apps Script) — 04/12/2026.
  * Bot kế toán Telegram gửi mỗi khoản đã ✅ Lưu sang đây → thêm 1 dòng vào trang "Nhập thu chi",
  * ảnh hóa đơn lưu vào thư mục Drive "Chứng từ Lunar Lucky" (link ở cột Ghi chú).
+ * Mỗi tối bot gửi thêm DOANH THU bán hàng từng ngày (2 dòng: Bán lẻ / Bán doanh nghiệp, cập nhật nếu đổi).
  * Thay KHOA bên dưới bằng khóa bot đưa (giữ trong dấu nháy). Triển khai: Ứng dụng web, chạy với tư cách TÔI, ai cũng truy cập.
  */
 const KHOA = 'THAY_BANG_KHOA';
@@ -23,7 +24,13 @@ function doPost(e) {
     // đã có dòng của khoản này → không ghi trùng
     const cuoi = Math.max(sh.getLastRow(), DONG_DAU);
     const ghiChu = sh.getRange(DONG_DAU, 12, cuoi - DONG_DAU + 1, 1).getValues();
-    for (let i = 0; i < ghiChu.length; i++) if (String(ghiChu[i][0]).indexOf(nhan) === 0) return tra({ ok: true, trung: true, dong: DONG_DAU + i });
+    for (let i = 0; i < ghiChu.length; i++) {
+      if (String(ghiChu[i][0]).indexOf(nhan) !== 0) continue;
+      // dòng doanh thu theo ngày (capNhat) → cập nhật số tiền mới; khoản chi đã ghi → giữ nguyên
+      if (r.capNhat) sh.getRange(DONG_DAU + i, 5).setValue(r.soTien);
+      return tra({ ok: true, trung: true, dong: DONG_DAU + i });
+    }
+    if (r.capNhat && !r.soTien) return tra({ ok: true, boQua: true }); // ngày không có doanh thu → không thêm dòng 0
     // dòng trống đầu tiên (cột Ngày + Số tiền trống)
     const ab = sh.getRange(DONG_DAU, 1, cuoi - DONG_DAU + 2, 5).getValues();
     let dong = DONG_DAU;

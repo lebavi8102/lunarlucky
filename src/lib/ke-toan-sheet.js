@@ -80,4 +80,40 @@ async function syncPending(limit = 30) {
   return { tong: rows.length, ok, loi };
 }
 
-module.exports = { toRow, ping, push, syncPending, cfg, NHOM_CHI };
+/** Doanh thu 1 ngày của công ty Lunar (đơn đã thu tiền, đặt trong ngày) chia Bán lẻ / Bán doanh nghiệp. */
+async function revenueDay(day) {
+  const s = await settings.all();
+  if (s.ke_toan_tu_ngay && day < s.ke_toan_tu_ngay) return { le: 0, si: 0 };
+  const profit = require('./profit');
+  const start = new Date(`${day}T00:00:00+07:00`); const end = new Date(start.getTime() + 86400000);
+  const orders = (await db('orders').where('created_at', '>=', start).andWhere('created_at', '<', end)
+    .select('id', 'status', 'payment_status', 'subtotal', 'discount', 'adjustment', 'shipping_fee', 'created_at', 'phap_nhan')).filter(profit.isPaid);
+  const pn = await require('./phap-nhan').classify(orders);
+  const lunar = orders.filter((o) => pn.get(o.id) === 'lunar');
+  const min = Number(s.wholesale_min_qty) > 1 ? Number(s.wholesale_min_qty) : 10;
+  const qty = new Map();
+  if (lunar.length) for (const r of await db('order_items').whereIn('order_id', lunar.map((o) => o.id)).groupBy('order_id').select('order_id').sum({ q: 'qty' })) qty.set(r.order_id, Number(r.q) || 0);
+  const out = { le: 0, si: 0 };
+  for (const o of lunar) out[(qty.get(o.id) || 0) >= min ? 'si' : 'le'] += o.subtotal - o.discount + (Number(o.adjustment) || 0) + o.shipping_fee;
+  return out;
+}
+
+/** Ghi / cập nhật doanh thu các ngày (mặc định 4 ngày gần nhất — bắt cả đơn trả tiền muộn). */
+async function syncRevenue(days) {
+  const s = await settings.all();
+  const rate = Number(s.ke_toan_vat) >= 0 ? Number(s.ke_toan_vat) : 8;
+  let ok = 0; let loi = '';
+  for (const day of days) {
+    const r = await revenueDay(day);
+    for (const [k, nhom] of [['le', 'Bán lẻ'], ['si', 'Bán doanh nghiệp']]) {
+      const res = await post({ dong: {
+        ma: `DT-${day}-${k}`, capNhat: true, ngay: day, thuChi: 'Thu', nhom, noiDung: `Doanh thu ${nhom.toLowerCase()} ngày ${day.slice(8, 10)}/${day.slice(5, 7)} (đơn web đã thu tiền)`,
+        soTien: r[k], nguoi: 'Khác', taiKhoan: 'TK công ty', coHoaDon: true, thueSuat: `${rate}%`, soHoaDon: '', ncc: '', ghiChu: 'tự động từ web',
+      } }).catch((err) => ({ ok: false, loi: err.message }));
+      if (res.ok) ok++; else { loi = res.chuaKetNoi ? 'chưa kết nối Sheet' : res.loi; return { ok, loi }; }
+    }
+  }
+  return { ok, loi };
+}
+
+module.exports = { toRow, ping, push, syncPending, syncRevenue, revenueDay, cfg, NHOM_CHI };

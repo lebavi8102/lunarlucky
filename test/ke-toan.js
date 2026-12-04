@@ -241,6 +241,9 @@ const draftId = (m) => Number((/kt:ok:(\d+)/.exec(JSON.stringify(m.reply_markup)
     const e15 = await db('expenses').orderBy('id', 'desc').first();
     made.push(e15.id);
     ok(sheetCalls.length === c0 + 1 && sheetCalls.at(-1).dong.ma === e15.id && e15.sheet_ok, 'Bấm ✅ Lưu → tự ghi thêm 1 dòng sang Google Sheet');
+    ok(sheetCalls.some((c) => c.dong && /^DT-/.test(String(c.dong.ma)) && c.dong.capNhat && c.dong.thuChi === 'Thu'), 'Kết nối xong → ghi luôn doanh thu bán hàng các ngày (dòng Thu, cập nhật được)');
+    const dtToday = await require('../src/lib/ke-toan-sheet').revenueDay(todayVN());
+    ok(dtToday.le >= 1000000 && dtToday.si >= 12000000, 'Doanh thu ngày chia Bán lẻ / Bán doanh nghiệp (chỉ đơn công ty Lunar đã thu tiền)');
     await tg.handleUpdate(msg('/dongbosheet'));
     ok(/Mọi khoản đã có trên Google Sheet/.test(lastSend().text), '/dongbosheet khi không còn khoản lỗi');
     await settings.save({ ke_toan_sheet_url: '', ke_toan_sheet_key: '' });

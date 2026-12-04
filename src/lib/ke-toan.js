@@ -591,11 +591,18 @@ async function command(cmd, args, msg) {
     // xóa tin chứa khóa khỏi nhóm cho an toàn
     notify.tgApi('deleteMessage', { chat_id: msg.chat.id, message_id: msg.message_id }).catch(() => {});
     const sy = await require('./ke-toan-sheet').syncPending();
-    return reply(msg, `✅ Đã kết nối Google Sheet "Thu chi Lunar Lucky". Từ giờ mỗi khoản bấm ✅ Lưu sẽ ghi thêm vào trang <b>Nhập thu chi</b> (kèm link ảnh hóa đơn).${sy.tong ? `\nĐã gửi ${sy.ok}/${sy.tong} khoản ghi trước đó.` : ''}`);
+    const s0 = await settings.all();
+    const tu = s0.ke_toan_tu_ngay && s0.ke_toan_tu_ngay > addDays(todayVN(), -30) ? s0.ke_toan_tu_ngay : addDays(todayVN(), -30);
+    const ngay = []; for (let d = tu; d <= todayVN(); d = addDays(d, 1)) ngay.push(d);
+    await require('./ke-toan-sheet').syncRevenue(ngay).catch(() => {});
+    return reply(msg, `✅ Đã kết nối Google Sheet "Thu chi Lunar Lucky". Từ giờ mỗi khoản bấm ✅ Lưu sẽ ghi thêm vào trang <b>Nhập thu chi</b> (kèm link ảnh hóa đơn); 23h mỗi tối tự ghi <b>doanh thu bán hàng</b> trong ngày.${sy.tong ? `\nĐã gửi ${sy.ok}/${sy.tong} khoản ghi trước đó.` : ''}`);
   }
   if (cmd === 'dongbosheet') {
-    const sy = await require('./ke-toan-sheet').syncPending();
-    if (!sy.tong) return reply(msg, '✅ Mọi khoản đã có trên Google Sheet.');
+    const sh = require('./ke-toan-sheet');
+    const dt = await sh.syncRevenue([...Array(7).keys()].map((i) => addDays(todayVN(), -i)).reverse());
+    if (dt.loi) return reply(msg, `⚠️ Chưa ghi được doanh thu sang Google Sheet: ${e(dt.loi)}`);
+    const sy = await sh.syncPending();
+    if (!sy.tong) return reply(msg, '✅ Mọi khoản đã có trên Google Sheet (doanh thu 7 ngày gần nhất đã cập nhật).');
     return reply(msg, sy.loi ? `⚠️ Gửi được ${sy.ok}/${sy.tong} khoản, dừng vì: ${e(sy.loi)}` : `✅ Đã gửi ${sy.ok}/${sy.tong} khoản sang Google Sheet.`);
   }
   if (cmd === 'phapnhan') return reply(msg, await phapNhanCommand(args));
@@ -630,6 +637,12 @@ async function tick() {
     await settings.save({ ke_toan_tuan_last: today });
     const p = await clamp(period('tuan', today));
     await notify.telegram(`${reportText(await summary(p), 'Báo cáo tuần')}\n\n${await congNoText()}`, null, { topic: 'ketoan' });
+  }
+  // 23h: ghi doanh thu bán hàng 4 ngày gần nhất sang Google Sheet (cập nhật cả đơn trả tiền muộn)
+  if (hour >= 23 && s.ke_toan_sheet_url && s.ke_toan_dt_last !== today) {
+    await settings.save({ ke_toan_dt_last: today });
+    const r = await require('./ke-toan-sheet').syncRevenue([3, 2, 1, 0].map((i) => addDays(today, -i)));
+    if (r.loi) await notify.telegram(`⚠️ Chưa ghi được doanh thu sang Google Sheet: ${e(r.loi)}. Gõ /dongbosheet để thử lại.`, null, { topic: 'ketoan' });
   }
   if (hour >= 9) {
     const q = quarterOf(addDays(quarterOf(today).from, -1)); // quý vừa kết thúc
