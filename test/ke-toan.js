@@ -177,6 +177,28 @@ const draftId = (m) => Number((/kt:ok:(\d+)/.exec(JSON.stringify(m.reply_markup)
     await tg.handleUpdate(msg('/phapnhan'));
     ok(/Đơn thuộc pháp nhân nào/.test(lastSend().text), '/phapnhan → hiện quy tắc + đơn Thành Anh tháng này');
 
+    // 13) Nhóm TÀI CHÍNH riêng (chỉ vợ chồng): /chonketoan gõ ở nhóm khác
+    const SIDE = -1008880002; const SIDE_TH = 77;
+    const sm2 = (text, extra = {}) => ({ update_id: ++mid, message: { message_id: ++mid, chat: { id: SIDE, type: 'supergroup' }, from: { id: ADMIN, first_name: 'Vĩ' }, is_topic_message: true, message_thread_id: SIDE_TH, text, ...extra } });
+    await tg.handleUpdate({ ...sm2('/chonketoan'), message: { ...sm2('/chonketoan').message, from: { id: STAFF, first_name: 'Ship' } } });
+    ok(/Chỉ quản trị viên nhóm đơn hàng/.test(lastSend().text) && !(await settings.all()).telegram_ketoan_chat_id, 'Người không phải quản trị viên nhóm đơn hàng không chọn được nhóm tài chính');
+    await tg.handleUpdate(sm2('/chonketoan'));
+    let st2 = await settings.all();
+    ok(st2.telegram_ketoan_chat_id === String(SIDE) && st2.telegram_ketoan_thread === String(SIDE_TH) && /KẾ TOÁN/.test(lastSend().text), '/chonketoan ở nhóm tài chính riêng → bot làm kế toán ở nhóm đó');
+    const a0 = aiCalls;
+    await tg.handleUpdate(sm2('chi 3tr quảng cáo fb'));
+    ok(aiCalls === a0 + 1 && /Kiểm tra trước khi ghi sổ/.test(lastSend().text) && lastSend().chat_id === SIDE, 'Nhắn chi phí ở nhóm tài chính → bot đọc + hiện thẻ ở nhóm đó');
+    const d9 = draftId(lastSend());
+    await tg.handleUpdate({ update_id: ++mid, callback_query: { id: 'cbside', data: `kt:x:${d9}`, from: { id: ADMIN, first_name: 'Vĩ' }, message: { message_id: 1, chat: { id: SIDE, type: 'supergroup' } } } });
+    ok((await db('ke_toan_nhap').where({ id: d9 }).first()).status === 'bo', 'Nút trên thẻ ở nhóm tài chính hoạt động');
+    await tg.handleUpdate(sm2('/baocao'));
+    ok(/Báo cáo/.test(lastSend().text) && lastSend().chat_id === SIDE, '/baocao ở nhóm tài chính riêng → trả lời ở đó');
+    const a1 = aiCalls;
+    await tg.handleUpdate(msg('chi 3tr quảng cáo'));
+    await tg.handleUpdate(msg('/baocao'));
+    ok(aiCalls === a1 && /nhóm tài chính riêng/.test(lastSend().text), 'Đã chọn nhóm riêng → nhóm đơn hàng không ghi sổ, không hiện số tiền');
+    await settings.save({ telegram_ketoan_chat_id: '', telegram_ketoan_thread: String(THREAD) });
+
     // 11) Tin trong chủ đề khác không bị bot kế toán đọc
     const n0 = aiCalls;
     await tg.handleUpdate({ ...msg('chi 3tr quảng cáo'), message: { ...msg('chi 3tr quảng cáo').message, message_thread_id: 1 } });
@@ -189,7 +211,7 @@ const draftId = (m) => Number((/kt:ok:(\d+)/.exec(JSON.stringify(m.reply_markup)
     if (madeOrders.length) { await db('order_items').whereIn('order_id', madeOrders).del(); await db('orders').whereIn('id', madeOrders).del(); }
     await db('ke_toan_nhap').del();
     await db('ke_toan_chung_tu').del();
-    await settings.save({ telegram_chat_id: keep.telegram_chat_id || '', telegram_ketoan_thread: keep.telegram_ketoan_thread || '', ke_toan_tu_ngay: keep.ke_toan_tu_ngay || '2026-12-09', ke_toan_b2b_tu_ngay: keep.ke_toan_b2b_tu_ngay || '', telegram_admin_only: keep.telegram_admin_only ?? '1' });
+    await settings.save({ telegram_chat_id: keep.telegram_chat_id || '', telegram_ketoan_thread: keep.telegram_ketoan_thread || '', telegram_ketoan_chat_id: keep.telegram_ketoan_chat_id || '', ke_toan_tu_ngay: keep.ke_toan_tu_ngay || '2026-12-09', ke_toan_b2b_tu_ngay: keep.ke_toan_b2b_tu_ngay || '', telegram_admin_only: keep.telegram_admin_only ?? '1' });
     console.log(`\n${passed} đạt, ${failed} lỗi`);
     await db.destroy();
     process.exit(failed ? 1 : 0);

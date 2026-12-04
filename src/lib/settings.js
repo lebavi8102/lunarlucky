@@ -20,6 +20,7 @@ const DEFAULTS = {
   telegram_ship_thread: '',
   telegram_money_thread: '',
   telegram_ketoan_thread: '', // chủ đề KẾ TOÁN (/chonketoan)
+  telegram_ketoan_chat_id: '', // nhóm TÀI CHÍNH riêng (gõ /chonketoan ở nhóm đó); trống = dùng nhóm đơn hàng
   ke_toan_tu_ngay: '2026-12-09', // sổ kế toán công ty tính từ ngày này (ngày nộp hồ sơ thành lập)
   ke_toan_b2b_tu_ngay: '', // đơn sỉ đặt từ ngày này mới là của công ty Lunar; trống = đơn sỉ vẫn ký qua Thành Anh Gift
   ke_toan_vat: '8', // % VAT tạm tính trên doanh thu (giá đã gồm VAT)

@@ -124,7 +124,7 @@ async function telegram(html, chatIdOverride, extra = {}) {
     // Báo lỗi hệ thống (AI lỗi…): chủ đề BÁO LỖI (/chonloi); chưa chọn → chủ đề tư vấn khách
     // Khách Fanpage cần gặp nhân viên: chủ đề CHAT VỚI KHÁCH (/chonchat); chưa chọn → chủ đề tư vấn khách
     // Kế toán (số tiền công ty): chỉ gửi vào chủ đề KẾ TOÁN đã chọn bằng /chonketoan — chưa chọn thì không gửi
-    if (topic === 'ketoan' && !st.telegram_ketoan_thread) return null;
+    if (topic === 'ketoan' && !st.telegram_ketoan_thread && !st.telegram_ketoan_chat_id) return null;
     let thread = topic === 'error'
       ? st.telegram_error_thread || st.telegram_consult_thread || ''
       : topic === 'chat'
@@ -132,6 +132,11 @@ async function telegram(html, chatIdOverride, extra = {}) {
       : topic === 'consult'
       ? st.telegram_consult_thread || ''
       : st[`telegram_${topic}_thread`] || (['ops', 'money', 'ship', 'wholesale'].includes(topic) ? st.telegram_order_thread : '');
+    if (topic === 'ketoan' && st.telegram_ketoan_chat_id) { // nhóm TÀI CHÍNH riêng (chỉ vợ chồng chủ shop)
+      chatId = st.telegram_ketoan_chat_id;
+      thread = st.telegram_ketoan_thread || '';
+      sideChat = true;
+    }
     if (topic === 'chat' && st.telegram_chat_chat_id) {
       chatId = st.telegram_chat_chat_id;
       thread = st.telegram_chat_thread || '';

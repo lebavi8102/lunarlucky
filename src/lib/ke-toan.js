@@ -490,9 +490,9 @@ async function sendDocument(chatId, threadId, buf, filename, caption) {
 
 // ------------------------------------------------------------------ lệnh
 const HELP = [
-  '📒 <b>BOT KẾ TOÁN LUNAR LUCKY</b> (chỉ quản trị viên nhóm dùng được)',
+  '📒 <b>BOT KẾ TOÁN LUNAR LUCKY</b> (chỉ quản trị viên dùng được)',
   '',
-  '<b>Ghi sổ</b> — nhắn thẳng vào chủ đề này, hoặc <b>gửi ảnh hóa đơn</b>:',
+  '<b>Ghi sổ</b> — nhắn thẳng vào đây, hoặc <b>gửi ảnh hóa đơn</b>:',
   '• <code>chi 3tr quảng cáo facebook hôm qua</code>',
   '• <code>nhập 200 hộp Danisa 12tr có hóa đơn</code>',
   '• <code>Huyền góp vốn 25tr</code> · <code>Vĩ tạm ứng 2tr</code> · <code>nộp thuế VAT 5tr</code>',
@@ -586,7 +586,7 @@ async function command(cmd, args, msg) {
 // ------------------------------------------------------------------ tự động
 async function tick() {
   const s = await settings.all();
-  if (!s.telegram_ketoan_thread || String(s.ke_toan_bao_cao) === '0') return;
+  if ((!s.telegram_ketoan_thread && !s.telegram_ketoan_chat_id) || String(s.ke_toan_bao_cao) === '0') return;
   const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
   const today = todayVN();
   const dow = new Date(`${today}T12:00:00+07:00`).getUTCDay(); // 0 = Chủ nhật

@@ -572,13 +572,39 @@ async function aiSwitchMarkup() {
 
 const KE_TOAN_CMDS = ['ketoan', 'baocao', 'vat', 'congno', 'xuatketoan', 'phapnhan'];
 
-/** Tin thường (không phải lệnh) gửi trong chủ đề KẾ TOÁN của nhóm đơn hàng. */
-async function isKeToanMessage(msg) {
-  if (!msg || String(msg.text || '').startsWith('/') || !msg.is_topic_message || !msg.message_thread_id) return false;
+/** Nhóm làm kế toán: nhóm TÀI CHÍNH riêng (/chonketoan gõ ở nhóm khác) hoặc nhóm đơn hàng. */
+async function keToanChatId() {
   const st = await settings.all();
-  if (!st.telegram_ketoan_thread || String(msg.message_thread_id) !== String(st.telegram_ketoan_thread)) return false;
+  return String(st.telegram_ketoan_chat_id || (await notify.telegramChatId()) || '');
+}
+
+/** Tin thường (không phải lệnh) gửi trong chủ đề KẾ TOÁN (nhóm đơn hàng hoặc nhóm tài chính riêng). */
+async function isKeToanMessage(msg) {
+  if (!msg || String(msg.text || '').startsWith('/')) return false;
   if (msg.from && msg.from.is_bot) return false;
-  return String(msg.chat.id) === String(await notify.telegramChatId());
+  const st = await settings.all();
+  if (!st.telegram_ketoan_thread && !st.telegram_ketoan_chat_id) return false;
+  if (String(msg.chat.id) !== (await keToanChatId())) return false;
+  // Đã chọn chủ đề → chỉ tin trong chủ đề đó; nhóm riêng không chia chủ đề → mọi tin trong nhóm
+  if (st.telegram_ketoan_thread) return !!msg.is_topic_message && String(msg.message_thread_id) === String(st.telegram_ketoan_thread);
+  return !msg.is_topic_message;
+}
+
+/** Bot có phải quản trị viên nhóm không (không phải → Telegram không gửi tin thường/ảnh cho bot). */
+async function botIsAdmin(chatId) {
+  try {
+    const me = await notify.tgApi('getMe', {});
+    const mem = await notify.tgApi('getChatMember', { chat_id: chatId, user_id: me.id });
+    return ['creator', 'administrator'].includes(mem && mem.status);
+  } catch { return true; }
+}
+
+async function chonKeToan(msg, side) {
+  const thread = msg.is_topic_message && msg.message_thread_id ? String(msg.message_thread_id) : '';
+  await settings.save({ telegram_ketoan_chat_id: side ? String(msg.chat.id) : '', telegram_ketoan_thread: thread });
+  const warn = (await botIsAdmin(msg.chat.id)) ? ''
+    : '\n\n⚠️ <b>Bot chưa là quản trị viên nhóm này</b> nên chưa đọc được tin thường và ảnh hóa đơn (chỉ đọc được lệnh có dấu /). Vào thông tin nhóm → Quản trị viên → Thêm quản trị viên → chọn bot.';
+  return reply(msg, `✅ Đây là nơi làm <b>KẾ TOÁN</b>${side ? ' (nhóm tài chính riêng)' : ''}.\n\n${require('./ke-toan').HELP}${warn}`);
 }
 
 async function handleCommand(msg) {
@@ -602,6 +628,23 @@ async function handleCommand(msg) {
     if (!msg.is_topic_message || !msg.message_thread_id) return reply(msg, 'Gõ lệnh này <b>bên trong</b> chủ đề Chat với khách.');
     await settings.save({ telegram_chat_chat_id: String(msg.chat.id), telegram_chat_thread: String(msg.message_thread_id) });
     return reply(msg, '✅ Từ giờ tin <b>khách Fanpage cần gặp nhân viên</b> (kèm nút mở Pancake) gửi vào chủ đề này.');
+  }
+  // Nhóm TÀI CHÍNH riêng: /chonketoan (người gõ phải là quản trị viên nhóm đơn hàng) + các lệnh kế toán
+  if (String(msg.chat.id) !== String(allowed) && (cmd === 'chonketoan' || KE_TOAN_CMDS.includes(cmd))) {
+    let ok = false;
+    try {
+      const mem = await notify.tgApi('getChatMember', { chat_id: allowed, user_id: msg.from && msg.from.id });
+      ok = ['creator', 'administrator'].includes(mem && mem.status);
+    } catch { ok = false; }
+    if (!ok) return reply(msg, 'Chỉ quản trị viên nhóm đơn hàng Lunar Lucky mới dùng được lệnh kế toán.');
+    if (cmd === 'chonketoan') return chonKeToan(msg, true);
+    if (String(msg.chat.id) !== (await keToanChatId())) return reply(msg, 'Nhóm này chưa được chọn làm nơi kế toán. Gõ /chonketoan trước.');
+    try {
+      return await require('./ke-toan').command(cmd, args, msg);
+    } catch (err) {
+      console.error('[kế toán] lệnh lỗi:', err.message);
+      return reply(msg, `⚠️ Lỗi: ${e(err.message)}`);
+    }
   }
   if (String(msg.chat.id) !== String(allowed)) return;
 
@@ -655,11 +698,11 @@ async function handleCommand(msg) {
     }[cmd]);
   }
   if (cmd === 'chonketoan') {
-    if (!msg.is_topic_message || !msg.message_thread_id) return reply(msg, 'Tạo chủ đề KẾ TOÁN rồi gõ lệnh này <b>bên trong</b> chủ đề đó.');
-    await settings.save({ telegram_ketoan_thread: String(msg.message_thread_id) });
-    return reply(msg, `✅ Đây là chủ đề <b>KẾ TOÁN</b>.\n\n${require('./ke-toan').HELP}`);
+    if (!msg.is_topic_message || !msg.message_thread_id) return reply(msg, 'Tạo chủ đề KẾ TOÁN rồi gõ lệnh này <b>bên trong</b> chủ đề đó (hoặc gõ ở nhóm tài chính riêng).');
+    return chonKeToan(msg, false);
   }
   if (KE_TOAN_CMDS.includes(cmd)) {
+    if (String(msg.chat.id) !== (await keToanChatId())) return reply(msg, 'Lệnh kế toán dùng trong nhóm tài chính riêng (số tiền không hiện ở nhóm đơn hàng).');
     try {
       return await require('./ke-toan').command(cmd, args, msg);
     } catch (err) {
@@ -766,7 +809,7 @@ async function handleUpdate(update) {
   if (!cb || !cb.data || !cb.message) return;
 
   if (/^kt:/.test(cb.data)) { // nút trên thẻ ghi sổ kế toán
-    if (String(cb.message.chat.id) !== String(await notify.telegramChatId())) return answer(cb, 'Cuộc trò chuyện này không có quyền xử lý.', true);
+    if (String(cb.message.chat.id) !== (await keToanChatId())) return answer(cb, 'Cuộc trò chuyện này không có quyền xử lý.', true);
     if (cb.message.chat.type !== 'private' && !(await isGroupAdmin(cb.message.chat.id, cb.from && cb.from.id))) return answer(cb, 'Chỉ quản trị viên nhóm được ghi sổ kế toán.', true);
     try {
       return answer(cb, await require('./ke-toan').onCallback(cb));
