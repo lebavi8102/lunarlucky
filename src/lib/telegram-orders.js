@@ -665,6 +665,8 @@ async function handleCommand(msg) {
     const a = args.toLowerCase();
     if (/^(tat|tắt|off|0)$/.test(a)) await settings.save({ messenger_ai_enabled: '0' });
     else if (/^(bat|bật|on|1)$/.test(a)) await settings.save({ messenger_ai_enabled: '1' });
+    else if (/^(le ?tan|lễ ?tân)$/.test(a)) { await settings.save({ messenger_le_tan: '1' }); return reply(msg, '✅ Bot Fanpage: chế độ <b>LỄ TÂN</b> — chỉ hỏi nhu cầu, gửi ảnh báo giá, xin Zalo rồi chuyển nhân viên.'); }
+    else if (/^(day ?du|đầy ?đủ)$/.test(a)) { await settings.save({ messenger_le_tan: '0' }); return reply(msg, '✅ Bot Fanpage: chế độ <b>TƯ VẤN ĐẦY ĐỦ</b> (giới thiệu mẫu, lên đơn). Quay lại lễ tân: /ai letan'); }
     if (a) require('./messenger').setupProfile().catch(() => {}); // lời chào Messenger đổi theo AI bật/tắt
     return reply(msg, await aiSwitchText(), await aiSwitchMarkup());
   }
