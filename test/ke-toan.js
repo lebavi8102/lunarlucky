@@ -248,6 +248,20 @@ const draftId = (m) => Number((/kt:ok:(\d+)/.exec(JSON.stringify(m.reply_markup)
     ok(/Mọi khoản đã có trên Google Sheet/.test(lastSend().text), '/dongbosheet khi không còn khoản lỗi');
     await settings.save({ ke_toan_sheet_url: '', ke_toan_sheet_key: '' });
 
+    // 16) Haiku lỗi 400 → tự thử lại bằng Sonnet; lỗi khác → báo lý do
+    const used = [];
+    const orig = kt._getClient ? null : null;
+    kt._setClient({ messages: { create: async (p) => {
+      used.push(p.model);
+      if (p.model !== 'claude-sonnet-5-5') { const er = new Error('invalid_request_error: bad'); er.status = 400; throw er; }
+      return { content: [{ type: 'tool_use', id: 't', name: 'ghi_so', input: { loai: 'chi_phi', nhom: 'Khác', so_tien: 50000, ngay: todayVN(), noi_dung: 'ship' } }] };
+    } } });
+    await tg.handleUpdate(msg('chi 50k ship'));
+    ok(used.join(',') === 'claude-haiku-5-5,claude-sonnet-5-5' && /Kiểm tra trước khi ghi sổ/.test(lastSend().text), 'Haiku lỗi 400 → tự chuyển Sonnet, vẫn ghi được');
+    kt._setClient({ messages: { create: async () => { const er = new Error('Your credit balance is too low'); er.status = 400; throw er; } } });
+    await tg.handleUpdate(msg('chi 50k ship'));
+    ok(/Hết tiền tài khoản Claude/.test(lastSend().text), 'Lỗi hết tiền Claude → bot báo rõ lý do');
+
     // 11) Tin trong chủ đề khác không bị bot kế toán đọc
     const n0 = aiCalls;
     await tg.handleUpdate({ ...msg('chi 3tr quảng cáo'), message: { ...msg('chi 3tr quảng cáo').message, message_thread_id: 1 } });

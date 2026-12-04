@@ -221,8 +221,24 @@ Nhiệm vụ: đọc tin nhắn hoặc ảnh chứng từ trong nhóm Telegram n
 
 async function callAI(params) {
   const s = await settings.all();
-  const res = await getClient().messages.create({ model: s.ke_toan_model || DEFAULT_MODEL, max_tokens: 800, ...params });
-  return res;
+  const model = s.ke_toan_model || DEFAULT_MODEL;
+  try {
+    return await getClient().messages.create({ model, max_tokens: 800, ...params });
+  } catch (err) {
+    // Haiku đôi khi từ chối yêu cầu (400) → thử lại ngay bằng Sonnet (giống bot tư vấn Fanpage)
+    if (err.status !== 400 || model === 'claude-sonnet-5-5') throw err;
+    console.error(`[kế toán] ${model} lỗi 400, thử Sonnet:`, String(err.message).slice(0, 200));
+    return getClient().messages.create({ model: 'claude-sonnet-5-5', max_tokens: 800, ...params });
+  }
+}
+
+/** Lý do lỗi AI dễ hiểu (hiện trong nhóm để chủ shop / trợ lý biết đường sửa). */
+function aiWhy(err) {
+  const m = String((err && err.message) || '');
+  if (/credit|balance|billing/i.test(m)) return 'Hết tiền tài khoản Claude — nạp thêm tại console.anthropic.com';
+  if (err && (err.status === 401 || err.status === 403)) return 'Khóa ANTHROPIC_API_KEY sai hoặc bị thu hồi';
+  if (err && (err.status === 429 || err.status === 529)) return 'Claude đang quá tải, thử lại sau ít phút';
+  return `${err && err.status ? `lỗi ${err.status}: ` : ''}${m.slice(0, 160)}`;
 }
 
 /** Đọc 1 tin (chữ và/hoặc ảnh) → { tool, input }. */
@@ -338,8 +354,9 @@ async function onMessage(msg) {
   try {
     r = await readMessage({ text, image });
   } catch (err) {
-    console.error('[kế toán] AI lỗi:', err.message);
-    return reply(msg, '⚠️ AI đang lỗi, chưa đọc được. Thử lại sau ít phút.');
+    console.error('[kế toán] AI lỗi:', err.status || '', err.message);
+    require('./ai-errors').log({ kind: 'ke_toan', channel: 'telegram', model: 'ke-toan', status: err.status || null, message: err.message }).catch?.(() => {});
+    return reply(msg, `⚠️ AI chưa đọc được tin này (${e(aiWhy(err))}). Gửi lại sau ít phút; vẫn lỗi thì báo trợ lý.`);
   }
   if (r.tool === 'hoi') return reply(msg, await answerQuestion(r.input.cau_hoi || text));
   if (r.tool !== 'ghi_so') return reply(msg, e(r.input.tra_loi || 'Em chưa hiểu, anh/chị nhắn lại giúp em nhé.'));
