@@ -19,7 +19,9 @@ const HANDOFF_HOURS = 72; // link đặt hàng gửi qua Messenger còn dùng đ
 
 const env = () => ({ token: process.env.FB_PAGE_TOKEN || '', secret: process.env.FB_APP_SECRET || '', verify: process.env.FB_VERIFY_TOKEN || '' });
 const configured = () => !!(env().token && env().secret);
-const enabled = (s) => configured() && String(s.messenger_ai_enabled) !== '0';
+// messenger_ai_enabled: '1' = bot luôn trả lời · '0' = tắt · 'ngoai_gio' = chỉ trả lời NGOÀI giờ trực (chủ shop 04/12/2026)
+const enabled = (s) => configured() && (String(s.messenger_ai_enabled) === 'ngoai_gio'
+  ? !require('./ai-sales').staffOnline(s) : String(s.messenger_ai_enabled) !== '0');
 
 // Nhận ra tin do chính AI gửi khi Facebook gửi bản sao (echo) về: theo mã tin, mã ứng dụng, thời điểm vừa gửi
 const ours = { mids: new Set(), appId: '', lastSend: new Map(), lastIncoming: new Map(), lastSeen: new Map() };

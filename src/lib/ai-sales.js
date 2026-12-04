@@ -961,7 +961,7 @@ async function runTool(name, input, req, out) {
     out.human = String(input.summary || '').slice(0, 800);
     out.humanName = String(input.customer_name || '').slice(0, 80);
     out.humanB2b = input.doanh_nghiep === true;
-    if (!staffOnline(s)) {
+    if (req.aiOffHours === true || (req.aiOffHours === undefined && !staffOnline(s))) {
       return { ok: true, message: `Đã báo nhân viên, nhưng bây giờ NGOÀI GIỜ trực (${staffHoursText(s)}). Trả lời khách đúng một tin: "Dạ vâng [anh/chị + tên], em ghi nhận rồi ạ. Sáng mai từ ${Number(s.staff_from_hour) || 8}h em sẽ [việc cụ thể] cho [anh/chị] ngay ạ ❤️". KHÔNG hứa "ngay đây". Không nói "chuyên viên", không hỏi thêm. Nếu đây là tin trả lời ĐẦU TIÊN của cuộc trò chuyện (có ghi chú hệ thống "tin ĐẦU TIÊN"): mở bằng 1 câu chào ngắn ("Dạ em chào anh/chị ạ") rồi câu chuyển tiếp — trong cùng một tin.` };
     }
     return { ok: true, message: 'Đã báo nhân viên. Trả lời khách đúng một tin theo mẫu CHUYỂN CHO NHÂN VIÊN: "Dạ vâng [anh/chị + tên], [anh/chị] vui lòng đợi em một chút, em sẽ [việc cụ thể] cho [anh/chị] ngay đây ạ ❤️". Không nói "chuyên viên", không hỏi thêm. Nếu trong lượt này em đã gửi ảnh giỏ (khách doanh nghiệp) thì trước câu đó được giới thiệu mỗi giỏ đúng 1 câu ngắn (tên + giá lẻ niêm yết), vẫn trong cùng tin. Nếu đây là tin trả lời ĐẦU TIÊN của cuộc trò chuyện (có ghi chú hệ thống "tin ĐẦU TIÊN"): mở bằng 1 câu chào ngắn ("Dạ em chào anh/chị ạ") rồi câu chuyển tiếp — trong cùng một tin.' };
@@ -1042,17 +1042,25 @@ async function chat(req, text, opts = {}) {
     ? `[Ghi chú hệ thống: chưa rõ ${money(amb.amount)} là tổng hay mỗi giỏ → tin trả lời này PHẢI hỏi đúng câu "Anh/chị dự kiến ${money(amb.amount)} cho cả ${amb.baskets} giỏ hay ${money(amb.amount)} cho mỗi giỏ ạ?" (thay anh/chị bằng cách xưng hô đã biết). Chưa gợi ý giỏ nào, không nói đã tìm được mẫu. Chưa biết xưng hô thì để câu xin tên sang tin sau.]\n`
     : '';
   // Ảnh khách gửi (Messenger): chỉ gửi cho Claude trong lượt này; lịch sử lưu lại dạng chữ để các lượt sau không phải mang ảnh
-  const imgs = (Array.isArray(opts.images) ? opts.images : []).slice(0, 3);
+  // Lễ tân: KHÔNG cho AI xem ảnh khách gửi (AI từng nhận nhầm mẫu Viên Mãn thành Vạn Phúc, 04/12/2026)
+  const leTan = opts.channel === 'messenger' && (typeof opts.leTan === 'boolean' ? opts.leTan : require('./le-tan').on(s));
+  const sentImgs = (Array.isArray(opts.images) ? opts.images : []).length;
+  const imgs = leTan ? [] : (Array.isArray(opts.images) ? opts.images : []).slice(0, 3);
+  if (leTan && (sentImgs || /^\[Ghi chú hệ thống: khách vừa gửi/.test(String(text)))) {
+    text = `[Ghi chú hệ thống: khách vừa gửi ảnh (thường là ảnh mẫu giỏ). Em KHÔNG xem được ảnh: KHÔNG đoán tên mẫu, KHÔNG báo giá mẫu trong ảnh. Trả lời: em nhận được ảnh mẫu rồi, hỏi điều còn thiếu (số lượng / tầm giá) để báo giá chính xác; summary chuyển nhân viên ghi "khách gửi ảnh mẫu".]${/^\[Ghi chú hệ thống: khách vừa gửi/.test(String(text)) ? '' : `
+${text}`}`;
+  }
+  req.aiOffHours = typeof opts.offHours === 'boolean' ? opts.offHours : !staffOnline(s);
   const userText = (opts.context ? `${String(opts.context).slice(0, 6000)}\n` : '') + firstNote + budgetNote + String(text).slice(0, 800);
   history.push({ role: 'user', content: imgs.length ? [...imgs.map((i) => ({ type: 'image', source: { type: 'base64', media_type: i.media_type, data: i.data } })), { type: 'text', text: userText }] : userText });
   const userIdx = history.length - 1;
   // Fanpage chế độ LỄ TÂN (mặc định): lời dặn riêng, ngắn — chỉ hỏi nhu cầu, gửi ảnh báo giá, xin Zalo, chuyển nhân viên
-  const leTan = opts.channel === 'messenger' && (typeof opts.leTan === 'boolean' ? opts.leTan : require('./le-tan').on(s));
   const system = [{ type: 'text', text: leTan ? require('./le-tan').prompt(s) : await systemPrompt(), cache_control: { type: 'ephemeral' } }];
   const knownLine = title
     ? `Khách đã cho biết cách xưng hô: gọi là ${callAs || title}. Gọi đúng như vậy, không hỏi lại.`
     : callAs ? `Cách gọi khách (hệ thống đã xác định từ tên Facebook): "${callAs}" — các câu sau gọi "${g.title}". Khách tự xưng khác thì đổi theo khách.`
       : who ? 'Cách gọi khách: "mình" (tên Facebook không đủ chắc nam hay nữ) — không kèm tên, KHÔNG viết "anh/chị", chờ khách tự xưng.' : '';
+  if (leTan && req.aiOffHours) system.push({ type: 'text', text: `BÂY GIỜ LÀ NGOÀI GIỜ TRỰC (nhân viên làm việc ${staffHoursText(s)}). Em vẫn hỏi nhu cầu và gửi ảnh báo giá như thường; khi xin Zalo / chuyển nhân viên thì nói rõ sáng mai từ ${Number(s.staff_from_hour ?? 8)}h nhân viên liên hệ báo giá chi tiết, KHÔNG hứa "ngay đây".` });
   if (CHANNEL_NOTES[opts.channel] || who || knownLine) {
     system.push({ type: 'text', text: [leTan ? '' : CHANNEL_NOTES[opts.channel], opts.channel === 'messenger' ? bangCatalogue() : '', who ? `Tên Facebook của khách: ${who}. KHÔNG hỏi tên hay hỏi anh/chị.` : '', knownLine].filter(Boolean).join('\n') });
   }

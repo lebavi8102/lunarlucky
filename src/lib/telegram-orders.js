@@ -555,7 +555,10 @@ async function aiSwitchText() {
   const on = await aiIsOn();
   const k = await aiModelKey();
   const name = k === 'other' ? e(String((await settings.all()).ai_model || '')) : AI_MODEL_LABEL[k];
-  return `${on
+  const st = await settings.all();
+  return `${String(st.messenger_ai_enabled) === 'ngoai_gio'
+    ? `🌙 AI Fanpage chỉ trực <b>NGOÀI GIỜ</b> — trong giờ ${Number(st.staff_from_hour ?? 8)}h–${Number(st.staff_to_hour ?? 24)}h AI im, nhân viên trả lời; ngoài giờ AI hỏi nhu cầu, gửi ảnh báo giá, xin Zalo. (/ai bat = luôn bật · /ai tat = tắt)`
+    : on
     ? '🟢 AI tư vấn Fanpage đang <b>BẬT</b> — khách nhắn Page sẽ được AI trả lời.'
     : '🔴 AI tư vấn Fanpage đang <b>TẮT</b> — AI không trả lời, nhân viên tự trả lời khách trong Pancake.'}
 🧠 Mô hình AI: <b>${name}</b>
@@ -665,6 +668,7 @@ async function handleCommand(msg) {
     const a = args.toLowerCase();
     if (/^(tat|tắt|off|0)$/.test(a)) await settings.save({ messenger_ai_enabled: '0' });
     else if (/^(bat|bật|on|1)$/.test(a)) await settings.save({ messenger_ai_enabled: '1' });
+    else if (/^(ngoai ?gio|ngoài ?giờ|dem|đêm)$/.test(a)) await settings.save({ messenger_ai_enabled: 'ngoai_gio' });
     else if (/^(le ?tan|lễ ?tân)$/.test(a)) { await settings.save({ messenger_le_tan: '1' }); return reply(msg, '✅ Bot Fanpage: chế độ <b>LỄ TÂN</b> — chỉ hỏi nhu cầu, gửi ảnh báo giá, xin Zalo rồi chuyển nhân viên.'); }
     else if (/^(day ?du|đầy ?đủ)$/.test(a)) { await settings.save({ messenger_le_tan: '0' }); return reply(msg, '✅ Bot Fanpage: chế độ <b>TƯ VẤN ĐẦY ĐỦ</b> (giới thiệu mẫu, lên đơn). Quay lại lễ tân: /ai letan'); }
     if (a) require('./messenger').setupProfile().catch(() => {}); // lời chào Messenger đổi theo AI bật/tắt

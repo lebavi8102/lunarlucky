@@ -1016,8 +1016,10 @@ router.post('/thu-bot', express.json(), async (req, res) => {
   const fake = { session: {}, sessionID: 'thu-bot', aiChannel: channel, get: (h) => (String(h).toLowerCase() === 'x-lunar-test' ? '1' : undefined), ip: req.ip };
   const ai = require('../../lib/ai-sales');
   const out = [];
-  for (const text of turns) {
-    const r = await ai.chat(fake, text, { channel: channel === 'messenger' ? 'messenger' : undefined, customerName: String(req.body.name || '').slice(0, 80), adminTest: true, ...(req.body.mode === 'le_tan' ? { leTan: true } : req.body.mode === 'day_du' ? { leTan: false } : {}) });
+  for (const raw of turns) {
+    const isImg = raw === '[ảnh]'; // gõ [ảnh] để thử khách gửi ảnh mẫu
+    const text = isImg ? '[Ghi chú hệ thống: khách vừa gửi ảnh]' : raw;
+    const r = await ai.chat(fake, text, { images: isImg ? [{ media_type: 'image/png', data: 'iVBORw0KGgo=' }] : [], channel: channel === 'messenger' ? 'messenger' : undefined, customerName: String(req.body.name || '').slice(0, 80), adminTest: true, ...(req.body.mode === 'le_tan' ? { leTan: true } : req.body.mode === 'day_du' ? { leTan: false } : {}), ...(typeof req.body.ngoai_gio === 'boolean' ? { offHours: req.body.ngoai_gio } : {}) });
     out.push({ khach: text, bot: r.reply, anh: (r.photos || []).map((p) => p.name || p.product_name || p.id || p), cong_cu: r.tools || [], anh_bao_gia: (r.priceImages || []).map((u) => String(u).split('/').pop()), catalogue: !!r.catalogue, chuyen_nguoi: !!(r.human || r.callback), tom_tat: r.human || null, loi: r.error || null, off: !!r.off });
     if (r.off) break;
   }
