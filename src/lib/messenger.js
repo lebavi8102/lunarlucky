@@ -23,6 +23,9 @@ const configured = () => !!(env().token && env().secret);
 const enabled = (s) => configured() && (String(s.messenger_ai_enabled) === 'ngoai_gio'
   ? !require('./ai-sales').staffOnline(s) : String(s.messenger_ai_enabled) !== '0');
 
+// Nạp sẵn kho ảnh so mẫu (lib/nhan-mau.js) 1 phút sau khi máy chủ chạy → khách gửi ảnh không phải chờ
+{ const t = setTimeout(() => require('./nhan-mau').getIndex().catch(() => {}), 60000); if (t.unref) t.unref(); }
+
 // Nhận ra tin do chính AI gửi khi Facebook gửi bản sao (echo) về: theo mã tin, mã ứng dụng, thời điểm vừa gửi
 const ours = { mids: new Set(), appId: '', lastSend: new Map(), lastIncoming: new Map(), lastSeen: new Map() };
 function rememberSent(body, res) {

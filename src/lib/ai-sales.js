@@ -1046,8 +1046,19 @@ async function chat(req, text, opts = {}) {
   const leTan = opts.channel === 'messenger' && (typeof opts.leTan === 'boolean' ? opts.leTan : require('./le-tan').on(s));
   const sentImgs = (Array.isArray(opts.images) ? opts.images : []).length;
   const imgs = leTan ? [] : (Array.isArray(opts.images) ? opts.images : []).slice(0, 3);
-  if (leTan && (sentImgs || /^\[Ghi chú hệ thống: khách vừa gửi/.test(String(text)))) {
-    text = `[Ghi chú hệ thống: khách vừa gửi ảnh (thường là ảnh mẫu giỏ). Em KHÔNG xem được ảnh: KHÔNG đoán tên mẫu, KHÔNG báo giá mẫu trong ảnh. Trả lời: em nhận được ảnh mẫu rồi, hỏi điều còn thiếu (số lượng / tầm giá) để báo giá chính xác; summary chuyển nhân viên ghi "khách gửi ảnh mẫu".]${/^\[Ghi chú hệ thống: khách vừa gửi/.test(String(text)) ? '' : `
+  // So ảnh khách với kho ảnh của shop (lib/nhan-mau.js): chỉ khi KHỚP CHẮC mới nói tên mẫu, kèm ảnh chuẩn để khách xác nhận
+  let mauKhop = null;
+  if (leTan && sentImgs) {
+    for (const im of opts.images.slice(0, 3)) {
+      mauKhop = await require('./nhan-mau').nhanMau(Buffer.from(String(im.data || ''), 'base64')).catch(() => null);
+      if (mauKhop) break;
+    }
+  }
+  if (leTan && mauKhop) {
+    text = `[Ghi chú hệ thống: khách vừa gửi ảnh mẫu. Hệ thống SO ẢNH khớp CHẮC CHẮN với mẫu "${mauKhop.ten}"${mauKhop.ma ? ` (${mauKhop.ma})` : ''} và tự gửi kèm ảnh chuẩn của mẫu này ngay trước tin của em. Tin này: hỏi khách xác nhận đúng 1 câu "Dạ có phải mẫu ${mauKhop.ten.replace(/^(Giỏ|Hộp|Set)\s+/i, '')} này không ạ?" — CHƯA báo giá. Khách xác nhận ở tin sau → theo mục MẪU ĐÃ XÁC NHẬN.]${/^\[Ghi chú hệ thống: khách vừa gửi/.test(String(text)) ? '' : `
+${text}`}`;
+  } else if (leTan && (sentImgs || /^\[Ghi chú hệ thống: khách vừa gửi/.test(String(text)))) {
+    text = `[Ghi chú hệ thống: khách vừa gửi ảnh (thường là ảnh mẫu giỏ). Hệ thống so ảnh KHÔNG khớp chắc với mẫu nào. Em KHÔNG xem được ảnh: KHÔNG đoán tên mẫu, KHÔNG báo giá mẫu trong ảnh. Trả lời: em nhận được ảnh mẫu rồi, hỏi điều còn thiếu (số lượng / tầm giá) để báo giá chính xác; summary chuyển nhân viên ghi "khách gửi ảnh mẫu".]${/^\[Ghi chú hệ thống: khách vừa gửi/.test(String(text)) ? '' : `
 ${text}`}`;
   }
   req.aiOffHours = typeof opts.offHours === 'boolean' ? opts.offHours : !staffOnline(s);
@@ -1067,7 +1078,7 @@ ${text}`}`;
   req.aiChannel = opts.channel || 'web';
   req.aiPsid = opts.psid || '';
   const toolDefs = leTan ? tools(opts.channel).filter((x) => require('./le-tan').TOOLS.includes(x.name)) : tools(opts.channel);
-  const out = { userText: String(text).slice(0, 800) };
+  const out = { userText: String(text).slice(0, 800), ...(mauKhop ? { photos: [`${require('../config').siteUrl}${mauKhop.url}`] } : {}) };
   let reply = '';
   for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
     let res;
