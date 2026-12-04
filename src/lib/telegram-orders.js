@@ -570,7 +570,7 @@ async function aiSwitchMarkup() {
     : { text: '🟢 Bật AI Fanpage', callback_data: 'ai:set:1' }], row] } };
 }
 
-const KE_TOAN_CMDS = ['ketoan', 'baocao', 'vat', 'congno', 'xuatketoan', 'phapnhan'];
+const KE_TOAN_CMDS = ['ketoan', 'baocao', 'vat', 'congno', 'xuatketoan', 'phapnhan', 'ketnoisheet', 'dongbosheet'];
 
 /** Nhóm làm kế toán: nhóm TÀI CHÍNH riêng (/chonketoan gõ ở nhóm khác) hoặc nhóm đơn hàng. */
 async function keToanChatId() {
@@ -991,6 +991,7 @@ async function ensureWebhook() {
       { command: 'congno', description: 'Khách còn nợ tiền' },
       { command: 'xuatketoan', description: 'Xuất Excel + ảnh chứng từ cho kế toán: /xuatketoan quytruoc' },
       { command: 'phapnhan', description: 'Đơn của Thành Anh Gift / công ty Lunar: /phapnhan MÃĐƠN lunar' },
+      { command: 'dongbosheet', description: 'Gửi lại các khoản chưa sang Google Sheet thu chi' },
     ],
   }).catch((err) => console.error('[telegram] không đặt được menu lệnh:', err.message));
   return { ok: true, url };

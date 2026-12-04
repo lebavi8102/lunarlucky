@@ -373,6 +373,12 @@ async function onCallback(cb) {
     await db('ke_toan_nhap').where({ id }).update({ status: 'luu', expense_id: eid });
     console.log(`[kế toán] ghi #${eid} ${d.loai} ${d.amount} · ${by}`);
     await edit(cardText(d, { saved: eid, by }));
+    // Ghi thêm sang Google Sheet để chủ shop đối chiếu (không chặn nút; lỗi → báo trong nhóm, gõ /dongbosheet gửi lại)
+    require('./ke-toan-sheet').push(eid).then((r) => {
+      if (r && (r.ok || r.chuaKetNoi)) return null;
+      return notify.tgApi('sendMessage', { chat_id: cb.message.chat.id, text: `⚠️ Khoản #${eid} đã vào sổ nhưng CHƯA ghi sang Google Sheet: ${e((r && r.loi) || 'lỗi')}. Gõ /dongbosheet để gửi lại.`, parse_mode: 'HTML',
+        ...(cb.message.message_thread_id ? { message_thread_id: cb.message.message_thread_id } : {}) });
+    }).catch((err) => console.error('[kế toán] ghi Sheet lỗi:', err.message));
     return 'Đã ghi sổ.';
   }
   if (act === 'x') {
@@ -516,6 +522,7 @@ const HELP = [
   '<code>/vat</code> VAT quý này + hạn nộp · <code>/congno</code> khách còn nợ',
   '<code>/xuatketoan</code> tháng này · <code>/xuatketoan quytruoc</code> → file Excel + ảnh chứng từ gửi kế toán',
   '<code>/phapnhan</code> đơn nào của Thành Anh Gift / công ty Lunar · <code>/phapnhan MÃĐƠN lunar</code> · <code>/phapnhan tu 15/12</code>',
+  '<code>/dongbosheet</code> gửi lại các khoản chưa sang Google Sheet',
   '',
   'Tự động: báo cáo tuần tối Chủ nhật · nhắc hạn nộp VAT trước 7 ngày và 1 ngày.',
 ].join('\n');
@@ -573,6 +580,24 @@ async function phapNhanCommand(args) {
 
 async function command(cmd, args, msg) {
   const a = String(args || '').toLowerCase().replace(/\s+/g, '');
+  if (cmd === 'ketnoisheet') {
+    const [url, key] = String(args || '').trim().split(/\s+/);
+    if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url || '') || !key) {
+      return reply(msg, 'Cú pháp: <code>/ketnoisheet LINK_ỨNG_DỤNG_WEB KHÓA</code>\nLink dạng https://script.google.com/macros/s/…/exec (Apps Script → Triển khai → Quản lý triển khai).');
+    }
+    await settings.save({ ke_toan_sheet_url: url, ke_toan_sheet_key: key });
+    const r = await require('./ke-toan-sheet').ping().catch((err) => ({ ok: false, loi: err.message }));
+    if (!r.ok) return reply(msg, `⚠️ Chưa kết nối được Google Sheet: ${e(r.loi || 'lỗi')}. Kiểm tra lại khóa trong mã và quyền "Bất kỳ ai".`);
+    // xóa tin chứa khóa khỏi nhóm cho an toàn
+    notify.tgApi('deleteMessage', { chat_id: msg.chat.id, message_id: msg.message_id }).catch(() => {});
+    const sy = await require('./ke-toan-sheet').syncPending();
+    return reply(msg, `✅ Đã kết nối Google Sheet "Thu chi Lunar Lucky". Từ giờ mỗi khoản bấm ✅ Lưu sẽ ghi thêm vào trang <b>Nhập thu chi</b> (kèm link ảnh hóa đơn).${sy.tong ? `\nĐã gửi ${sy.ok}/${sy.tong} khoản ghi trước đó.` : ''}`);
+  }
+  if (cmd === 'dongbosheet') {
+    const sy = await require('./ke-toan-sheet').syncPending();
+    if (!sy.tong) return reply(msg, '✅ Mọi khoản đã có trên Google Sheet.');
+    return reply(msg, sy.loi ? `⚠️ Gửi được ${sy.ok}/${sy.tong} khoản, dừng vì: ${e(sy.loi)}` : `✅ Đã gửi ${sy.ok}/${sy.tong} khoản sang Google Sheet.`);
+  }
   if (cmd === 'phapnhan') return reply(msg, await phapNhanCommand(args));
   if (cmd === 'ketoan') return reply(msg, HELP);
   if (cmd === 'baocao') {

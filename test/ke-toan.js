@@ -25,8 +25,15 @@ const ADMIN = 101;
 const STAFF = 777; // không phải quản trị viên
 const sent = [];
 const docs = [];
+const sheetCalls = [];
 config.telegram.token = 'test-token';
 global.fetch = async (url, opt = {}) => {
+  if (String(url).startsWith('https://script.google.com/')) { // Google Sheet giả
+    const body = JSON.parse(opt.body);
+    sheetCalls.push(body);
+    const okKey = body.khoa === 'khoa-thu';
+    return { ok: true, status: 200, text: async () => JSON.stringify(okKey ? { ok: true, dong: 5 + sheetCalls.length } : { ok: false, loi: 'Sai khóa' }) };
+  }
   if (!String(url).startsWith('https://api.telegram.org/')) throw new Error(`Test chặn gọi mạng ngoài: ${url}`);
   if (url.includes('/file/bot')) return { ok: true, status: 200, arrayBuffer: async () => Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, 0, 1, 1, 0]) };
   const method = url.split('/').pop();
@@ -213,6 +220,30 @@ const draftId = (m) => Number((/kt:ok:(\d+)/.exec(JSON.stringify(m.reply_markup)
     ok(kyDau.truocThanhLap === 2052000 && kyDau.expenseByCat['Chi phí trước thành lập'] === 2052000 && /chi phí trước thành lập/.test(kt.reportText(kyDau)), 'Kỳ đầu: gộp phí thành lập (ghi trước ngày mở sổ) vào chi phí + ghi chú trên báo cáo');
     ok(!kySau.truocThanhLap, 'Kỳ sau: không tính lại chi phí trước thành lập');
     ok(kyDau.vatInput === (await kt.summary({ from: mo, to: todayVN() })).vatInput, 'Hóa đơn trước thành lập không tính VAT đầu vào của công ty');
+
+    // 15) Google Sheet: kết nối + ghi mỗi khoản đã Lưu (nhóm khớp danh mục Sheet, ảnh hóa đơn gửi kèm)
+    await tg.handleUpdate(msg('/ketnoisheet abc'));
+    ok(/Cú pháp/.test(lastSend().text), '/ketnoisheet sai link → hướng dẫn cú pháp');
+    const URL = 'https://script.google.com/macros/s/AKfyThu123/exec';
+    await tg.handleUpdate(msg(`/ketnoisheet ${URL} sai-khoa`));
+    ok(/Chưa kết nối được/.test(lastSend().text), 'Sai khóa → báo chưa kết nối được');
+    const nCalls = sheetCalls.length;
+    await tg.handleUpdate(msg(`/ketnoisheet ${URL} khoa-thu`));
+    const pushed = sheetCalls.slice(nCalls).filter((c) => c.dong);
+    ok(/Đã kết nối Google Sheet/.test(lastSend().text) && sent.some((x) => x.method === 'deleteMessage'), 'Đúng khóa → kết nối, xóa tin chứa khóa khỏi nhóm');
+    ok(pushed.length >= 2 && pushed.some((c) => c.dong.nhom === 'Quảng cáo' && c.dong.thuChi === 'Chi') && pushed.some((c) => c.dong.nhom === 'Nhập hàng' && c.anh && c.anh.base64 && c.dong.coHoaDon && c.dong.thueSuat === '8%'),
+      'Kết nối xong → gửi các khoản đã ghi trước đó (quảng cáo → "Quảng cáo", nhập hàng kèm ảnh hóa đơn + VAT 8%)');
+    await tg.handleUpdate(msg('chi 3tr quảng cáo fb'));
+    const d15 = draftId(lastSend());
+    const c0 = sheetCalls.length;
+    await tg.handleUpdate(cbOf(`kt:ok:${d15}`));
+    await new Promise((r) => setTimeout(r, 300));
+    const e15 = await db('expenses').orderBy('id', 'desc').first();
+    made.push(e15.id);
+    ok(sheetCalls.length === c0 + 1 && sheetCalls.at(-1).dong.ma === e15.id && e15.sheet_ok, 'Bấm ✅ Lưu → tự ghi thêm 1 dòng sang Google Sheet');
+    await tg.handleUpdate(msg('/dongbosheet'));
+    ok(/Mọi khoản đã có trên Google Sheet/.test(lastSend().text), '/dongbosheet khi không còn khoản lỗi');
+    await settings.save({ ke_toan_sheet_url: '', ke_toan_sheet_key: '' });
 
     // 11) Tin trong chủ đề khác không bị bot kế toán đọc
     const n0 = aiCalls;
