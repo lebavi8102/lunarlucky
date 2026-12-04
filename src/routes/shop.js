@@ -122,7 +122,7 @@ router.get('/gio-qua-tet-ha-noi', async (req, res) => {
       {
         h: 'Quà Tết doanh nghiệp tại Hà Nội',
         p: [
-          'Doanh nghiệp đặt từ 10 giỏ có giá theo số lượng (để lại số điện thoại ở trang Quà tặng doanh nghiệp để nhận báo giá), được tư vấn ngân sách, miễn phí in logo công ty và xuất hóa đơn VAT, giao hàng loạt theo danh sách người nhận.',
+          'Doanh nghiệp đặt từ 10 giỏ có giá theo số lượng (để lại số điện thoại ở trang Quà tặng doanh nghiệp để nhận báo giá), được tư vấn ngân sách, miễn phí in logo công ty từ 30 giỏ và xuất hóa đơn VAT, giao hàng loạt theo danh sách người nhận.',
           `Cần tư vấn nhanh, gọi hoặc nhắn Zalo ${s.shop_phone || ''} từ 8:00 đến 21:00 hằng ngày.`,
         ],
       },
@@ -156,7 +156,7 @@ router.get('/bo-suu-tap/:slug', async (req, res, next) => {
     clients = await testimonials.businessClients(); // "Doanh nghiệp đã tin chọn" — chỉ doanh nghiệp đã đồng ý đăng
     // Trang doanh nghiệp duy nhất (đã gộp /qua-tang-doanh-nghiep vào đây 23/11/2026). Bảng giá công khai đã bỏ theo yêu cầu chủ shop 25/11/2026
     res.locals.seo.title = 'Quà Tết doanh nghiệp 2027 · Báo giá số lượng | Lunar Lucky';
-    res.locals.seo.description = 'Giỏ quà Tết doanh nghiệp 2027: giá theo số lượng, miễn phí in logo từ 10 giỏ, xuất hóa đơn VAT. Phản hồi trong 15 phút giờ hành chính.';
+    res.locals.seo.description = 'Giỏ quà Tết doanh nghiệp 2027: giá theo số lượng, miễn phí in logo từ 30 giỏ, xuất hóa đơn VAT. Phản hồi trong 15 phút giờ hành chính.';
   }
   const quoteError = category.slug === 'qua-doanh-nghiep' && req.query.loi === '1';
   res.render('shop/collection', { ...data, category, sent, bang, clients, quoteError, sorts: Object.keys(SORTS) });

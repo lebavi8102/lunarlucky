@@ -48,6 +48,25 @@ notify.telegram = async (html) => { tg.push(html); return false; };
     const st = await learn.stats(T - 1000);
     ok(st.web.chats >= 2 && st.web.buttons >= 1 && st.fb.chats >= 1 && st.all.chats === st.web.chats + st.fb.chats && typeof st.all.rate === 'number', 'Đếm phễu AI: khách chat → nút đặt hàng → đơn, tách web / Fanpage');
     await db('conv_log').whereIn('psid', [W1, W2]).del();
+    // Lấy lại tin nhân viên từ hộp thư Fanpage khi webhook không báo (giả lập Graph API, không gọi Facebook thật)
+    const F = `fbimp${T}`;
+    const ms = require('../src/lib/messenger');
+    const oldEnv = { t: process.env.FB_PAGE_TOKEN, s: process.env.FB_APP_SECRET, v: process.env.FB_VERIFY_TOKEN };
+    Object.assign(process.env, { FB_PAGE_TOKEN: 'x', FB_APP_SECRET: 'x', FB_VERIFY_TOKEN: 'x' });
+    ms._setPageId('999');
+    await learn.log(F, 'customer', 'báo giá 30 giỏ');
+    await learn.log(F, 'staff', 'Dạ em gửi chị ạ');
+    ms._setFetchMessages(async (id) => (id !== F ? [] : [
+      { message: 'báo giá 30 giỏ', from: { id: F }, created_time: new Date(T + 1000).toISOString() },
+      { message: 'Dạ em gửi chị ạ', from: { id: '999' }, created_time: new Date(T + 2000).toISOString() },
+      { message: 'Dạ bên em có 3 phân khúc chính ạ', from: { id: '999' }, created_time: new Date(T + 3000).toISOString() },
+      { message: 'tin cũ', from: { id: '999' }, created_time: new Date(T - 99999999).toISOString() },
+    ]));
+    const got = await ms.importStaff(T - 60000, Date.now() + 5000);
+    const staff = (await db('conv_log').where({ psid: F, role: 'staff' })).map((x) => x.text);
+    ok(got === 1 && staff.length === 2 && staff.includes('Dạ bên em có 3 phân khúc chính ạ'), 'Lấy lại tin nhân viên từ hộp thư Fanpage (không trùng, bỏ tin cũ, bỏ tin khách)');
+    await db('conv_log').where({ psid: F }).del();
+    for (const [k, v] of [['FB_PAGE_TOKEN', oldEnv.t], ['FB_APP_SECRET', oldEnv.s], ['FB_VERIFY_TOKEN', oldEnv.v]]) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
     const before = await ai.systemPrompt();
     ok(!/khắc tên lên thiệp/.test(before), 'Chưa duyệt → AI chưa áp dụng');
     await db('ai_lessons').where({ id: rows[0].id }).update({ status: 'approved' });

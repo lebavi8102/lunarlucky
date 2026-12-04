@@ -52,6 +52,8 @@ async function learn({ now = Date.now(), maxThreads = 15 } = {}) {
   const since = now - 3 * 86400000;
   // Mốc "đã học đến": chỉ xét tin nhân viên mới hơn mốc (không học lại, kể cả khi cuộc trò chuyện đã bị xóa)
   const mark = Math.max(since, Number((await settings.all()).ai_learn_mark) || 0);
+  // Webhook có lúc không báo tin nhân viên gửi → đọc lại hộp thư Fanpage cho đủ trước khi học
+  await require('./messenger').importStaff(mark, now).catch((err) => console.error('[AI học] lấy tin nhân viên lỗi:', err.message));
   const rows = await db('conv_log').where({ role: 'staff' }).andWhere('created_ms', '>', mark).distinct('psid');
   const known = (await db('ai_lessons').whereIn('status', ['approved', 'pending']).select('text')).map((r) => `- ${r.text}`).join('\n') || '(chưa có)';
   const fresh = [];

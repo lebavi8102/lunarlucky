@@ -274,11 +274,11 @@ const ok = (c, m) => { console.log(`${c ? '✔' : '✘'} ${m}`); if (!c) fails++
     const sysNow = await ai.systemPrompt();
     ok(/CẨM NANG CHỐT KHÁCH/.test(sysNow) && /KHÔNG giảm giá/.test(sysNow) && /không bịa "sắp hết"/.test(sysNow), 'Lời dặn có cẩm nang chốt khách khó (không giảm giá, không bịa khan hiếm)');
     ok(/hóa đơn khống[\s\S]{0,300}chuyển chuyên viên NGAY/.test(sysNow), 'Khách đòi hóa đơn khống / VAT khác giá → chuyển chuyên viên ngay');
-    ok(/xuất VAT[\s\S]{0,400}nhắn Zalo[\s\S]{0,200}mã số thuế/.test(sysNow) && /NGOẠI LỆ duy nhất: đơn xuất hóa đơn VAT/.test(require('fs').readFileSync(require.resolve('../src/lib/ai-sales.js'), 'utf8')), 'Khách hỏi xuất VAT → mời nhắn Zalo gửi thông tin xuất hóa đơn (cả Fanpage)');
+    ok(/ĐÃ BAO GỒM VAT/.test(sysNow) && /KHÔNG CẦN VAT[\s\S]{0,200}transfer_to_human/.test(sysNow) && /HỖ TRỢ 50% PHÍ VẬN CHUYỂN/.test(sysNow) && /KHÔNG BAO GIỜ tự báo giảm giá/.test(sysNow), 'Chủ shop chốt 04/12: giá gồm VAT, không cần VAT/mặc cả → chuyển người, đi tỉnh hỗ trợ 50% ship');
     ok(/mô hình bán hàng online kết hợp giao hàng tận nơi/.test(sysNow) && /cung cấp hình ảnh, video thực tế/.test(sysNow) && /trải nghiệm chưa được như mong đợi/.test(sysNow), 'Lời dặn có câu mẫu của chủ shop: showroom, sợ chuyển khoản, khách gắt');
     ok(/XEM GIỎ THẬT[\s\S]{0,200}xin số Zalo[\s\S]{0,300}request_callback NGAY/.test(sysNow), 'Khách muốn xem giỏ thật → xin số Zalo, báo chuyên viên ngay');
     ok(/KHÔNG bắt buộc: buổi giao/.test(sysNow) && /gọi prepare_order NGAY/.test(sysNow) && /Sau khi gọi prepare_order: báo khách bấm nút/.test(sysNow), 'Đủ thông tin bắt buộc → lên đơn ngay, không kẹt ở buổi giao');
-    ok(/MIỄN PHÍ in logo công ty từ 10 giỏ .*từ 100 giỏ in logo lên hộp và nơ/.test(sysNow) && /5–20 giỏ: cần 2–3 ngày chuẩn bị; 21–99 giỏ: cần 5–10 ngày chuẩn bị tùy tình hình thực tế; từ 100 giỏ: Lunar Lucky sẽ xem xét và báo lại/.test(sysNow) && /Trần Thị Lan → "chị Lan"/.test(sysNow) && /đơn từ 5 giỏ đặt cọc 50%/.test(sysNow), 'Lời dặn AI: in logo đúng mức, nhắc thời gian chuẩn bị đơn nhiều giỏ');
+    ok(/MIỄN PHÍ in logo công ty từ 30 set\/giỏ .*từ 100 giỏ in logo lên hộp và nơ/.test(sysNow) && /5–20 giỏ: cần 2–3 ngày chuẩn bị; 21–99 giỏ: cần 5–10 ngày chuẩn bị tùy tình hình thực tế; từ 100 giỏ: Lunar Lucky sẽ xem xét và báo lại/.test(sysNow) && /Trần Thị Lan → "chị Lan"/.test(sysNow) && /đơn từ 5 giỏ đặt cọc 50%/.test(sysNow), 'Lời dặn AI: in logo đúng mức, nhắc thời gian chuẩn bị đơn nhiều giỏ');
 
     // Vòng chat với Claude giả lập: gọi search_products rồi trả lời
     const calls = [];

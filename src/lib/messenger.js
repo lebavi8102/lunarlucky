@@ -816,8 +816,47 @@ async function setupProfile() {
   return r.ok;
 }
 
+/**
+ * Lấy lại tin NGƯỜI THẬT trả lời khách từ hộp thư Fanpage (Graph API) để AI học — dự phòng khi webhook không báo tin
+ * nhân viên gửi (04/12/2026: 7 ngày không ghi được tin nào dù chủ shop trả lời đều). Chỉ xét khách đã nhắn trong
+ * khoảng [since, now]; tin đã có trong conv_log (cùng nội dung) thì bỏ qua. Trả về số tin mới ghi.
+ */
+let fetchMessages = async (psid) => {
+  const r = await fetch(`${GRAPH}/me/conversations?platform=messenger&user_id=${encodeURIComponent(psid)}&fields=messages.limit(60){message,from,created_time}`, {
+    headers: { Authorization: `Bearer ${env().token}` }, signal: AbortSignal.timeout(10000),
+  });
+  if (!r.ok) { console.error('[messenger] không đọc được tin của cuộc trò chuyện:', r.status); return null; }
+  const c = ((await r.json()).data || [])[0];
+  return (c && c.messages && c.messages.data) || [];
+};
+async function importStaff(since, now = Date.now()) {
+  if (!configured()) return 0;
+  const psids = (await db('conv_log').where({ role: 'customer' }).andWhere('created_ms', '>', since).andWhere('created_ms', '<=', now)
+    .whereNot('psid', 'like', 'web:%').distinct('psid')).map((x) => x.psid).slice(0, 80);
+  let added = 0;
+  for (const psid of psids) {
+    let msgs;
+    try { msgs = await fetchMessages(psid); } catch (err) { console.error('[messenger] đọc tin lỗi:', err.message); continue; }
+    if (!msgs) continue;
+    const have = new Set((await db('conv_log').where({ psid }).whereIn('role', ['staff', 'ai']).select('text')).map((x) => x.text.trim()));
+    for (const m of msgs) {
+      const text = String(m.message || '').trim();
+      const at = Date.parse(m.created_time);
+      const fromPage = m.from && String(m.from.id) !== String(psid) && (!pageId || String(m.from.id) === String(pageId));
+      if (!fromPage || !text || !(at > since) || have.has(text.slice(0, 1000))) continue;
+      await db('conv_log').insert({ psid: String(psid), role: 'staff', text: text.slice(0, 1000), created_ms: at }).catch(() => {});
+      have.add(text.slice(0, 1000));
+      added++;
+    }
+  }
+  if (added) console.log(`[AI học] lấy lại ${added} tin nhân viên từ hộp thư Fanpage`);
+  return added;
+}
+
 module.exports = {
   orderUpdate,
+  importStaff,
+  _setFetchMessages: (fn) => { fetchMessages = fn; },
   followUpAbandoned,
   setupProfile,
   checkToken,
