@@ -58,6 +58,9 @@ const msg = (text, extra = {}) => ({ object: 'page', entry: [{ messaging: [{ sen
       if (typeof last.content === 'string' && /gửi em catalogue/.test(last.content)) {
         return { stop_reason: 'tool_use', model: 'fake', usage: {}, content: [{ type: 'tool_use', id: 'tu' + calls.length, name: 'send_catalogue', input: {} }] };
       }
+      if (typeof last.content === 'string' && /phân khúc 600/.test(last.content)) {
+        return { stop_reason: 'tool_use', model: 'fake', usage: {}, content: [{ type: 'tool_use', id: 'tu' + calls.length, name: 'send_price_images', input: { phan_khuc: '600_800', lan: 1 } }] };
+      }
       if (typeof last.content === 'string' && /đổi món/.test(last.content)) {
         return { stop_reason: 'tool_use', model: 'fake', usage: {}, content: [{ type: 'tool_use', id: 'tu' + calls.length, name: 'transfer_to_human', input: { summary: 'Chị Hoa muốn đổi vang sang trà trong giỏ Cát Tường, 3 giỏ', customer_name: 'chị Hoa' } }] };
       }
@@ -95,6 +98,27 @@ const msg = (text, extra = {}) => ({ object: 'page', entry: [{ messaging: [{ sen
     await new Promise((r) => setTimeout(r, 400));
     ok(!sent.some((b) => b.message && /xem catalogue thấy mẫu nào ưng chưa/.test(b.message.text || '')), 'Khách đã nhắn tiếp sau khi nhận catalogue → không nhắc nữa');
     await settings.save({ catalogue_nhac_phut: sCat.catalogue_nhac_phut || '4' });
+
+    // Ảnh báo giá sỉ theo phân khúc (04/12/2026): 6 ảnh, xếp rẻ → đắt, gửi sau lời dẫn
+    sent.length = 0;
+    await m.handleWebhook(msg('30 giỏ, cho xem phân khúc 600-800k'));
+    const imgs = sent.filter((b) => b.message && b.message.attachment && b.message.attachment.type === 'image').map((b) => b.message.attachment.payload.url);
+    const firstText = sent.findIndex((b) => b.message && b.message.text);
+    const firstImg = sent.findIndex((b) => b.message && b.message.attachment && b.message.attachment.type === 'image');
+    ok(imgs.length === 6 && imgs.every((u) => /\/img\/bao-gia\/600-800\/[a-z-]+\.jpg$/.test(u)) && firstText >= 0 && firstText < firstImg, 'Khách nói phân khúc → bot gửi 6 ảnh báo giá sỉ đúng phân khúc, sau lời dẫn');
+    const pg2 = require('../src/lib/anh-gia-si').page('600_800', 2);
+    ok(pg2.items.length > 0 && require('../src/lib/anh-gia-si').list('tren_800').every((x, i, a) => !i || a[i - 1].gia <= x.gia), 'Ảnh giá sỉ: xem thêm lần 2, xếp giá tăng dần');
+
+    // Khách để lại Zalo xin tư vấn → không gọi AI, nhắn kết bạn Zalo, AI im với khách này
+    const Z = 'zalo' + Date.now();
+    const zCalls = calls.length; sent.length = 0;
+    await m.handleWebhook({ object: 'page', entry: [{ messaging: [{ sender: { id: Z }, recipient: { id: 'PAGE' }, message: { mid: 'z' + Math.random(), text: 'Tư vấn, Zalo số 0336068008' } }] }] });
+    const zt = sent.filter((b) => b.message && b.message.text).map((b) => b.message.text).join(' ');
+    const zth = await db('messenger_threads').where({ psid: Z }).first();
+    ok(calls.length === zCalls && /kết bạn Zalo/.test(zt) && !sent.some((b) => b.message && b.message.attachment) && zth && Number(zth.paused_until_ms) > Date.now(), 'Khách để lại Zalo xin tư vấn → nhắn kết bạn Zalo, không gửi ảnh, AI tạm dừng');
+    ok(m.contactRequest('Lan, sđt 0912345678, giao 12 Hàng Bài ngày 20/1') === '' && m.contactRequest('LH mình nhé 0985134485') === '0985134485', 'Số điện thoại khi lên đơn không bị coi là xin tư vấn Zalo');
+    await db('messenger_threads').where({ psid: Z }).del(); await db('conv_log').where({ psid: Z }).del();
+    await db('callbacks').where({ phone: '0336068008' }).del().catch(() => {});
 
     sent.length = 0;
     await m.handleWebhook(msg('ok chốt đơn nhé'));

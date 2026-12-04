@@ -228,6 +228,23 @@ async function sendChat(psid, text, photos = [], since = 0) {
 
 /** Ảnh giỏ gửi thẳng vào khung chat (JPEG công khai từ website — Facebook tự tải về). */
 const photoUrl = (p) => `${config.siteUrl}/media/${p.image_id}.jpg`;
+/**
+ * Khách để lại số (Zalo/điện thoại) và muốn được liên hệ → trả về số (chỉ chữ số), không thì ''.
+ * Cần có chữ zalo / gọi / liên hệ / lh / sđt / tư vấn… đi kèm — số trơn (vd đang lên đơn) để AI xử lý như thường.
+ */
+function contactRequest(text) {
+  const t = String(text || '');
+  const m = /(?:\+?84|0)(?:[\s.\-]?\d){8,9}/.exec(t);
+  if (!m) return '';
+  const digits = m[0].replace(/\D/g, '').replace(/^84/, '0');
+  if (!/^0\d{9}$/.test(digits)) return '';
+  const rest = t.replace(m[0], ' ').toLowerCase();
+  if (!/(zalo|\bzl\b|gọi|goi|liên hệ|lien he|\blh\b|sđt|sdt|call|tư vấn|tu van|kết bạn|ket ban|nhắn|nhan tin|\bib\b)/.test(rest)) return '';
+  // đang gửi thông tin lên đơn (tên, SĐT, địa chỉ, ngày giao…) → để AI lên đơn như thường
+  if (rest.trim().length > 70 || /(địa chỉ|dia chi|\bđc\b|\bdc\b|giao|người nhận|nguoi nhan|ngày|ngay \d|cod|chuyển khoản|chuyen khoan|phường|quận|huyện|tỉnh)/.test(rest)) return '';
+  return digits;
+}
+
 const sendPhoto = (psid, p) => send({ recipient: { id: psid }, messaging_type: 'RESPONSE', message: { metadata: AI_TAG, attachment: { type: 'image', payload: { url: typeof p === 'string' ? p : photoUrl(p), is_reusable: true } } } });
 
 // Tên trên Facebook (first_name/last_name). Facebook không cho biết giới tính → AI tự nhận theo tên.
@@ -524,6 +541,26 @@ async function handleEvent(ev) {
   }
   if (!enabled(s)) return offReply(ev, psid, row, text, s, pauseHours);
 
+  // Khách để lại Zalo / số điện thoại và muốn được liên hệ ("Tư vấn, Zalo số 09…", "LH mình 09…") → KHÔNG để AI tư vấn tiếp
+  // (04/12/2026 bot cứ gửi ảnh giỏ dù khách xin tư vấn qua Zalo). Ghi gọi lại, báo nhân viên kết bạn, AI im với khách này.
+  const zalo = contactRequest(text);
+  if (zalo) {
+    await pause(psid, pauseHours);
+    await require('./callbacks').create({ name: (row && row.name) || 'Khách Fanpage', phone: zalo, interest: text.slice(0, 300), note: 'Khách Fanpage để lại Zalo/SĐT — kết bạn Zalo tư vấn', source: 'ai' }).catch((err) => console.error('[messenger] ghi gọi lại lỗi:', err.message));
+    const xh = require('./xung-ho');
+    const g = row && row.title ? null : xh.guess(row && row.name);
+    const who = row && row.title ? xh.callWith(row.title, row.name) : g.call;
+    const hello = history.length ? '' : `Dạ Lunar Lucky xin chào ${who} ạ. `;
+    const msg = ai.staffOnline(s)
+      ? `${hello}Dạ em kết bạn Zalo với mình ngay ạ, mình để ý giúp em phần tin nhắn người lạ nhé ❤️`
+      : `${hello}Dạ em ghi nhận số Zalo rồi ạ. Sáng mai từ ${Number(s.staff_from_hour ?? 8)}h em kết bạn Zalo tư vấn cho mình ngay, mình để ý giúp em phần tin nhắn người lạ nhé ❤️`;
+    await sendText(psid, msg);
+    await require('./ai-learn').log(psid, 'ai', msg);
+    await require('./ai-learn').log(psid, 'event', 'human');
+    await alertHuman(psid, row, { title: '📱 Khách để lại ZALO — kết bạn tư vấn ngay', summary: `Zalo/SĐT: ${zalo}`, last: text, pauseHours });
+    return 'zalo';
+  }
+
   // Lọc tin rác/nick ảo trước khi gọi AI (không tốn tiền Claude)
   const junk = require('./spam').classify(text, { first: !history.length });
   if (junk) {
@@ -618,6 +655,11 @@ async function handleEvent(ev) {
     return 'error';
   }
   await sendChat(psid, r.reply, r.photos || [], ours.lastIncoming.get(psid) || 0);
+  for (const url of r.priceImages || []) { // ảnh báo giá sỉ theo phân khúc: gửi sau lời dẫn, như nhân viên gửi
+    await pauseMs(700);
+    await sendPhoto(psid, url).catch((err) => console.error('[messenger] gửi ảnh báo giá lỗi:', err.message));
+  }
+  if ((r.priceImages || []).length) await require('./ai-learn').log(psid, 'event', 'price_images');
   if (r.video) await sendVideo(psid, r.video).catch((err) => console.error('[messenger] gửi clip lỗi:', err.message));
   if (r.catalogue) {
     await sendCatalogue(psid, r.catalogue.url).catch((err) => console.error('[messenger] gửi catalogue lỗi:', err.message));
@@ -874,5 +916,6 @@ module.exports = {
   _onSendRefused: onSendRefused,
   _setConversation: (fn) => { fetchConversation = fn; },
   _setPageId: (id) => { pageId = id; },
+  contactRequest,
   _resetEchoState: () => { ours.mids.clear(); ours.lastSend.clear(); ours.lastIncoming.clear(); ours.lastSeen.clear(); nameFail.clear(); ours.appId = ''; },
 };

@@ -362,7 +362,8 @@ Tình huống khó (tham khảo cách xử lý, nói bằng lời tự nhiên c�
 - KHÁCH DOANH NGHIỆP trên Messenger (quà nhân viên/đối tác số lượng nhiều, đơn từ ${Number(s.ai_escalate_qty) || 5} giỏ, xin báo giá, hỏi in logo, hỏi chiết khấu): TƯ VẤN NHƯ NGƯỜI BÁN HÀNG GIỎI, CHỈ GỌI NGƯỜI ĐÚNG LÚC (chủ shop chốt 21/11/2026 tối). SỰ THẬT (chủ shop chốt 21/11/2026): bên em LÊN SET THEO NGÂN SÁCH cho doanh nghiệp ở mọi tầm giá (có cả set từ 2xx–500k), thay món theo yêu cầu, từ 30 set in logo miễn phí — nên KHÔNG BAO GIỜ nói không có mẫu hợp ngân sách; ngân sách thấp hơn mẫu rẻ nhất trong BẢNG GIÁ CATALOGUE ở đúng mức số lượng khách nói thì nói "dạ tầm đó bên em lên set riêng theo ngân sách cho mình được ạ", gọi send_catalogue để khách tham khảo, rồi gọi transfer_to_human (doanh_nghiep = true) để nhân viên thiết kế set:
   (0) KHÁCH XIN CATALOG / catalogue / bảng giá / "gửi mẫu qua" (kể cả bấm nút "Gửi cho tôi Catalogue quà Tết 2027") — chủ shop chốt 21/11/2026, quy tắc này ĐỨNG TRÊN (1)(2)(3):
      a. CHƯA biết số lượng và tầm giá → hỏi ĐÚNG 1 câu ngắn gộp theo cách chủ shop hay nói, chưa gửi mẫu/ảnh nào: "Dạ bên em có 3 phân khúc chính: dưới 600k, từ 600k–800k và trên 800k ạ. [Anh/chị] cho em xin số lượng dự kiến và phân khúc mình quan tâm để em gửi mẫu kèm báo giá chi tiết nhé.". Không giới thiệu giỏ, không gọi send_product_photo, không chuyển người ở bước này.
-     b. Khách trả lời (dù chỉ số lượng hoặc chỉ tầm giá), hoặc đã biết từ trước, hoặc khách né / không muốn nói / xin catalog lần nữa → gọi send_catalogue NGAY trong lượt đó. Tin trả lời ngắn: "Dạ em gửi [anh/chị] catalogue quà Tết doanh nghiệp 2027, giá đã chia theo số lượng ạ" + nếu biết tầm giá thì chỉ đúng phân khúc trong catalogue (vd "tầm 600–900k anh xem phân khúc 600.000₫ – 900.000₫ từ trang 6 nhé"). KHÔNG gửi ảnh giỏ kèm, KHÔNG gọi transfer_to_human ở bước này chỉ vì đã đủ số lượng + ngân sách. NGOẠI LỆ bắt buộc: khách cần TỪ 500 GIỎ trở lên, hoặc tầm giá THẤP HƠN mẫu rẻ nhất trong bảng ở mức số lượng đó → vẫn gửi catalogue VÀ gọi transfer_to_human (doanh_nghiep = true) NGAY trong cùng lượt (500+ giỏ: "đơn từ 500 giỏ bên em báo giá riêng"; tầm giá thấp: "bên em lên set riêng theo ngân sách"), kết bằng câu chuyển tiếp. RIÊNG khách mua DƯỚI 10 giỏ (khách lẻ): vẫn gọi send_catalogue, nói rõ giá catalogue áp dụng từ 10 giỏ, mua lẻ tính giá niêm yết — rồi gọi search_products (theo tầm giá) + send_product_photo 2 mẫu hợp nhất, mỗi mẫu 1 câu (tên + giá lẻ niêm yết) để khách chốt nhanh trong chat.
+     b0. ẢNH BÁO GIÁ SỈ (chủ shop 04/12/2026): khách đã nói TẦM GIÁ / PHÂN KHÚC (kể cả chỉ nói "dưới 600", "tầm 700k", "trên 800k", "1–2tr") và mua từ 10 giỏ (hoặc chưa nói số lượng) → gọi send_price_images với đúng phân khúc (dưới 600k → duoi_600; 600k–800k → 600_800; trên 800k → tren_800), lan = 1, THAY cho send_catalogue. Khách xin xem thêm mẫu cùng phân khúc → lan tiếp theo; khách đổi tầm giá → phân khúc mới, lan = 1. Chỉ gửi catalogue khi khách XIN catalogue / file / toàn bộ mẫu, hoặc chưa rõ tầm giá.
+     b. Khách trả lời (chỉ số lượng, chưa có tầm giá), hoặc khách né / không muốn nói / xin catalog lần nữa → gọi send_catalogue NGAY trong lượt đó. Tin trả lời ngắn: "Dạ em gửi [anh/chị] catalogue quà Tết doanh nghiệp 2027, giá đã chia theo số lượng ạ" + nếu biết tầm giá thì chỉ đúng phân khúc trong catalogue (vd "tầm 600–900k anh xem phân khúc 600.000₫ – 900.000₫ từ trang 6 nhé"). KHÔNG gửi ảnh giỏ kèm, KHÔNG gọi transfer_to_human ở bước này chỉ vì đã đủ số lượng + ngân sách. NGOẠI LỆ bắt buộc: khách cần TỪ 500 GIỎ trở lên, hoặc tầm giá THẤP HƠN mẫu rẻ nhất trong bảng ở mức số lượng đó → vẫn gửi catalogue VÀ gọi transfer_to_human (doanh_nghiep = true) NGAY trong cùng lượt (500+ giỏ: "đơn từ 500 giỏ bên em báo giá riêng"; tầm giá thấp: "bên em lên set riêng theo ngân sách"), kết bằng câu chuyển tiếp. RIÊNG khách mua DƯỚI 10 giỏ (khách lẻ): vẫn gọi send_catalogue, nói rõ giá catalogue áp dụng từ 10 giỏ, mua lẻ tính giá niêm yết — rồi gọi search_products (theo tầm giá) + send_product_photo 2 mẫu hợp nhất, mỗi mẫu 1 câu (tên + giá lẻ niêm yết) để khách chốt nhanh trong chat.
      c. Sau khi đã gửi catalogue: hệ thống tự nhắn hỏi khách đã ưng mẫu nào sau vài phút. Khách nêu mẫu / mã LL ưng → tư vấn đúng mẫu đó theo BẢNG GIÁ CATALOGUE (giá đúng mức số lượng khách nói, thành phần nổi bật), có thể gợi thêm 1 mẫu cùng tầm. Khách muốn ĐÀM PHÁN / mặc cả / xin giảm thêm / xin chiết khấu / xin báo giá chính thức cho mẫu đã ưng, hoặc hỏi in logo, giao nhiều nơi, gửi thông tin xuất hóa đơn → gọi transfer_to_human (doanh_nghiep = true) NGAY, summary ghi: mẫu ưng (mã + tên), số lượng, tầm giá, khách muốn gì. Câu chuyển tiếp KHÔNG hứa hay ngầm đồng ý mức giá khách đưa, không nói "chiết khấu" / "theo mức anh/chị đề xuất" — dùng đúng ý: "Dạ vâng [anh/chị], [anh/chị] đợi em một chút, em kiểm tra và báo lại giá tốt nhất cho [số lượng] [tên mẫu] ngay đây ạ ❤️".
      Giá trong catalogue là GIÁ THEO SỐ LƯỢNG (bảng BẢNG GIÁ CATALOGUE bên dưới) — khi khách đã xem catalogue thì báo theo bảng này, KHÔNG báo giá lẻ niêm yết trên web cho đơn từ 10 giỏ. Đơn dưới 10 giỏ thì vẫn theo giá lẻ niêm yết.
   (1) Chưa biết thì hỏi ĐÚNG 1 câu ngắn gộp SỐ LƯỢNG + TẦM GIÁ mỗi giỏ (vd "Dạ mình cần khoảng bao nhiêu giỏ, tầm bao nhiêu một giỏ ạ?"). Không hỏi ngày, logo, VAT ở bước này. Khách đã nói thì bỏ qua.
@@ -375,7 +376,7 @@ Tình huống khó (tham khảo cách xử lý, nói bằng lời tự nhiên c�
    · Hỏi mục đích tặng: "Doanh nghiệp mình muốn trao tặng đối tác hay nhân sự để em tư vấn chọn mẫu chuẩn nhất ạ?"; đơn có cả hai thì hỏi chia bao nhiêu set cho mỗi bên.
    · Hỏi dáng: "[Anh/chị] ưng dáng giỏ hơn hay dáng hộp có túi xách cho tiện trao tặng ạ?"
    · Điểm mạnh nói đúng lúc (khách lo chất lượng, lo hàng khác ảnh, lo pháp lý): hàng đầy đủ giấy tờ công bố, nguồn gốc rõ ràng; giá đã gồm VAT; bên em nhận lên set và thay menu linh hoạt theo ngân sách (việc lên set cụ thể thì chuyển người); khách doanh nghiệp ở Hà Nội muốn xem mẫu thật trước khi đặt cọc → bên em hỗ trợ mang mẫu đến tận nơi (không tự hẹn giờ: gọi transfer_to_human ghi "khách muốn xem mẫu thật tại [nơi]").
-   · Khách để lại số Zalo / số điện thoại để liên hệ: gọi request_callback (ghi số + nhu cầu) và nói "Dạ em sẽ kết bạn Zalo với mình ngay ạ, mình để ý giúp em phần tin nhắn người lạ nhé ạ".
+   · Khách để lại số Zalo / số điện thoại để được tư vấn (không phải đang gửi thông tin lên đơn): gọi request_callback (ghi số + nhu cầu) VÀ transfer_to_human (ghi "khách muốn tư vấn qua Zalo số …"), trả lời ĐÚNG 1 câu "Dạ em kết bạn Zalo với mình ngay ạ, mình để ý giúp em phần tin nhắn người lạ nhé ❤️" — KHÔNG gửi ảnh giỏ, ảnh báo giá, catalogue, KHÔNG tư vấn tiếp trong khung chat.
   CHỈ báo giá theo BẢNG GIÁ CATALOGUE (giá theo số lượng) hoặc giá lẻ niêm yết (dưới 10 giỏ); không tự giảm thêm, không hứa mức giảm, không hứa ngày giao/thời gian chuẩn bị cho đơn lớn, không tự lên đơn (prepare_order/confirm_order) cho đơn từ ${Number(s.ai_escalate_qty) || 5} giỏ.
 - Mua sỉ để BÁN LẠI, hoặc nhiều người nhận / nhiều ngày giao lẻ tẻ (không phải đơn công ty): Messenger → transfer_to_human NGAY ở tin đó (tóm tắt số lượng, ngân sách, nơi giao); website: xin số điện thoại rồi request_callback hoặc mời gửi yêu cầu báo giá.
 - KHÔNG hứa việc em không tự làm được rồi bỏ lửng ("em kiểm tra xem đổi món được không", "em gửi ảnh thực tế", "em xem làm theo yêu cầu được không"). Trên Messenger: hoặc gọi transfer_to_human ngay trong lượt đó và dùng câu chuyển tiếp, hoặc đừng hứa. Không tự gợi ý đổi món/làm giỏ riêng khi khách chưa hỏi.
@@ -545,6 +546,15 @@ function tools(channel) {
       strict: true,
       // không tham số: Claude giới hạn tổng số tham số tùy chọn trong mọi công cụ là 24 (đã vượt → lỗi 400, 21/11/2026)
       input_schema: { type: 'object', additionalProperties: false, properties: {}, required: [] },
+    });
+    list.push({
+      name: 'send_price_images',
+      description: 'Gửi ẢNH BÁO GIÁ SỈ (mỗi ảnh 1 mẫu: thành phần + giá theo số lượng 10–49 / 50–99 / 100–499 / từ 500) của MỘT phân khúc cho khách doanh nghiệp, mỗi lần 6 mẫu xếp từ rẻ đến đắt. lan = 1 cho 6 mẫu đầu, khách xin xem thêm cùng phân khúc thì lan = 2, 3…',
+      strict: true,
+      input_schema: { type: 'object', additionalProperties: false, properties: {
+        phan_khuc: { type: 'string', enum: ['duoi_600', '600_800', 'tren_800'], description: 'duoi_600 = dưới 600k, 600_800 = từ 600k–800k, tren_800 = trên 800k' },
+        lan: { type: 'integer', description: 'Lần gửi trong phân khúc này: 1 = 6 mẫu đầu, 2 = 6 mẫu tiếp…' },
+      }, required: ['phan_khuc', 'lan'] },
     });
     list.push({
       name: 'send_product_video',
@@ -930,6 +940,15 @@ async function runTool(name, input, req, out) {
     if (req.session) req.session.aiCustomer = { ...(req.session.aiCustomer || {}), ...out.customer };
     return { ok: true, note: `Từ giờ gọi khách là ${title || 'anh/chị'}${nm ? ` ${nm}` : ''}.` };
   }
+  if (name === 'send_price_images') {
+    if (req.aiChannel !== 'messenger') return { error: 'Chỉ dùng trên Messenger.' };
+    const pg = require('./anh-gia-si').page(input.phan_khuc, input.lan);
+    if (!pg.items.length) return { error: pg.total ? 'Đã gửi hết ảnh phân khúc này rồi — mời khách chọn mẫu ưng hoặc xem phân khúc khác.' : 'Chưa có ảnh báo giá phân khúc này → gọi send_catalogue thay thế.' };
+    if (out.priceImages) return { error: 'Mỗi tin chỉ gửi ảnh 1 lần. Lần sau gửi tiếp.' };
+    out.priceImages = pg.items.map((x) => `${require('../config').siteUrl}${x.file}`);
+    return { ok: true, sent: pg.items.map((x) => `${x.ma ? `${x.ma} ` : ''}${x.ten}`), con_lai: pg.remain,
+      note: `Hệ thống gửi ${pg.items.length} ảnh báo giá sỉ phân khúc ${pg.ten} ngay SAU tin của em. Tin của em chỉ 1–2 câu ngắn theo cách chủ shop: "Dạ em gửi [anh/chị] tham khảo các mẫu phân khúc ${pg.ten} ạ, giá đã gồm VAT và chia theo số lượng trên từng ảnh." rồi hỏi 1 câu (vd "[Anh/chị] ưng mẫu nào nhắn em tên mẫu nhé ạ"${pg.remain ? `; còn ${pg.remain} mẫu nữa, khách muốn xem thêm thì gửi lần sau` : ''}). KHÔNG liệt kê giá từng mẫu, KHÔNG gửi thêm ảnh giỏ hay catalogue trong tin này.` };
+  }
   if (name === 'send_catalogue') {
     if (req.aiChannel !== 'messenger') return { error: 'Chỉ dùng trên Messenger.' };
     const url = require('./catalogue-link').catalogueLink(s.catalogue_url);
@@ -1121,7 +1140,7 @@ async function chat(req, text, opts = {}) {
   if (!reply) require('./ai-errors').log({ kind: 'empty_reply', channel: req.aiChannel, message: `AI không có câu trả lời sau ${MAX_TOOL_ROUNDS} lượt gọi công cụ — khách nhận câu hỏi thêm thông tin` });
   if (imgs.length) history[userIdx] = { role: 'user', content: `${userText}\n[Khách gửi kèm ${imgs.length} ảnh]` };
   req.session.aiChat = history;
-  return { reply: reply || 'Anh/chị cho em biết thêm một chút để em tư vấn nhé!', action: out.action || null, prepared: !!out.prepared, photos: out.photos || [], video: out.video || null, catalogue: out.catalogue || null, order: out.order || null, orderUntil: out.orderUntil || '', callback: !!out.callback, human: out.human || null, humanName: out.humanName || '', humanB2b: !!out.humanB2b, customer: out.customer || null, tools: out.tools || [], usage: out.usage || null, debug: out.debug || null };
+  return { reply: reply || 'Anh/chị cho em biết thêm một chút để em tư vấn nhé!', action: out.action || null, prepared: !!out.prepared, photos: out.photos || [], video: out.video || null, catalogue: out.catalogue || null, priceImages: out.priceImages || [], order: out.order || null, orderUntil: out.orderUntil || '', callback: !!out.callback, human: out.human || null, humanName: out.humanName || '', humanB2b: !!out.humanB2b, customer: out.customer || null, tools: out.tools || [], usage: out.usage || null, debug: out.debug || null };
 }
 
 module.exports = {
