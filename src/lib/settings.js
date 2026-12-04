@@ -104,6 +104,7 @@ const DEFAULTS = {
   // AI tư vấn bán hàng (cần ANTHROPIC_API_KEY trên Render)
   ai_chat_enabled: '1',
   messenger_ai_enabled: '1',
+  messenger_le_tan: '0', // 1 = bot Fanpage chỉ làm lễ tân (hỏi nhu cầu, gửi ảnh báo giá, xin Zalo, chuyển nhân viên); 0 = tư vấn đầy đủ
   messenger_pause_hours: '12',
   messenger_daily_cap: '60',
   ai_model: 'claude-haiku-5-5',

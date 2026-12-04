@@ -1017,8 +1017,8 @@ router.post('/thu-bot', express.json(), async (req, res) => {
   const ai = require('../../lib/ai-sales');
   const out = [];
   for (const text of turns) {
-    const r = await ai.chat(fake, text, { channel: channel === 'messenger' ? 'messenger' : undefined, customerName: String(req.body.name || '').slice(0, 80), adminTest: true });
-    out.push({ khach: text, bot: r.reply, anh: (r.photos || []).map((p) => p.name || p.product_name || p.id || p), cong_cu: r.tools || [], chuyen_nguoi: !!(r.human || r.callback), tom_tat: r.human || null, loi: r.error || null, off: !!r.off });
+    const r = await ai.chat(fake, text, { channel: channel === 'messenger' ? 'messenger' : undefined, customerName: String(req.body.name || '').slice(0, 80), adminTest: true, ...(req.body.mode === 'le_tan' ? { leTan: true } : req.body.mode === 'day_du' ? { leTan: false } : {}) });
+    out.push({ khach: text, bot: r.reply, anh: (r.photos || []).map((p) => p.name || p.product_name || p.id || p), cong_cu: r.tools || [], anh_bao_gia: (r.priceImages || []).map((u) => String(u).split('/').pop()), catalogue: !!r.catalogue, chuyen_nguoi: !!(r.human || r.callback), tom_tat: r.human || null, loi: r.error || null, off: !!r.off });
     if (r.off) break;
   }
   res.set('Cache-Control', 'no-store').json({ channel, out });

@@ -1046,17 +1046,19 @@ async function chat(req, text, opts = {}) {
   const userText = (opts.context ? `${String(opts.context).slice(0, 6000)}\n` : '') + firstNote + budgetNote + String(text).slice(0, 800);
   history.push({ role: 'user', content: imgs.length ? [...imgs.map((i) => ({ type: 'image', source: { type: 'base64', media_type: i.media_type, data: i.data } })), { type: 'text', text: userText }] : userText });
   const userIdx = history.length - 1;
-  const system = [{ type: 'text', text: await systemPrompt(), cache_control: { type: 'ephemeral' } }];
+  // Fanpage chế độ LỄ TÂN (mặc định): lời dặn riêng, ngắn — chỉ hỏi nhu cầu, gửi ảnh báo giá, xin Zalo, chuyển nhân viên
+  const leTan = opts.channel === 'messenger' && (typeof opts.leTan === 'boolean' ? opts.leTan : require('./le-tan').on(s));
+  const system = [{ type: 'text', text: leTan ? require('./le-tan').prompt(s) : await systemPrompt(), cache_control: { type: 'ephemeral' } }];
   const knownLine = title
     ? `Khách đã cho biết cách xưng hô: gọi là ${callAs || title}. Gọi đúng như vậy, không hỏi lại.`
     : callAs ? `Cách gọi khách (hệ thống đã xác định từ tên Facebook): "${callAs}" — các câu sau gọi "${g.title}". Khách tự xưng khác thì đổi theo khách.`
       : who ? 'Cách gọi khách: "mình" (tên Facebook không đủ chắc nam hay nữ) — không kèm tên, KHÔNG viết "anh/chị", chờ khách tự xưng.' : '';
   if (CHANNEL_NOTES[opts.channel] || who || knownLine) {
-    system.push({ type: 'text', text: [CHANNEL_NOTES[opts.channel], opts.channel === 'messenger' ? bangCatalogue() : '', who ? `Tên Facebook của khách: ${who}. KHÔNG hỏi tên hay hỏi anh/chị.` : '', knownLine].filter(Boolean).join('\n') });
+    system.push({ type: 'text', text: [leTan ? '' : CHANNEL_NOTES[opts.channel], opts.channel === 'messenger' ? bangCatalogue() : '', who ? `Tên Facebook của khách: ${who}. KHÔNG hỏi tên hay hỏi anh/chị.` : '', knownLine].filter(Boolean).join('\n') });
   }
   req.aiChannel = opts.channel || 'web';
   req.aiPsid = opts.psid || '';
-  const toolDefs = tools(opts.channel);
+  const toolDefs = leTan ? tools(opts.channel).filter((x) => require('./le-tan').TOOLS.includes(x.name)) : tools(opts.channel);
   const out = { userText: String(text).slice(0, 800) };
   let reply = '';
   for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {

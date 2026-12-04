@@ -163,7 +163,7 @@ async function sendCatalogue(psid, url) {
 const catTimers = new Map();
 function nhacCatalogue(psid, s) {
   const phut = Number(s.catalogue_nhac_phut);
-  if (!(phut > 0)) return;
+  if (!(phut > 0) || require('./le-tan').on(s)) return; // lễ tân: không tự nhắn giục khách
   clearTimeout(catTimers.get(psid));
   const sentAt = Date.now();
   const t = setTimeout(() => {
