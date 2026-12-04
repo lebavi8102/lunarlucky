@@ -244,8 +244,10 @@ const draftId = (m) => Number((/kt:ok:(\d+)/.exec(JSON.stringify(m.reply_markup)
     ok(sheetCalls.some((c) => c.dong && /^DT-/.test(String(c.dong.ma)) && c.dong.capNhat && c.dong.thuChi === 'Thu'), 'Kết nối xong → ghi luôn doanh thu bán hàng các ngày (dòng Thu, cập nhật được)');
     const dtToday = await require('../src/lib/ke-toan-sheet').revenueDay(todayVN());
     ok(dtToday.le >= 1000000 && dtToday.si >= 12000000, 'Doanh thu ngày chia Bán lẻ / Bán doanh nghiệp (chỉ đơn công ty Lunar đã thu tiền)');
+    const rowsCN = await require('../src/lib/ke-toan-sheet').debtRows();
+    ok(Array.isArray(rowsCN) && rowsCN.every((r) => r.con > 0 && r.ma && 'diaChi' in r && 'gio' in r), 'Danh sách công nợ: mỗi đơn có mã, giỏ, địa chỉ, còn phải thu > 0');
     await tg.handleUpdate(msg('/dongbosheet'));
-    ok(/Mọi khoản đã có trên Google Sheet/.test(lastSend().text), '/dongbosheet khi không còn khoản lỗi');
+    ok(/Mọi khoản đã có trên Google Sheet/.test(lastSend().text) && sheetCalls.some((c) => c.congNo && Array.isArray(c.congNo.rows)), '/dongbosheet → cập nhật luôn trang Công nợ khách');
     await settings.save({ ke_toan_sheet_url: '', ke_toan_sheet_key: '' });
 
     // 16) Haiku lỗi 400 → tự thử lại bằng Sonnet; lỗi khác → báo lý do

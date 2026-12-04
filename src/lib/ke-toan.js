@@ -618,6 +618,8 @@ async function command(cmd, args, msg) {
     const sh = require('./ke-toan-sheet');
     const dt = await sh.syncRevenue([...Array(7).keys()].map((i) => addDays(todayVN(), -i)).reverse());
     if (dt.loi) return reply(msg, `⚠️ Chưa ghi được doanh thu sang Google Sheet: ${e(dt.loi)}`);
+    const cn = await sh.syncDebts(true).catch((err) => ({ ok: false, loi: err.message }));
+    if (!cn.ok) return reply(msg, `⚠️ Chưa cập nhật được trang Công nợ khách: ${e(cn.loi || 'lỗi')}${/congNo|Không thấy/.test(String(cn.loi)) ? '' : ' (mã trên Google Sheet có thể là bản cũ — cần cập nhật)'}`);
     const sy = await sh.syncPending();
     if (!sy.tong) return reply(msg, '✅ Mọi khoản đã có trên Google Sheet (doanh thu 7 ngày gần nhất đã cập nhật).');
     return reply(msg, sy.loi ? `⚠️ Gửi được ${sy.ok}/${sy.tong} khoản, dừng vì: ${e(sy.loi)}` : `✅ Đã gửi ${sy.ok}/${sy.tong} khoản sang Google Sheet.`);
@@ -655,6 +657,8 @@ async function tick() {
     const p = await clamp(period('tuan', today));
     await notify.telegram(`${reportText(await summary(p), 'Báo cáo tuần')}\n\n${await congNoText()}`, null, { topic: 'ketoan' });
   }
+  // Mỗi lượt (30 phút): cập nhật trang "Công nợ khách" của Sheet nếu danh sách đơn chưa thu đủ thay đổi
+  if (s.ke_toan_sheet_url) await require('./ke-toan-sheet').syncDebts().catch((err) => console.error('[kế toán] công nợ Sheet lỗi:', err.message));
   // 23h: ghi doanh thu bán hàng 4 ngày gần nhất sang Google Sheet (cập nhật cả đơn trả tiền muộn)
   if (hour >= 23 && s.ke_toan_sheet_url && s.ke_toan_dt_last !== today) {
     await settings.save({ ke_toan_dt_last: today });

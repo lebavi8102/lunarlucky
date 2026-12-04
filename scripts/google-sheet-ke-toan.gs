@@ -17,6 +17,7 @@ function doPost(e) {
     const d = JSON.parse(e.postData.contents || '{}');
     if (d.khoa !== KHOA) return tra({ ok: false, loi: 'Sai khóa' });
     if (d.ping) return tra({ ok: true, trang: TRANG });
+    if (d.congNo) return tra(ghiCongNo(d.congNo));
     const sh = SpreadsheetApp.getActive().getSheetByName(TRANG);
     if (!sh) return tra({ ok: false, loi: 'Không thấy trang "' + TRANG + '"' });
     const r = d.dong;
@@ -66,6 +67,35 @@ function themDanhMuc(cot, giaTri) {
   if (vals.indexOf(giaTri) >= 0) return;
   const trong = vals.indexOf('');
   if (trong >= 0) dm.getRange(cot + (5 + trong)).setValue(giaTri);
+}
+
+/** Trang "Công nợ khách" do bot tự cập nhật: ghi đè toàn bộ danh sách đơn chưa thu đủ. */
+const COT_CN = ['Ngày đặt', 'Khách / công ty', 'SĐT', 'Giỏ đặt', 'Tổng tiền đơn', 'Đã thu', 'Còn phải thu', 'Ngày giao', 'Địa chỉ giao', 'Người nhận',
+  'Trạng thái', 'Mã đơn', 'Thanh toán', 'Bên bán', 'MST (xuất HĐ)'];
+function ghiCongNo(cn) {
+  const sh = SpreadsheetApp.getActive().getSheetByName('Công nợ khách');
+  if (!sh) return { ok: false, loi: 'Không thấy trang "Công nợ khách"' };
+  const n = COT_CN.length;
+  const cuoi = Math.max(sh.getMaxRows(), 205);
+  const vung = sh.getRange(5, 1, cuoi - 4, Math.max(n, sh.getMaxColumns()));
+  vung.clearContent();
+  vung.clearDataValidations();
+  sh.getRange('A1').setValue('CÔNG NỢ KHÁCH — đơn chưa thu đủ tiền (TỰ ĐỘNG từ web, không nhập tay)');
+  sh.getRange('A2').setValue('Cập nhật lúc ' + cn.luc + ' · ' + cn.rows.length + ' đơn · đơn ngoài web: tạo đơn trong admin để hiện ở đây');
+  const dau = sh.getRange(4, 1, 1, n);
+  dau.setValues([COT_CN]).setFontWeight('bold').setFontColor('#ffffff').setBackground('#7A1219').setWrap(true).setHorizontalAlignment('center').setVerticalAlignment('middle');
+  if (cn.rows.length) {
+    const v = cn.rows.map(function (r) {
+      const p = r.ngayDat.split('-');
+      return [new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])), r.khach, r.sdt, r.gio, r.tong, r.daThu, r.con, r.ngayGiao, r.diaChi, r.nguoiNhan,
+        r.trangThai, r.ma, r.thanhToan, r.benBan, r.mst];
+    });
+    sh.getRange(5, 1, v.length, n).setValues(v);
+    sh.getRange(5, 1, v.length, 1).setNumberFormat('dd/mm/yyyy');
+    sh.getRange(5, 5, v.length, 3).setNumberFormat('#,##0');
+    sh.getRange(5, 3, v.length, 1).setNumberFormat('@');
+  }
+  return { ok: true, so: cn.rows.length };
 }
 
 function tra(o) {

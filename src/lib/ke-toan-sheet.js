@@ -116,4 +116,49 @@ async function syncRevenue(days) {
   return { ok, loi };
 }
 
-module.exports = { toRow, ping, push, syncPending, syncRevenue, revenueDay, cfg, NHOM_CHI };
+/** Danh sách đơn khách CHƯA THU ĐỦ (mọi bên bán, 120 ngày gần nhất) → trang "Công nợ khách" của Sheet. */
+async function debtRows() {
+  const pay = require('./payment');
+  const { ORDER_STATUS } = require('./orders');
+  const since = new Date(Date.now() - 120 * 86400000);
+  const orders = await db('orders').where('created_at', '>=', since).whereNot('status', 'cancelled').whereNotIn('payment_status', ['paid', 'refunded'])
+    .orderBy('delivery_date').orderBy('created_at')
+    .select('id', 'code', 'customer_name', 'phone', 'address', 'province', 'is_gift', 'recipient_name', 'recipient_phone', 'recipient_address',
+      'delivery_date', 'delivery_slot', 'payment_method', 'payment_status', 'status', 'total', 'deposit_amount', 'needs_vat', 'vat_company', 'vat_tax_code', 'created_at', 'phap_nhan');
+  const list = orders.map((o) => ({ ...o, due: pay.amountDue(o) })).filter((o) => o.due > 0);
+  if (!list.length) return [];
+  const items = await db('order_items').whereIn('order_id', list.map((o) => o.id)).select('order_id', 'name', 'qty');
+  const by = new Map();
+  for (const i of items) by.set(i.order_id, [...(by.get(i.order_id) || []), `${String(i.name).replace(/^(Giỏ|Hộp quà|Hộp Quà)\s+/, '')} ×${i.qty}`]);
+  const pn = await require('./phap-nhan').classify(list);
+  const { toDate } = require('./format');
+  const ymd = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(toDate(d));
+  const SLOT = { sang: 'sáng', chieu: 'chiều', toi: 'tối' };
+  return list.map((o) => ({
+    ngayDat: ymd(o.created_at),
+    khach: o.vat_company ? `${o.customer_name} (${o.vat_company})` : o.customer_name,
+    sdt: o.phone || '',
+    gio: (by.get(o.id) || []).join(', '),
+    tong: Number(o.total), daThu: Number(o.total) - o.due, con: o.due,
+    ngayGiao: o.delivery_date ? `${o.delivery_date.slice(8, 10)}/${o.delivery_date.slice(5, 7)}${o.delivery_slot ? ` ${SLOT[o.delivery_slot] || o.delivery_slot}` : ''}` : '',
+    diaChi: o.is_gift ? (o.recipient_address || o.address || '') : [o.address, o.province].filter(Boolean).join(', '),
+    nguoiNhan: o.is_gift ? `${o.recipient_name || ''} ${o.recipient_phone || ''}`.trim() : '',
+    trangThai: `${ORDER_STATUS[o.status] || o.status} · ${o.payment_status === 'deposit' ? 'đã cọc' : 'chưa trả'}${o.delivery_date && o.delivery_date < ymd(new Date()) ? ' · ⚠ quá ngày giao' : ''}`,
+    ma: o.code, thanhToan: o.payment_method === 'cod' ? 'COD' : 'Chuyển khoản',
+    benBan: pn.get(o.id) === 'thanh_anh' ? 'Thành Anh Gift' : 'Công ty Lunar',
+    mst: o.vat_tax_code || '',
+  }));
+}
+
+/** Ghi đè trang "Công nợ khách" (chỉ gửi khi danh sách thay đổi, trừ khi force). */
+async function syncDebts(force = false) {
+  const rows = await debtRows();
+  const hash = require('crypto').createHash('sha1').update(JSON.stringify(rows)).digest('hex').slice(0, 16);
+  const s = await settings.all();
+  if (!force && s.ke_toan_congno_hash === hash) return { ok: true, khongDoi: true, so: rows.length };
+  const r = await post({ congNo: { rows, luc: new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'short' }).format(new Date()) } });
+  if (r && r.ok) await settings.save({ ke_toan_congno_hash: hash });
+  return { ...r, so: rows.length };
+}
+
+module.exports = { toRow, ping, push, syncPending, syncRevenue, revenueDay, debtRows, syncDebts, cfg, NHOM_CHI };
