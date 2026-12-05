@@ -40,6 +40,17 @@ app.use(
 );
 app.use(compression());
 
+// Link ngắn gửi khách (05/12/2026): lunarlucky.vn/catalogue mở thẳng file PDF, thanh địa chỉ giữ nguyên link ngắn.
+// Đặt TRƯỚC express.static, nếu không thư mục public/catalogue sẽ đổi /catalogue thành /catalogue/ rồi báo 404.
+const CATALOGUE_PDF = 'lunar-lucky-catalogue-qua-tet-2027.pdf';
+app.get('/catalogue', (req, res, next) => {
+  res.sendFile(
+    path.join(root, 'public', 'catalogue', CATALOGUE_PDF),
+    { headers: { 'Cache-Control': 'public, max-age=300', 'Content-Disposition': `inline; filename="${CATALOGUE_PDF}"` }, cacheControl: false },
+    (err) => err && !res.headersSent && next(err),
+  );
+});
+
 app.use(
   express.static(path.join(root, 'public'), {
     maxAge: config.isProd ? '7d' : 0,
