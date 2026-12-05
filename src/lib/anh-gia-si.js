@@ -14,7 +14,8 @@ const PHAN_KHUC = {
   '600_800': { dir: '600-800', ten: 'từ 600k–800k' },
   tren_800: { dir: 'tren-800', ten: 'trên 800k' },
 };
-const MOI_LAN = 6;
+const MOI_LAN = 10; // 1 tin thẻ lướt ngang của Messenger chứa tối đa 10 thẻ
+const VUONG = path.join(__dirname, '..', '..', 'public', 'img', 'bao-gia-vuong'); // tạo bằng scripts/anh-vuong-bao-gia.py
 
 /** Danh sách ảnh của 1 phân khúc, xếp theo giá 10–49 giỏ tăng dần. */
 function list(pk) {
@@ -29,11 +30,13 @@ function list(pk) {
     const slug = f.replace(/\.[a-z]+$/i, '');
     const m = byKey.get(keyOfSlug(slug));
     const ten = m ? m.ten : slug.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase());
-    return { file: `/img/bao-gia/${k.dir}/${f}`, ten, ma: m ? m.ma : '', gia: m ? m.gia_10_49 : 0 };
+    const file = `/img/bao-gia/${k.dir}/${f}`;
+    const vuong = fs.existsSync(path.join(VUONG, k.dir, f)) ? `/img/bao-gia-vuong/${k.dir}/${f}` : file;
+    return { file, vuong, ten, ma: m ? m.ma : '', gia: m ? m.gia_10_49 : 0, gia50: m ? m.gia_50_99 : 0, gia100: m ? m.gia_100_499 : 0 };
   }).sort((a, b) => (a.gia || 9e9) - (b.gia || 9e9) || a.ten.localeCompare(b.ten));
 }
 
-/** Ảnh lần thứ `lan` (1 = 6 mẫu đầu) của phân khúc. */
+/** Ảnh lần thứ `lan` (1 = 10 mẫu đầu) của phân khúc. */
 function page(pk, lan = 1) {
   const all = list(pk);
   const from = (Math.max(1, Number(lan) || 1) - 1) * MOI_LAN;

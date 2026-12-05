@@ -549,11 +549,11 @@ function tools(channel) {
     });
     list.push({
       name: 'send_price_images',
-      description: 'Gửi ẢNH BÁO GIÁ SỈ (mỗi ảnh 1 mẫu: thành phần + giá theo số lượng 10–49 / 50–99 / 100–499 / từ 500) của MỘT phân khúc cho khách doanh nghiệp, mỗi lần 6 mẫu xếp từ rẻ đến đắt. lan = 1 cho 6 mẫu đầu, khách xin xem thêm cùng phân khúc thì lan = 2, 3…',
+      description: 'Gửi ẢNH BÁO GIÁ SỈ (mỗi ảnh 1 mẫu: thành phần + giá theo số lượng 10–49 / 50–99 / 100–499 / từ 500) của MỘT phân khúc cho khách doanh nghiệp, mỗi lần 1 tin gồm tối đa 10 ảnh lướt ngang, xếp từ rẻ đến đắt. lan = 1 cho 10 mẫu đầu, khách xin xem thêm cùng phân khúc thì lan = 2, 3…',
       strict: true,
       input_schema: { type: 'object', additionalProperties: false, properties: {
         phan_khuc: { type: 'string', enum: ['duoi_600', '600_800', 'tren_800'], description: 'duoi_600 = dưới 600k, 600_800 = từ 600k–800k, tren_800 = trên 800k' },
-        lan: { type: 'integer', description: 'Lần gửi trong phân khúc này: 1 = 6 mẫu đầu, 2 = 6 mẫu tiếp…' },
+        lan: { type: 'integer', description: 'Lần gửi trong phân khúc này: 1 = 10 mẫu đầu, 2 = 10 mẫu tiếp…' },
       }, required: ['phan_khuc', 'lan'] },
     });
     list.push({
@@ -945,9 +945,10 @@ async function runTool(name, input, req, out) {
     const pg = require('./anh-gia-si').page(input.phan_khuc, input.lan);
     if (!pg.items.length) return { error: pg.total ? 'Đã gửi hết ảnh phân khúc này rồi — mời khách chọn mẫu ưng hoặc xem phân khúc khác.' : 'Chưa có ảnh báo giá phân khúc này → gọi send_catalogue thay thế.' };
     if (out.priceImages) return { error: 'Mỗi tin chỉ gửi ảnh 1 lần. Lần sau gửi tiếp.' };
-    out.priceImages = pg.items.map((x) => `${require('../config').siteUrl}${x.file}`);
+    const site = require('../config').siteUrl;
+    out.priceImages = pg.items.map((x) => ({ ...x, file: `${site}${x.file}`, vuong: `${site}${x.vuong}` }));
     return { ok: true, sent: pg.items.map((x) => `${x.ma ? `${x.ma} ` : ''}${x.ten}`), con_lai: pg.remain,
-      note: `Hệ thống gửi ${pg.items.length} ảnh báo giá sỉ phân khúc ${pg.ten} ngay SAU tin của em. Tin của em chỉ 1–2 câu ngắn theo cách chủ shop: "Dạ em gửi [anh/chị] tham khảo các mẫu phân khúc ${pg.ten} ạ, giá đã gồm VAT và chia theo số lượng trên từng ảnh." rồi hỏi 1 câu (vd "[Anh/chị] ưng mẫu nào nhắn em tên mẫu nhé ạ"${pg.remain ? `; còn ${pg.remain} mẫu nữa, khách muốn xem thêm thì gửi lần sau` : ''}). KHÔNG liệt kê giá từng mẫu, KHÔNG gửi thêm ảnh giỏ hay catalogue trong tin này.` };
+      note: `Hệ thống gửi ${pg.items.length} ảnh báo giá sỉ phân khúc ${pg.ten} ngay SAU tin của em, gộp trong 1 tin để khách LƯỚT NGANG xem (bấm vào ảnh để xem to) — nhắc khách lướt sang bên. Tin của em chỉ 1–2 câu ngắn theo cách chủ shop: "Dạ em gửi [anh/chị] tham khảo các mẫu phân khúc ${pg.ten} ạ, giá đã gồm VAT và chia theo số lượng trên từng ảnh." rồi hỏi 1 câu (vd "[Anh/chị] ưng mẫu nào nhắn em tên mẫu nhé ạ"${pg.remain ? `; còn ${pg.remain} mẫu nữa, khách muốn xem thêm thì gửi lần sau` : ''}). KHÔNG liệt kê giá từng mẫu, KHÔNG gửi thêm ảnh giỏ hay catalogue trong tin này.` };
   }
   if (name === 'send_catalogue') {
     if (req.aiChannel !== 'messenger') return { error: 'Chỉ dùng trên Messenger.' };
