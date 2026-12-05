@@ -256,20 +256,17 @@ function contactRequest(text) {
 const sendPhoto = (psid, p) => send({ recipient: { id: psid }, messaging_type: 'RESPONSE', message: { metadata: AI_TAG, attachment: { type: 'image', payload: { url: typeof p === 'string' ? p : photoUrl(p), is_reusable: true } } } });
 
 /**
- * Ảnh báo giá sỉ: gộp thành 1 tin để khách LƯỚT NGANG, không rải ảnh dọc khung chat (chủ shop 05/12/2026).
- * Bấm vào ảnh → mở ảnh báo giá gốc cỡ lớn. Facebook không nhận kiểu thẻ → gửi từng ảnh như cũ để khách không bị mất ảnh.
+ * Ảnh báo giá sỉ: GỘP trong 1 tin (khung chat hiện dạng album lưới, bấm vào ảnh rồi lướt xem) — giống nhân viên chọn
+ * nhiều ảnh gửi một lần, không rải từng ảnh dọc khung chat (chủ shop 05/12/2026). Facebook cho tối đa 30 ảnh/tin.
+ * Facebook từ chối kiểu gộp → gửi từng ảnh như cũ để khách không bị mất ảnh.
  */
-async function sendPriceCards(psid, items) {
-  const vnd = (v) => `${Number(v).toLocaleString('vi-VN')}đ`;
-  const elements = items.slice(0, 10).map((x) => ({
-    title: `${x.ten}${x.ma ? ` · ${x.ma}` : ''}`.slice(0, 80),
-    ...(x.gia ? { subtitle: `10–49: ${vnd(x.gia)} · 50–99: ${vnd(x.gia50)} · 100–499: ${vnd(x.gia100)}`.slice(0, 80) } : {}),
-    image_url: x.vuong,
-    default_action: { type: 'web_url', url: x.file },
-  }));
-  const ok = await send({ recipient: { id: psid }, messaging_type: 'RESPONSE', message: { metadata: AI_TAG, attachment: { type: 'template', payload: { template_type: 'generic', image_aspect_ratio: 'square', elements } } } }).catch(() => false);
-  if (ok) return;
-  for (const x of items) { await pauseMs(700); await sendPhoto(psid, x.file); }
+async function sendPhotoAlbum(psid, urls) {
+  if (urls.length > 1) {
+    const attachments = urls.slice(0, 30).map((url) => ({ type: 'image', payload: { url } }));
+    const ok = await send({ recipient: { id: psid }, messaging_type: 'RESPONSE', message: { metadata: AI_TAG, attachments } }).catch(() => false);
+    if (ok !== false) return;
+  }
+  for (const url of urls) { await pauseMs(700); await sendPhoto(psid, url); }
 }
 
 // Tên trên Facebook (first_name/last_name). Facebook không cho biết giới tính → AI tự nhận theo tên.
@@ -680,9 +677,9 @@ async function handleEvent(ev) {
     return 'error';
   }
   await sendChat(psid, r.reply, r.photos || [], ours.lastIncoming.get(psid) || 0);
-  if ((r.priceImages || []).length) { // ảnh báo giá sỉ theo phân khúc: 1 tin lướt ngang, gửi sau lời dẫn
+  if ((r.priceImages || []).length) { // ảnh báo giá sỉ theo phân khúc: gộp 1 tin, gửi sau lời dẫn như nhân viên gửi
     await pauseMs(700);
-    await sendPriceCards(psid, r.priceImages).catch((err) => console.error('[messenger] gửi ảnh báo giá lỗi:', err.message));
+    await sendPhotoAlbum(psid, r.priceImages).catch((err) => console.error('[messenger] gửi ảnh báo giá lỗi:', err.message));
     await require('./ai-learn').log(psid, 'event', 'price_images');
   }
   if (r.video) await sendVideo(psid, r.video).catch((err) => console.error('[messenger] gửi clip lỗi:', err.message));

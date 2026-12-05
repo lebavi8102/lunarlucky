@@ -99,14 +99,13 @@ const msg = (text, extra = {}) => ({ object: 'page', entry: [{ messaging: [{ sen
     ok(!sent.some((b) => b.message && /xem catalogue thấy mẫu nào ưng chưa/.test(b.message.text || '')), 'Khách đã nhắn tiếp sau khi nhận catalogue → không nhắc nữa');
     await settings.save({ catalogue_nhac_phut: sCat.catalogue_nhac_phut || '4' });
 
-    // Ảnh báo giá sỉ theo phân khúc (04/12/2026): 1 tin lướt ngang, xếp rẻ → đắt, gửi sau lời dẫn
+    // Ảnh báo giá sỉ theo phân khúc (04/12/2026): 9 ảnh gộp 1 tin, xếp rẻ → đắt, gửi sau lời dẫn
     sent.length = 0;
     await m.handleWebhook(msg('30 giỏ, cho xem phân khúc 600-800k'));
-    const isCard = (x) => x.message && x.message.attachment && x.message.attachment.type === 'template' && x.message.attachment.payload.template_type === 'generic';
-    const cards = sent.filter(isCard);
-    const els = cards.length ? cards[0].message.attachment.payload.elements : [];
+    const albums = sent.filter((x) => x.message && x.message.attachments);
+    const imgs = albums.length ? albums[0].message.attachments.map((x) => x.payload.url) : [];
     const firstText = sent.findIndex((x) => x.message && x.message.text);
-    ok(cards.length === 1 && els.length === 10 && els.every((e) => /\/img\/bao-gia-vuong\/600-800\/[a-z-]+\.jpg$/.test(e.image_url) && /\/img\/bao-gia\/600-800\//.test(e.default_action.url) && e.subtitle) && firstText >= 0 && firstText < sent.indexOf(cards[0]) && !sent.some((x) => x.message && x.message.attachment && x.message.attachment.type === 'image'), 'Khách nói phân khúc → bot gửi 1 tin lướt ngang 10 ảnh báo giá đúng phân khúc, sau lời dẫn');
+    ok(albums.length === 1 && imgs.length === 9 && imgs.every((u) => /\/img\/bao-gia\/600-800\/[a-z-]+\.jpg$/.test(u)) && firstText >= 0 && firstText < sent.indexOf(albums[0]) && !sent.some((x) => x.message && x.message.attachment && x.message.attachment.type === 'image'), 'Khách nói phân khúc → bot gửi 9 ảnh báo giá gộp 1 tin đúng phân khúc, sau lời dẫn');
     const pg2 = require('../src/lib/anh-gia-si').page('600_800', 2);
     ok(pg2.items.length > 0 && require('../src/lib/anh-gia-si').list('tren_800').every((x, i, a) => !i || a[i - 1].gia <= x.gia), 'Ảnh giá sỉ: xem thêm lần 2, xếp giá tăng dần');
 
