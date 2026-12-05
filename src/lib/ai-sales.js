@@ -542,7 +542,7 @@ function tools(channel) {
     });
     list.push({
       name: 'send_catalogue',
-      description: 'Gửi file catalogue Quà Tết doanh nghiệp 2027 (PDF, 33 mẫu, giá theo số lượng) vào khung chat. Gọi theo quy tắc (0): khi khách xin catalog/bảng giá và đã trả lời (hoặc né) câu hỏi số lượng + tầm giá. Hệ thống tự gửi file ngay sau tin của em và vài phút sau tự hỏi lại khách đã ưng mẫu nào.',
+      description: 'Gửi file catalogue Quà Tết doanh nghiệp 2027 (PDF, giá theo số lượng) vào khung chat. Gọi theo quy tắc (0): khi khách xin catalog/bảng giá và đã trả lời (hoặc né) câu hỏi số lượng + tầm giá. Hệ thống tự gửi file ngay sau tin của em và vài phút sau tự hỏi lại khách đã ưng mẫu nào.',
       strict: true,
       // không tham số: Claude giới hạn tổng số tham số tùy chọn trong mọi công cụ là 24 (đã vượt → lỗi 400, 21/11/2026)
       input_schema: { type: 'object', additionalProperties: false, properties: {}, required: [] },

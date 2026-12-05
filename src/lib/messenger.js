@@ -154,12 +154,15 @@ async function sendVideo(psid, v) {
 }
 
 /** Catalogue Quà Tết doanh nghiệp (PDF): gửi thẳng file vào chat; Facebook không tải được file → gửi nút mở link. */
+// Link khách nhìn thấy (nút bấm khi Facebook không nhận file) = link ngắn cố định của chủ shop (05/12/2026).
+// File đính kèm vẫn dùng link .pdf?v=… để Facebook lấy đúng tên file và đúng bản mới.
+const CATALOGUE_LINK = 'https://lunarlucky.vn/catalogue';
 async function sendCatalogue(psid, url) {
   const ok = await send({ recipient: { id: psid }, messaging_type: 'RESPONSE', message: { metadata: AI_TAG, attachment: { type: 'file', payload: { url, is_reusable: true } } } }).catch(() => false);
   if (ok) return ok;
   console.error('[messenger] không gửi được catalogue dạng file, gửi nút link thay thế');
   return send({ recipient: { id: psid }, messaging_type: 'RESPONSE', message: { metadata: AI_TAG, attachment: { type: 'template', payload: {
-    template_type: 'button', text: '📘 Catalogue Quà Tết doanh nghiệp 2027 — 33 mẫu, giá theo số lượng', buttons: [{ type: 'web_url', url, title: 'Xem catalogue' }],
+    template_type: 'button', text: '📘 Catalogue Quà Tết doanh nghiệp 2027 — giá theo số lượng', buttons: [{ type: 'web_url', url: CATALOGUE_LINK, title: 'Xem catalogue' }],
   } } } });
 }
 
