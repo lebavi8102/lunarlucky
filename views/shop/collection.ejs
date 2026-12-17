@@ -6,7 +6,7 @@
    const isB2b = !!(category && category.slug === 'qua-doanh-nghiep' && !landing);
    const bulkFrom = Number(s.ai_escalate_qty) || 5;
    const basePath = landing ? landing.path : (category ? '/bo-suu-tap/' + category.slug : '/bo-suu-tap');
-   const qs = (o) => { const q = new URLSearchParams(Object.entries({ sap_xep: sort !== 'noi-bat' ? sort : '', gia: range, ...o }).filter(([, v]) => v)); const s2 = q.toString(); return s2 ? '?' + s2 : ''; };
+   const qs = (o) => { const q = new URLSearchParams(Object.entries({ sap_xep: sort !== 'gia-tang' ? sort : '', gia: range, ...o }).filter(([, v]) => v)); const s2 = q.toString(); return s2 ? '?' + s2 : ''; };
 %>
 <% if (isB2b) { %>
 <section class="b2b-hero">
@@ -93,7 +93,7 @@
       <div class="product-grid cols-4">
         <% products.forEach((p, i) => { %><%- include('../partials/product-card', { p, i, catName: category ? null : catById[p.category_id], b2bNote: isB2b ? bulkFrom : 0 }) %><% }) %>
       </div>
-      <%- include('../partials/pagination', { baseQuery: { sap_xep: sort !== 'noi-bat' ? sort : '', gia: range } }) %>
+      <%- include('../partials/pagination', { baseQuery: { sap_xep: sort !== 'gia-tang' ? sort : '', gia: range } }) %>
     <% } else { %>
       <div class="empty">
         <svg class="icon"><use href="#i-gift"/></svg>

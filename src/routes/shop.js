@@ -7,10 +7,11 @@ const { lines, parseJson, truncate, todayVN } = require('../lib/format');
 
 const router = express.Router();
 
+// Mặc định giá thấp → cao (chủ shop yêu cầu 17/12/2026); đứng đầu để hiện đầu danh sách chọn
 const SORTS = {
+  'gia-tang': [['price', 'asc'], ['id', 'asc']],
   'noi-bat': [['is_featured', 'desc'], ['sort', 'asc'], ['id', 'desc']],
   'ban-chay': [['sold', 'desc'], ['id', 'desc']],
-  'gia-tang': [['price', 'asc']],
   'gia-giam': [['price', 'desc']],
   'moi-nhat': [['id', 'desc']],
 };
@@ -56,7 +57,7 @@ router.get('/', async (req, res) => {
 });
 
 async function listing(req, res, category) {
-  const sort = SORTS[req.query.sap_xep] ? req.query.sap_xep : 'noi-bat';
+  const sort = SORTS[req.query.sap_xep] ? req.query.sap_xep : 'gia-tang';
   const range = PRICE_RANGES[req.query.gia] ? req.query.gia : (OLD_RANGES[req.query.gia] || null);
   const page = Math.max(1, Number(req.query.trang) || 1);
   const perPage = 12;
