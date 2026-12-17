@@ -12,13 +12,13 @@
     <div class="pdp-gallery" data-gallery>
       <div class="gallery-main">
         <%# Ảnh gốc rộng tới 1600px: màn hình thường lấy bản 720/1080 cho nhẹ, màn hình mịn lấy bản gốc cho nét %>
-        <% const srcsetOf = (id) => `${img(id)}?w=480&f=webp 480w, ${img(id)}?w=720&f=webp 720w, ${img(id)}?w=1080&f=webp 1080w, ${img(id)}?f=webp 1600w`; %>
+        <% const srcsetOf = (id) => `${img(id)}?w=480&f=webp&v=2 480w, ${img(id)}?w=720&f=webp&v=2 720w, ${img(id)}?w=1080&f=webp&v=2 1080w, ${img(id)}?f=webp&v=2 1600w`; %>
         <img src="<%= img(gallery[0]) %>" srcset="<%= srcsetOf(gallery[0]) %>" sizes="(min-width: 960px) 620px, (max-width: 767px) 280px, 520px" alt="<%= product.name %>" width="800" height="1000" fetchpriority="high" data-gallery-main>
       </div>
       <% if (gallery.length > 1) { %>
       <ul class="thumbs" aria-label="Ảnh sản phẩm">
         <% gallery.forEach((id, i) => { %>
-          <li><button type="button" aria-label="Xem ảnh <%= i + 1 %>" aria-current="<%= i === 0 %>" data-src="<%= img(id) %>" data-srcset="<%= srcsetOf(id) %>"><img src="<%= img(id) %>?w=360&f=webp" alt="" loading="lazy" width="76" height="92"></button></li>
+          <li><button type="button" aria-label="Xem ảnh <%= i + 1 %>" aria-current="<%= i === 0 %>" data-src="<%= img(id) %>" data-srcset="<%= srcsetOf(id) %>"><img src="<%= img(id) %>?w=360&f=webp&v=2" alt="" loading="lazy" width="76" height="92"></button></li>
         <% }) %>
       </ul>
       <% } %>

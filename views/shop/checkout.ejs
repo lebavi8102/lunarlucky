@@ -154,7 +154,7 @@
       <ul class="summary-items" data-summary-items>
         <% cart.lines.forEach(l => { %>
         <li data-line="<%= l.key %>">
-          <span class="thumb"><img src="<%= img(l.image_id) %>?w=360&f=webp" alt="" width="60" height="75" loading="lazy"><span class="q"><%= l.qty %></span></span>
+          <span class="thumb"><img src="<%= img(l.image_id) %>?w=360&f=webp&v=2" alt="" width="60" height="75" loading="lazy"><span class="q"><%= l.qty %></span></span>
           <span class="s-info">
             <span class="s-name"><%= l.name %></span>
             <span class="s-ctrl">

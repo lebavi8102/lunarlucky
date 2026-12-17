@@ -33,7 +33,7 @@
   const img = () => track.children[index].firstElementChild;
   const load = (i) => {
     const slide = track.children[i];
-    if (slide && !slide.firstElementChild.src) slide.firstElementChild.src = `${srcs[i]}?f=webp`;
+    if (slide && !slide.firstElementChild.src) slide.firstElementChild.src = `${srcs[i]}?f=webp&v=2`;
   };
   // Không cho kéo ảnh trôi khỏi màn hình
   const clamp = () => {
