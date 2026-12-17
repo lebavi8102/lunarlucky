@@ -105,7 +105,7 @@
     <div class="cat-grid">
       <% categories.slice(0, 4).forEach((c, i) => { %>
       <a class="cat-card reveal" style="--d:<%= i * 90 %>ms" href="/bo-suu-tap/<%= c.slug %>">
-        <div class="arch"><img src="<%= img(c.image_id) %>?w=480&f=webp" srcset="<%= img(c.image_id) %>?w=360&f=webp 360w, <%= img(c.image_id) %>?w=480&f=webp 480w, <%= img(c.image_id) %>?w=720&f=webp 720w" sizes="(max-width: 959px) 50vw, 300px" alt="" loading="lazy" width="600" height="800"></div>
+        <div class="arch"><img src="<%= img(c.image_id) %>?w=480&f=webp" srcset="<%= img(c.image_id) %>?w=360&f=webp 360w, <%= img(c.image_id) %>?w=480&f=webp 480w, <%= img(c.image_id) %>?w=720&f=webp 720w, <%= img(c.image_id) %>?w=1080&f=webp 1080w" sizes="(max-width: 959px) 50vw, 300px" alt="" loading="lazy" width="600" height="800"></div>
         <h3><%= c.name %></h3>
         <% if (c.tagline) { %><p><%= c.tagline %></p><% } %>
         <span class="cat-cta">Khám phá <svg class="icon icon-sm" aria-hidden="true"><use href="#i-arrow"/></svg></span>

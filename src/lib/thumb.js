@@ -7,8 +7,10 @@
 const { init, decodePng } = require('./chuan-hoa-anh');
 
 const WIDTHS = [360, 480, 720, 1080];
-const CHAT_LUONG = 78;
-const CHAT_LUONG_LON = 85; // bản 1080 hiện to trên trang chi tiết → nén nhẹ tay như ảnh gốc
+const CHAT_LUONG = 88;     // 17/12/2026: 78 → 88, chủ shop thấy ảnh web mờ
+const CHAT_LUONG_LON = 90; // bản 1080 hiện to trên trang chi tiết → nén nhẹ tay
+// WebP: giữ nét chi tiết nhỏ (chữ trên nhãn chai, hoa văn hộp) thay vì làm mịn mặc định
+const WEBP_NET = { method: 6, use_sharp_yuv: 1, filter_strength: 20 };
 
 const isJpeg = (b) => b.length > 3 && b[0] === 0xff && b[1] === 0xd8;
 const isPng = (b) => b.length > 8 && b[0] === 0x89 && b.toString('ascii', 1, 4) === 'PNG';
@@ -68,7 +70,7 @@ async function make(buf, w, webp) {
   if (shrink) img = await resize(img, { width: w, height: Math.round((img.height * w) / img.width) });
   const quality = img.width >= 1080 ? CHAT_LUONG_LON : CHAT_LUONG;
   if (webp) {
-    const out = Buffer.from((await webpEncoder())(img, { quality: quality - 3 }));
+    const out = Buffer.from((await webpEncoder())(img, { ...WEBP_NET, quality }));
     return !shrink && out.length >= buf.length ? null : out;
   }
   return Buffer.from(await encode(img, { quality }));
