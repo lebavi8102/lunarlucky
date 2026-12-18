@@ -33,7 +33,7 @@ function toRow(x) {
   const ai = `${x.paid_by || ''} ${x.created_by || ''}`;
   const nguoi = /huy[eề]n/i.test(ai) ? 'Huyền' : /v[ĩi]\b/i.test(ai) ? 'Vĩ' : 'Khác';
   return {
-    ma: x.id, ngay: x.spent_on, thuChi: thu ? 'Thu' : 'Chi', nhom, noiDung: x.note || x.category, soTien: Number(x.amount),
+    ma: x.id, loai, ngay: x.spent_on, thuChi: thu ? 'Thu' : 'Chi', nhom, noiDung: x.note || x.category, soTien: Number(x.amount),
     nguoi, taiKhoan: x.account || 'TK công ty', coHoaDon: !!x.has_invoice, thueSuat: x.has_invoice && x.vat_rate != null ? `${x.vat_rate}%` : '',
     soHoaDon: x.invoice_no || '', ncc: x.supplier || '', ghiChu: x.created_by ? `ghi bởi ${x.created_by}` : '',
   };
@@ -80,10 +80,10 @@ async function syncPending(limit = 30) {
   return { tong: rows.length, ok, loi };
 }
 
-/** Doanh thu 1 ngày của công ty Lunar (đơn đã thu tiền, đặt trong ngày) chia Bán lẻ / Bán doanh nghiệp. */
+/** Doanh thu + giá vốn 1 ngày của công ty Lunar (đơn đã thu tiền, đặt trong ngày) chia Bán lẻ / Bán doanh nghiệp. */
 async function revenueDay(day) {
   const s = await settings.all();
-  if (s.ke_toan_tu_ngay && day < s.ke_toan_tu_ngay) return { le: 0, si: 0 };
+  if (s.ke_toan_tu_ngay && day < s.ke_toan_tu_ngay) return { le: 0, si: 0, von: { le: 0, si: 0 } };
   const profit = require('./profit');
   const start = new Date(`${day}T00:00:00+07:00`); const end = new Date(start.getTime() + 86400000);
   const orders = (await db('orders').where('created_at', '>=', start).andWhere('created_at', '<', end)
@@ -91,10 +91,21 @@ async function revenueDay(day) {
   const pn = await require('./phap-nhan').classify(orders);
   const lunar = orders.filter((o) => pn.get(o.id) === 'lunar');
   const min = Number(s.wholesale_min_qty) > 1 ? Number(s.wholesale_min_qty) : 10;
-  const qty = new Map();
-  if (lunar.length) for (const r of await db('order_items').whereIn('order_id', lunar.map((o) => o.id)).groupBy('order_id').select('order_id').sum({ q: 'qty' })) qty.set(r.order_id, Number(r.q) || 0);
-  const out = { le: 0, si: 0 };
-  for (const o of lunar) out[(qty.get(o.id) || 0) >= min ? 'si' : 'le'] += o.subtotal - o.discount + (Number(o.adjustment) || 0) + o.shipping_fee;
+  const qty = new Map(); const cost = new Map();
+  if (lunar.length) {
+    const items = await db('order_items as i').leftJoin('products as p', 'p.id', 'i.product_id')
+      .whereIn('i.order_id', lunar.map((o) => o.id)).select('i.order_id', 'i.qty', 'i.unit_cost', 'p.cost_price');
+    for (const i of items) {
+      qty.set(i.order_id, (qty.get(i.order_id) || 0) + (Number(i.qty) || 0));
+      cost.set(i.order_id, (cost.get(i.order_id) || 0) + (Number(i.unit_cost ?? i.cost_price) || 0) * (Number(i.qty) || 0));
+    }
+  }
+  const out = { le: 0, si: 0, von: { le: 0, si: 0 } };
+  for (const o of lunar) {
+    const k = (qty.get(o.id) || 0) >= min ? 'si' : 'le';
+    out[k] += o.subtotal - o.discount + (Number(o.adjustment) || 0) + o.shipping_fee;
+    out.von[k] += cost.get(o.id) || 0;
+  }
   return out;
 }
 
@@ -108,7 +119,7 @@ async function syncRevenue(days) {
     for (const [k, nhom] of [['le', 'Bán lẻ'], ['si', 'Bán doanh nghiệp']]) {
       const res = await post({ dong: {
         ma: `DT-${day}-${k}`, capNhat: true, ngay: day, thuChi: 'Thu', nhom, noiDung: `Doanh thu ${nhom.toLowerCase()} ngày ${day.slice(8, 10)}/${day.slice(5, 7)} (đơn web đã thu tiền)`,
-        soTien: r[k], nguoi: 'Khác', taiKhoan: 'TK công ty', coHoaDon: true, thueSuat: `${rate}%`, soHoaDon: '', ncc: '', ghiChu: 'tự động từ web',
+        soTien: r[k], giaVon: Math.round(r.von[k]), nguoi: 'Khác', taiKhoan: 'TK công ty', coHoaDon: true, thueSuat: `${rate}%`, soHoaDon: '', ncc: '', ghiChu: 'tự động từ web',
       } }).catch((err) => ({ ok: false, loi: err.message }));
       if (res.ok) ok++; else { loi = res.chuaKetNoi ? 'chưa kết nối Sheet' : res.loi; return { ok, loi }; }
     }

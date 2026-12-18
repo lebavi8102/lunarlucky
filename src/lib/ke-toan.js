@@ -602,17 +602,26 @@ async function command(cmd, args, msg) {
     if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url || '') || !key) {
       return reply(msg, 'Cú pháp: <code>/ketnoisheet LINK_ỨNG_DỤNG_WEB KHÓA</code>\nLink dạng https://script.google.com/macros/s/…/exec (Apps Script → Triển khai → Quản lý triển khai).');
     }
+    const urlCu = String((await settings.all()).ke_toan_sheet_url || '').trim();
     await settings.save({ ke_toan_sheet_url: url, ke_toan_sheet_key: key });
     const r = await require('./ke-toan-sheet').ping().catch((err) => ({ ok: false, loi: err.message }));
     if (!r.ok) return reply(msg, `⚠️ Chưa kết nối được Google Sheet: ${e(r.loi || 'lỗi')}. Kiểm tra lại khóa trong mã và quyền "Bất kỳ ai".`);
     // xóa tin chứa khóa khỏi nhóm cho an toàn
     notify.tgApi('deleteMessage', { chat_id: msg.chat.id, message_id: msg.message_id }).catch(() => {});
-    const sy = await require('./ke-toan-sheet').syncPending();
+    // Đổi sang file Sheet khác → gửi lại toàn bộ khoản bot đã ghi (Sheet tự bỏ qua dòng trùng mã)
+    if (urlCu && urlCu !== url) await db('expenses').where({ source: 'telegram' }).update({ sheet_ok: false });
+    const sy = { tong: 0, ok: 0, loi: '' };
+    for (let vong = 0; vong < 40; vong++) {
+      const k = await require('./ke-toan-sheet').syncPending();
+      sy.tong += k.tong; sy.ok += k.ok;
+      if (k.loi) { sy.loi = k.loi; break; }
+      if (k.tong < 30) break;
+    }
     const s0 = await settings.all();
     const tu = s0.ke_toan_tu_ngay && s0.ke_toan_tu_ngay > addDays(todayVN(), -30) ? s0.ke_toan_tu_ngay : addDays(todayVN(), -30);
     const ngay = []; for (let d = tu; d <= todayVN(); d = addDays(d, 1)) ngay.push(d);
     await require('./ke-toan-sheet').syncRevenue(ngay).catch(() => {});
-    return reply(msg, `✅ Đã kết nối Google Sheet "Thu chi Lunar Lucky". Từ giờ mỗi khoản bấm ✅ Lưu sẽ ghi thêm vào trang <b>Nhập thu chi</b> (kèm link ảnh hóa đơn); 23h mỗi tối tự ghi <b>doanh thu bán hàng</b> trong ngày.${sy.tong ? `\nĐã gửi ${sy.ok}/${sy.tong} khoản ghi trước đó.` : ''}`);
+    return reply(msg, `✅ Đã kết nối Google Sheet${r.ten ? ` "${e(r.ten)}"` : ''}. Từ giờ mỗi khoản bấm ✅ Lưu sẽ ghi thêm vào Sheet (kèm link ảnh hóa đơn); 23h mỗi tối tự ghi <b>doanh thu bán hàng</b> trong ngày.${sy.tong ? `\nĐã gửi ${sy.ok}/${sy.tong} khoản ghi trước đó${sy.loi ? ` (dừng vì: ${e(sy.loi)})` : ''}.` : ''}`);
   }
   if (cmd === 'dongbosheet') {
     const sh = require('./ke-toan-sheet');
