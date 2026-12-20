@@ -5,6 +5,7 @@
  * Lỗi bất kỳ → trả null, nơi gọi gửi ảnh gốc (không bao giờ làm hỏng ảnh trên web).
  */
 const { init, decodePng } = require('./chuan-hoa-anh');
+const db = require('../db');
 
 const WIDTHS = [360, 480, 720, 1080];
 const CHAT_LUONG = 88;     // 17/12/2026: 78 → 88, chủ shop thấy ảnh web mờ
@@ -88,23 +89,62 @@ async function thumb(id, buf, width, webp = false) {
     return v;
   }
   if (!pending.has(key)) {
-    pending.set(key, make(buf, w, webp)
+    pending.set(key, layHoacLam(id, buf, w, webp)
       .catch((err) => { console.error('[thumb] không thu nhỏ được ảnh', id, err.message); return null; })
       .then((out) => {
         pending.delete(key);
-        if (out) {
-          cache.set(key, out);
-          bytes += out.length;
-          while (bytes > MAX && cache.size) {
-            const [k, v] = cache.entries().next().value;
-            cache.delete(k);
-            bytes -= v.length;
-          }
-        }
+        if (out) remember(key, out);
         return out;
       }));
   }
   return pending.get(key);
 }
 
-module.exports = { thumb, pickWidth, WIDTHS };
+function remember(key, out) {
+  cache.set(key, out);
+  bytes += out.length;
+  while (bytes > MAX && cache.size) {
+    const [k, v] = cache.entries().next().value;
+    cache.delete(k);
+    bytes -= v.length;
+  }
+}
+
+/** Ảnh nhỏ đã lưu trong database (làm 1 lần, dùng mãi qua các lần deploy); chưa có thì làm rồi lưu. */
+async function layHoacLam(id, buf, w, webp) {
+  const k = `${w || 'goc'}:${webp ? 'webp' : 'jpg'}`;
+  const row = await db('media_thumbs').where({ media_id: id, k }).first('data').catch(() => null);
+  if (row) { const d = Buffer.from(row.data); return d.length ? d : null; }
+  const out = await make(buf, w, webp);
+  await db('media_thumbs').insert({ media_id: id, k, data: out || Buffer.alloc(0) }).catch(() => {}); // trùng khóa (2 máy làm cùng lúc) → bỏ qua
+  return out;
+}
+
+/**
+ * Sau khi khởi động: làm sẵn ảnh WebP các cỡ web dùng cho mọi giỏ đang bán (ảnh đã có trong database thì bỏ qua),
+ * mỗi ảnh nghỉ một chút để không làm chậm khách đang xem.
+ */
+async function warm({ nghi = 1500 } = {}) {
+  const ids = new Set();
+  for (const p of await db('products').where({ is_active: true }).select('image_id', 'gallery')) {
+    if (p.image_id) ids.add(Number(p.image_id));
+    try { for (const g of JSON.parse(p.gallery || '[]')) if (Number(g)) ids.add(Number(g)); } catch { /* bỏ qua */ }
+  }
+  const coSan = new Set((await db('media_thumbs').whereIn('media_id', [...ids]).select('media_id', 'k')).map((r) => `${r.media_id}:${r.k}`));
+  let lam = 0;
+  for (const id of ids) {
+    const thieu = WIDTHS.filter((w) => !coSan.has(`${id}:${w}:webp`));
+    if (!thieu.length) continue;
+    const m = await db('media').where({ id }).first('mime', 'data');
+    if (!m || !/^image\/(jpeg|webp|png)$/.test(m.mime)) continue;
+    const buf = Buffer.from(m.data);
+    for (const w of thieu) {
+      await thumb(id, buf, w, true);
+      lam++;
+      await new Promise((r) => setTimeout(r, nghi));
+    }
+  }
+  return { anh: ids.size, lam };
+}
+
+module.exports = { thumb, pickWidth, warm, WIDTHS };

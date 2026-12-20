@@ -28,6 +28,12 @@ async function start() {
     require('./src/lib/ops-digest').start();
     require('./src/lib/site-url').start();
     if (config.env === 'production') require('./src/lib/messenger').setupProfile().catch(() => {});
+    // 30 giây sau khởi động: làm sẵn ảnh thu nhỏ còn thiếu (lưu database) để khách không phải chờ
+    if (config.env === 'production') {
+      setTimeout(() => require('./src/lib/thumb').warm()
+        .then((r) => r.lam && console.log(`[thumb] đã làm sẵn ${r.lam} ảnh nhỏ cho ${r.anh} ảnh giỏ`))
+        .catch((err) => console.error('[thumb] làm sẵn ảnh lỗi:', err.message)), 30000).unref();
+    }
   });
 
   // Render đứng sau proxy giữ kết nối lâu: để Node giữ lâu hơn proxy, tránh lỗi 502 ngắt quãng

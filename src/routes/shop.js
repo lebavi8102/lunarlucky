@@ -53,7 +53,7 @@ router.get('/', async (req, res) => {
     logo: `${res.locals.siteUrl}/img/logo-mark.svg`,
     sameAs: [s.fanpage_url].filter(Boolean),
   });
-  res.render('shop/home', { reviews, featured, categories, bestsellers, posts });
+  res.render('shop/home', { reviews, featured, categories, bestsellers, posts, preloadHero: true });
 });
 
 async function listing(req, res, category) {
