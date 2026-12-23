@@ -195,6 +195,18 @@ router.post('/don-hang/:id', async (req, res, next) => {
   res.redirect(`/admin/don-hang/${r.order.id}`);
 });
 
+// Xóa hẳn đơn thử / đơn nhập nhầm
+router.post('/don-hang/:id/xoa', async (req, res, next) => {
+  const r = await require('../../lib/orders').deleteOrder(req.params.id, { by: req.session.user.name, confirmCode: req.body.ma_don });
+  if (!r) return next();
+  if (r.error) {
+    flash(req, 'error', r.error);
+    return res.redirect(`/admin/don-hang/${Number(req.params.id)}#xoa-don`);
+  }
+  flash(req, 'success', `Đã xóa đơn ${r.order.code}.`);
+  res.redirect('/admin/don-hang');
+});
+
 // Gửi lại tin đơn vào nhóm Telegram (vd: sau khi chọn chủ đề Đơn sỉ) — xóa tin cũ để không trùng
 router.post('/don-hang/:id/gui-lai-tele', async (req, res, next) => {
   const data = await loadOrder(req.params.id);

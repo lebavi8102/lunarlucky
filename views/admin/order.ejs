@@ -166,6 +166,15 @@
       </form>
       <% } else { %><p class="tiny muted" style="margin-top:8px">Đơn đã chốt đối soát (kỳ #<%= order.settlement_id %>) — giá nhập đã khóa.</p><% } %>
     </section>
+    <% if (!order.settlement_id) { const coTien = order.payment_status !== 'pending'; %>
+    <form id="xoa-don" class="form-card danger-zone" action="/admin/don-hang/<%= order.id %>/xoa" method="post" data-confirm="Xóa hẳn đơn <%= order.code %> của <%= order.customer_name %> (<%= money(order.total) %>)? Không lấy lại được.">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <h2>Xóa đơn</h2>
+      <p class="small muted" style="margin-bottom:12px">Dùng cho đơn thử, đơn nhập nhầm. Khách không nhận email.</p>
+      <% if (coTien) { %><div class="field" style="margin-bottom:12px"><label class="label" for="md">Đơn <%= PAYMENT_STATUS[order.payment_status].toLowerCase() %>. Gõ mã <%= order.code %> để xóa</label><input class="input mono" id="md" name="ma_don" autocomplete="off" required></div><% } %>
+      <button class="btn btn-sm btn-danger btn-block" type="submit"><svg class="icon icon-sm"><use href="#i-trash"/></svg> Xóa đơn</button>
+    </form>
+    <% } %>
   </aside>
 </div>
 <%- include('_bottom') %>

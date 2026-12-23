@@ -196,4 +196,47 @@ async function updateAdjustment(id, { adjustment, note }, { by } = {}) {
   return { order: next, changed: true, event: ev };
 }
 
-module.exports = { ORDER_STATUS, PAYMENT_STATUS, loadOrder, updateOrder, updateDelivery, updateAdjustment, logTime };
+/**
+ * Xóa hẳn một đơn (đơn thử, đơn nhập nhầm). Không gửi email cho khách.
+ * Đơn chưa hủy → trả lại tồn kho + lượt mã giảm giá trước khi xóa. Đơn đã chốt đối soát → không cho xóa.
+ */
+async function deleteOrder(id, { by, confirmCode } = {}) {
+  const r = await db.transaction(async (trx) => {
+    let q = trx('orders').where({ id: Number(id) || 0 });
+    if (db.isMysql) q = q.forUpdate(); // bấm 2 lần cùng lúc → không trả kho 2 lần
+    const order = await q.first();
+    if (!order) return null;
+    if (order.settlement_id) return { error: `Đơn đã chốt đối soát nhà cung cấp (kỳ #${order.settlement_id}) — không xóa được.` };
+    // Đơn đã có tiền: phải gõ đúng mã đơn, tránh xóa nhầm đơn thật
+    if (order.payment_status !== 'pending' && String(confirmCode || '').trim().toUpperCase() !== String(order.code).toUpperCase()) {
+      return { error: `Đơn này đã ghi nhận tiền. Gõ đúng mã ${order.code} vào ô xác nhận rồi bấm xóa.` };
+    }
+    if (order.status !== 'cancelled') {
+      for (const i of await trx('order_items').where({ order_id: order.id }).whereNotNull('product_id')) {
+        await trx('products').where({ id: i.product_id }).update({
+          stock: trx.raw('stock + ?', [i.qty]),
+          sold: trx.raw('CASE WHEN sold - ? < 0 THEN 0 ELSE sold - ? END', [i.qty, i.qty]),
+        });
+      }
+      if (order.coupon_code) {
+        await trx('coupons').whereRaw('UPPER(code) = ?', [String(order.coupon_code).toUpperCase()]).andWhere('used_count', '>', 0).decrement('used_count', 1);
+      }
+    }
+    // Giao dịch ngân hàng giữ lại (tiền thật), chỉ gỡ liên kết với đơn
+    await trx('bank_transactions').where({ order_id: order.id }).update({ order_id: null });
+    await trx('order_items').where({ order_id: order.id }).del();
+    await trx('orders').where({ id: order.id }).del();
+    return { order };
+  });
+  if (r && r.order) {
+    const o = r.order;
+    console.log(`[đơn] xóa ${o.code} · ${o.status}/${o.payment_status} · ${o.total}${by ? ` · ${by}` : ''}`);
+    // Gỡ tin đơn và thẻ giao hàng trong nhóm Telegram để không ai bấm nhầm đơn đã xóa
+    for (const [chat, msg] of [[o.tg_chat_id, o.tg_message_id], [o.tg_ship_chat_id, o.tg_ship_message_id]]) {
+      if (chat && msg) await notify.tgApi('deleteMessage', { chat_id: chat, message_id: Number(msg) }).catch(() => {});
+    }
+  }
+  return r;
+}
+
+module.exports = { ORDER_STATUS, PAYMENT_STATUS, loadOrder, updateOrder, updateDelivery, updateAdjustment, deleteOrder, logTime };
