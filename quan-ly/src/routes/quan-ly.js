@@ -4,6 +4,7 @@ const db = require('../db');
 const kho = require('../lib/kho');
 const tt = require('../lib/thu-tien');
 const ncc = require('../lib/ncc');
+const khach = require('../lib/khach');
 const traHang = require('../lib/tra-hang');
 const quy = require('../lib/so-quy');
 const don = require('../lib/orders');
@@ -393,21 +394,38 @@ router.post('/don-hang/:id/dieu-chinh', async (req, res) => {
   veDon(req, res, r, `Tổng đơn mới: ${money(r.total)}.`);
 });
 
-router.get('/khach-hang', async (req, res) => {
+async function trangKhach(req, res, { loi = null, gui: vua = null } = {}) {
   const q = String(req.query.q || '').trim().slice(0, 60);
   const loc = req.query.loc === 'no' ? 'no' : '';
-  const all = await tt.khachHang();
-  const rows = all.filter((k) => (!loc || k.no > 0) && (!q || slugify(k.ten).includes(slugify(q) || '\n') || (/\d/.test(q) && String(k.phone).includes(q.replace(/\D/g, '')))));
-  if (req.query.xuat) return gui(res, 'Danh-sach-khach-hang', [c('Tên khách', 'ten', 28), c('Điện thoại', 'phone'), c('Địa chỉ', 'address', 34), c('Khu vực', 'province'), T('Tổng bán', 'tongBan'), T('Còn nợ', 'no')], rows);
-  res.render('khach-hang', { title: 'Khách hàng', rows, q, loc, tong: { no: rows.reduce((t, k) => t + k.no, 0), ban: rows.reduce((t, k) => t + k.tongBan, 0) } });
-});
-router.get('/khach-hang/:key', async (req, res, next) => {
+  const all = await tt.khachHang(); const so = q.replace(/\D/g, '');
+  const rows = all.filter((k) => (!loc || k.no > 0) && (!q || slugify(k.ten).includes(slugify(q) || '\n') || (so && (String(k.phone).includes(so) || String(k.mst || '').replace(/\D/g, '').includes(so)))));
+  if (req.query.xuat) return gui(res, 'Danh-sach-khach-hang', [c('Tên khách', 'ten', 28), c('Điện thoại', 'phone'), c('Địa chỉ', 'address', 34), c('Khu vực', 'province'), c('Mã số thuế', 'mst'), T('Tổng bán', 'tongBan'), T('Còn nợ', 'no'), c('Ghi chú', 'note', 30)], rows);
+  res.status(loi ? 422 : 200).render('khach-hang', { title: 'Khách hàng', rows, q, loc, loi, vua, TINH, tong: { no: rows.reduce((t, k) => t + k.no, 0), ban: rows.reduce((t, k) => t + k.tongBan, 0) } });
+}
+async function trangMotKhach(req, res, next, { loi = null, gui: vua = null } = {}) {
   const k = (await tt.khachHang()).find((x) => x.key === req.params.key);
   if (!k) return next();
   const cua = await tt.donCuaKhach(k.key);
   const thu = cua.length ? await db('thu_tien').whereIn('order_id', cua.slice(0, 500).map((o) => o.id)).orderBy('id', 'desc').limit(50) : [];
   const ma = new Map(cua.map((o) => [o.id, o.code]));
-  res.render('khach', { title: k.ten, k, don: cua, thu: thu.map((t) => ({ ...t, code: ma.get(t.order_id) })), homNay: todayVN() });
+  res.status(loi ? 422 : 200).render('khach', { title: k.ten, k, loi, vua, TINH, don: cua, thu: thu.map((t) => ({ ...t, code: ma.get(t.order_id) })), homNay: todayVN() });
+}
+router.get('/khach-hang', (req, res) => trangKhach(req, res));
+router.post('/khach-hang', async (req, res) => {
+  const r = await khach.luu(null, req.body, req.user.ten);
+  if (r.error) return trangKhach(req, res, { loi: r.error, gui: req.body });
+  bao(req, 'success', `Đã thêm khách hàng ${r.ten}.`); res.redirect(`${G}/khach-hang/${r.key}`);
+});
+router.get('/khach-hang/:key', (req, res, next) => trangMotKhach(req, res, next));
+router.post('/khach-hang/:key/sua', async (req, res, next) => {
+  const r = await khach.luu(req.params.key, req.body, req.user.ten);
+  if (r.error) return trangMotKhach(req, res, next, { loi: r.error, gui: req.body });
+  bao(req, 'success', `Đã lưu khách hàng ${r.ten}.`); res.redirect(`${G}/khach-hang/${r.key}`);
+});
+router.post('/khach-hang/:key/xoa', async (req, res) => {
+  const r = await khach.xoa(req.params.key);
+  bao(req, r.error ? 'error' : 'success', r.error || `Đã xóa khách hàng ${r.ten}.`);
+  res.redirect(`${G}/khach-hang${r.error ? `/${encodeURIComponent(req.params.key)}` : ''}`);
 });
 router.post('/khach-hang/:key/thu-no', async (req, res) => {
   const r = await tt.thuNo(req.params.key, { amount: so(req.body.amount), paidOn: req.body.paid_on, method: req.body.method, note: req.body.note }, req.user.ten);
@@ -425,12 +443,12 @@ router.get('/bao-cao', async (req, res) => {
 
 /* ---------- Màn bán hàng ---------- */
 router.get('/ban-hang', async (req, res) => {
-  const [bang, khach] = await Promise.all([kho.bang(), tt.khachHang()]);
+  const [bang, ds] = await Promise.all([kho.bang(), tt.khachHang()]);
   const xong = Number(req.query.xong) ? await db('orders').where({ id: Number(req.query.xong) }).first('id', 'code') : null;
   res.render('ban-hang', {
     title: 'Bán hàng', xong, tab: String(req.query.tab || '').slice(0, 30), provinces: TINH,
     du: { uid: req.user.id, chu: duoc(req.user, 'chu'), hang: bang.filter((h) => h.is_active && h.loai === 'hop').map((h) => ({ id: h.id, ma: h.sku || '', ten: h.name, le: h.price, t10: h.gia_10, t50: h.gia_50, t100: h.gia_100, anh: h.image_id, con: h.daDem ? h.trong : null })),
-      homNay: todayVN(), khach: khach.filter((k) => k.key !== 'le').map((k) => ({ ten: k.ten, dt: k.phone, dc: k.address, tinh: k.province, no: k.no })) },
+      homNay: todayVN(), khach: ds.filter((k) => k.key !== 'le').map((k) => ({ key: k.key, ten: k.ten, dt: k.phone, dc: k.address, tinh: k.province, no: k.no })) },
   });
 });
 router.post('/ban-hang', async (req, res) => {

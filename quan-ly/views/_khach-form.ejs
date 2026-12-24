@@ -1,0 +1,7 @@
+<%# k: null = khách mới; gui: những gì vừa gõ khi bị báo lỗi %><% const v = gui || k || {}; %>
+<dialog id="<%= id %>" class="hop" <%= loi ? 'data-mo-san' : '' %>><form action="<%= G %>/khach-hang<%= k ? `/${encodeURIComponent(k.key)}/sua` : '' %>" method="post" data-mot-lan><input type="hidden" name="_csrf" value="<%= csrfToken %>">
+<h2><%= k ? 'Sửa khách hàng' : 'Thêm khách hàng' %></h2><% if (loi) { %><div class="flash error ca" role="alert"><%= loi %></div><% } %>
+<label>Tên khách hàng<input name="ten" maxlength="120" required value="<%= v.ten || '' %>"></label><label>Điện thoại<input name="phone" maxlength="30" inputmode="tel" required value="<%= v.phone || '' %>" <%= k && k.coDon ? 'readonly' : '' %>></label>
+<% if (k && k.coDon) { %><p class="mo ca">Khách đã có đơn nên giữ nguyên số điện thoại.</p><% } %>
+<label class="ca">Địa chỉ<input name="address" maxlength="300" value="<%= v.address || '' %>"></label><label>Khu vực<select name="province"><% TINH.forEach((t) => { %><option <%= t === (v.province || 'Hà Nội') ? 'selected' : '' %>><%= t %></option><% }) %></select></label><label>Mã số thuế<input name="mst" maxlength="20" inputmode="numeric" value="<%= v.mst || '' %>"></label><label class="ca">Ghi chú<input name="note" maxlength="300" value="<%= v.note || '' %>"></label>
+<div class="nut-duoi"><button class="nut xam" type="button" data-dong-hop>Bỏ qua</button><button class="nut" type="submit">Lưu</button></div></form></dialog>

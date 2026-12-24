@@ -6,7 +6,7 @@ const { themLog } = require('./orders');
 const { ganGiaVon } = require('./gia-von');
 
 const TINH = ['Hà Nội', 'TP. Hồ Chí Minh', 'Đà Nẵng', 'Hải Phòng', 'Cần Thơ', 'Huế', 'An Giang', 'Bắc Ninh', 'Cà Mau', 'Cao Bằng', 'Đắk Lắk', 'Điện Biên', 'Đồng Nai', 'Đồng Tháp', 'Gia Lai', 'Hà Tĩnh', 'Hưng Yên', 'Khánh Hòa', 'Lai Châu', 'Lâm Đồng', 'Lạng Sơn', 'Lào Cai', 'Nghệ An', 'Ninh Bình', 'Phú Thọ', 'Quảng Ngãi', 'Quảng Ninh', 'Quảng Trị', 'Sơn La', 'Tây Ninh', 'Thái Nguyên', 'Thanh Hóa', 'Tuyên Quang', 'Vĩnh Long'];
-const laSoDt = (p) => /^(0|\+84)(3|5|7|8|9|2)\d{8}$/.test(p);
+const laSoDt = (p) => /^(0|\+84)([35789]\d{8}|2\d{8,9})$/.test(p); // số bàn của công ty có 11 số
 const chu = (v, n) => String(v ?? '').normalize('NFC').trim().slice(0, n);
 const nguyen = (n, max) => Number.isInteger(n) && n >= 0 && n <= max;
 

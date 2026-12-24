@@ -30,6 +30,7 @@
   document.addEventListener('submit', (e) => { const f = e.target; if (!f.dataset.hoi) return; if (confirm(f.dataset.hoi)) $('[type=submit]', f).disabled = true; else e.preventDefault(); });
   // Mở sẵn hộp nhập khi vào từ nút ở trang đầu, VD /so-quy?mo=phieu-chi
   const moSan = document.getElementById(new URLSearchParams(location.search).get('mo') || ''); if (moSan?.matches('dialog')) moSan.showModal();
+  $('dialog[data-mo-san]')?.showModal(); // vừa gửi bị báo lỗi thì mở lại đúng hộp đó
   // Hỏi số liệu: trả lời hiện nối tiếp dưới câu trước, không tải lại trang
   const luuChat = () => { const k = $('[data-khung-chat]'); const ds = k && [...k.querySelectorAll('.luot')].slice(-10); try { if (k) sessionStorage.setItem('hoi', JSON.stringify({ u: k.dataset.khungChat, h: ds.map((x) => x.outerHTML).join('') })); } catch (_) { /* máy không cho lưu */ } };
   const thaiTl = (x) => { const k = $('[data-khung-chat]'); if (k) k.dataset.tt = x; };
@@ -501,6 +502,10 @@
   if (f.dataset.xong) st.ds = st.ds.filter((d) => d.tab !== f.dataset.xong);
   if (!st.ds.length) st.ds = [moi(1)];
   st.chon = Math.min(Math.max(0, st.chon || 0), st.ds.length - 1);
+  // Bấm "Bán hàng" ở trang khách: điền sẵn khách đó, không đè lên đơn đang gõ dở
+  const kh = new URLSearchParams(location.search).get('khach'); const chonKh = kh && du.khach.find((k) => k.key === kh);
+  if (chonKh) { if (st.ds[st.chon].hang.length || st.ds[st.chon].ten || st.ds[st.chon].dt) { st.ds.push(moi(Math.max(0, ...st.ds.map((z) => z.n)) + 1)); st.chon = st.ds.length - 1; } Object.assign(st.ds[st.chon], { ten: chonKh.ten, dt: chonKh.dt, dc: chonKh.dc || '', tinh: chonKh.tinh || 'Hà Nội' }); }
+  if (kh) history.replaceState(null, '', location.pathname);
   if (f.dataset.xong) history.replaceState(null, '', location.pathname); // tải lại trang không báo "đã lưu" lần nữa
   const d = () => st.ds[st.chon];
   const luu = () => { try { localStorage.setItem(KHO, JSON.stringify(st)); } catch (_) { /* bỏ qua */ } };

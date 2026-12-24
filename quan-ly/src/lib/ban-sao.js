@@ -4,8 +4,8 @@ const db = require('../db');
 
 const LOAI = 'lunar-quan-ly';
 // Thứ tự ghi vào: bảng cha trước, bảng con sau
-const BANG = ['users', 'settings', 'media', 'nha_cung_cap', 'products', 'orders', 'order_items', 'phieu_nhap', 'hoa_don_vat', 'thu_vat', 'phieu_dong', 'phieu_kiem', 'kho_so', 'thu_tien', 'tra_hang', 'tra_hang_dong', 'expenses', 'cong_thuc', 'cong_thuc_don', 'bao_gia', 'giao_dot', 'giao_dot_dong'];
-const SO_SACH = ['orders', 'kho_so', 'thu_tien', 'expenses', 'phieu_kiem', 'bao_gia', 'nha_cung_cap', 'cong_thuc', 'hoa_don_vat', 'thu_vat'];
+const BANG = ['users', 'settings', 'media', 'nha_cung_cap', 'khach_hang', 'products', 'orders', 'order_items', 'phieu_nhap', 'hoa_don_vat', 'thu_vat', 'phieu_dong', 'phieu_kiem', 'kho_so', 'thu_tien', 'tra_hang', 'tra_hang_dong', 'expenses', 'cong_thuc', 'cong_thuc_don', 'bao_gia', 'giao_dot', 'giao_dot_dong'];
+const SO_SACH = ['orders', 'kho_so', 'thu_tien', 'expenses', 'phieu_kiem', 'bao_gia', 'nha_cung_cap', 'khach_hang', 'cong_thuc', 'hoa_don_vat', 'thu_vat'];
 const phienBan = async (q = db) => (await q('knex_migrations').orderBy('id').pluck('name')).join();
 const laLuc = (kieu) => /timestamp|datetime/i.test(kieu);
 // SQLite lưu giờ khi thì số, khi thì chữ giờ quốc tế; bản sao luôn ghi bằng số mili giây

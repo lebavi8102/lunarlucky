@@ -99,9 +99,10 @@ async function gan(orders) {
 // Đơn web quay lại chờ tiền thì chưa tính là bán hay nợ
 const tinh = (o) => o.status !== 'cancelled' && o.payment_status !== 'refunded' && !(o.status === 'new' && awaitingMoney(o));
 
-/** Khách hàng gom theo số điện thoại: tổng bán, đã trả, nợ hiện tại. Khách lẻ không có số gom chung 1 dòng. */
+/** Khách hàng gom theo số điện thoại: tổng bán, đã trả, nợ hiện tại. Khách lẻ không có số gom chung 1 dòng. Thông tin ghi trong sổ khách được ưu tiên hơn trong đơn. */
 async function khachHang() {
-  const orders = (await db('orders').orderBy('id')).filter(tinh);
+  const [tat, so] = await Promise.all([db('orders').orderBy('id'), db('khach_hang').orderBy('id')]);
+  const orders = tat.filter(tinh); const coDon = new Set(tat.map((o) => soDt(o.phone) || 'le'));
   const map = new Map();
   for (const o of orders) {
     const k = soDt(o.phone) || 'le';
@@ -112,7 +113,11 @@ async function khachHang() {
     if (o.status === 'completed') c.noDaGiao += conNo(o);
     map.set(k, c);
   }
-  return [...map.values()].sort((a, b) => b.no - a.no || b.tongBan - a.tongBan);
+  for (const s of so) {
+    const c = map.get(s.khoa) || { key: s.khoa, don: 0, tongBan: 0, daThu: 0, no: 0, noDaGiao: 0 };
+    map.set(s.khoa, { ...c, id: s.id, ten: s.ten, phone: s.phone, address: s.address || c.address, province: s.province || c.province, mst: s.mst, note: s.note });
+  }
+  return [...map.values()].map((c) => ({ ...c, coDon: coDon.has(c.key) })).sort((a, b) => b.no - a.no || b.tongBan - a.tongBan || (b.id || 0) - (a.id || 0));
 }
 
 async function donCuaKhach(key) {
