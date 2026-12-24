@@ -208,6 +208,30 @@ const draftId = (m) => Number((/kt:ok:(\d+)/.exec(JSON.stringify(m.reply_markup)
     const a2 = aiCalls;
     await tg.handleUpdate({ ...sm2('chi 3tr quảng cáo fb'), message: { ...sm2('chi 3tr quảng cáo fb').message, is_topic_message: false, message_thread_id: undefined } });
     ok(aiCalls === a2 + 1 && /Kiểm tra trước khi ghi sổ/.test(lastSend().text), 'Nhóm tài chính riêng: gửi ở chủ đề General vẫn ghi sổ được');
+
+    // 13b) /noiphanmem: mã cho phần mềm quản lý riêng lấy sổ thu chi (chỉ đọc)
+    const app = require('express')(); app.use(require('../src/routes/cong-chi-phi').router);
+    const sv = await new Promise((z) => { const s = app.listen(0, '127.0.0.1', () => z(s)); });
+    const lay = (key) => new Promise((z, h) => require('http').get({ port: sv.address().port, host: '127.0.0.1', path: '/cong-chi-phi', headers: key ? { 'x-quan-ly-key': key } : {} }, (r) => { let t = ''; r.on('data', (c) => { t += c; }); r.on('end', () => z({ s: r.statusCode, t })); }).on('error', h));
+    const maCua = () => (/chi-[0-9a-f]{32}/.exec(lastSend().text) || [])[0];
+    await settings.save({ ke_toan_phan_mem: '' });
+    ok((await lay()).s === 404 && (await lay('')).s === 404, 'Chưa cấp mã → cổng lấy chi phí coi như không có');
+    await tg.handleUpdate({ ...sm2('/noiphanmem'), message: { ...sm2('/noiphanmem').message, from: { id: STAFF, first_name: 'Ship' } } });
+    ok(!maCua() && !(await settings.all()).ke_toan_phan_mem, 'Người không phải quản trị viên không lấy được mã');
+    await tg.handleUpdate(msg('/noiphanmem'));
+    ok(!maCua() && !(await settings.all()).ke_toan_phan_mem, 'Gõ ở nhóm đơn hàng → không cấp mã');
+    await tg.handleUpdate(sm2('/noiphanmem'));
+    const ma1 = maCua(); const kq = await lay(ma1);
+    ok(ma1 && lastSend().chat_id === SIDE && !JSON.stringify(await db('settings')).includes(ma1), 'Gõ ở nhóm tài chính → cấp mã, web chỉ giữ bản băm');
+    const [tay] = await db('expenses').insert({ spent_on: todayVN(), loai: 'chi_phi', category: 'Khác', amount: 1000, source: null }); made.push(typeof tay === 'object' ? tay.id : tay);
+    const chi = JSON.parse((await lay(ma1)).t).chi; const c1b = chi.find((x) => x.id === e1.id); const c2b = chi.find((x) => x.id === e2.id);
+    ok(kq.s === 200 && c1b.tien === 3000000 && c1b.loai === 'chi_phi' && c1b.ngay === e1.spent_on && c1b.nguoi === 'Vĩ' && c1b.ghi_boi === 'Huyền' && c2b.ncc === 'NCC Minh Anh' && c2b.so_hd === '0000456' && !chi.some((x) => x.id === made.at(-1)),
+      'Đúng mã → đủ khoản bot đã lưu, không kèm khoản nhập tay trên web');
+    await tg.handleUpdate(sm2('/noiphanmem')); const ma2 = maCua();
+    ok(ma2 !== ma1 && (await lay(ma1)).s === 404 && (await lay(ma2)).s === 200, 'Cấp mã mới → mã cũ hết dùng được');
+    await tg.handleUpdate(sm2('/noiphanmem tat'));
+    ok((await lay(ma2)).s === 404, '/noiphanmem tat → ngắt');
+    sv.close();
     await settings.save({ telegram_ketoan_chat_id: '', telegram_ketoan_thread: String(THREAD) });
 
     // 14) Chi phí TRƯỚC THÀNH LẬP: kỳ đầu (bắt đầu đúng ngày mở sổ) gộp cả khoản ghi trước ngày đó

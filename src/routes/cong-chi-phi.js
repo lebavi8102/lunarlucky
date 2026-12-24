@@ -1,0 +1,26 @@
+/**
+ * Cổng CHỈ ĐỌC cho phần mềm quản lý riêng của shop: gửi các khoản thu chi bot kế toán Telegram đã ghi.
+ * Mã nối do bot cấp (/noiphanmem trong nhóm TÀI CHÍNH), web chỉ giữ bản băm. Chưa cấp mã hoặc sai mã thì coi như không có trang này.
+ */
+const express = require('express');
+const crypto = require('crypto');
+const db = require('../db');
+const settings = require('../lib/settings');
+
+const router = express.Router();
+const bam = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
+
+router.get('/cong-chi-phi', async (req, res) => {
+  const dung = String((await settings.all()).ke_toan_phan_mem || '');
+  const gui = bam(req.get('x-quan-ly-key') || '');
+  if (dung.length !== 64 || !crypto.timingSafeEqual(Buffer.from(dung), Buffer.from(gui))) return res.status(404).end();
+  res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' });
+  const ds = await db('expenses').where({ source: 'telegram' }).orderBy('id')
+    .select('id', 'spent_on', 'loai', 'category', 'amount', 'note', 'supplier', 'paid_by', 'account', 'invoice_no', 'created_by');
+  return res.json({
+    chi: ds.map((x) => ({ id: x.id, ngay: x.spent_on, loai: x.loai || 'chi_phi', nhom: x.category, tien: Number(x.amount), noi_dung: x.note || '', ncc: x.supplier || '',
+      nguoi: x.paid_by || '', tai_khoan: x.account || '', so_hd: x.invoice_no || '', ghi_boi: x.created_by || '' })),
+  });
+});
+
+module.exports = { router, bam };

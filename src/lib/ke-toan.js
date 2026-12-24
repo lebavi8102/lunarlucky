@@ -540,6 +540,7 @@ const HELP = [
   '<code>/xuatketoan</code> tháng này · <code>/xuatketoan quytruoc</code> → file Excel + ảnh chứng từ gửi kế toán',
   '<code>/phapnhan</code> đơn nào của Thành Anh Gift / công ty Lunar · <code>/phapnhan MÃĐƠN lunar</code> · <code>/phapnhan tu 15/12</code>',
   '<code>/dongbosheet</code> gửi lại các khoản chưa sang Google Sheet',
+  '<code>/noiphanmem</code> lấy mã để phần mềm quản lý tự nhận các khoản này',
   '',
   'Tự động: báo cáo tuần tối Chủ nhật · nhắc hạn nộp VAT trước 7 ngày và 1 ngày.',
 ].join('\n');
@@ -632,6 +633,14 @@ async function command(cmd, args, msg) {
     const sy = await sh.syncPending();
     if (!sy.tong) return reply(msg, '✅ Mọi khoản đã có trên Google Sheet (doanh thu 7 ngày gần nhất đã cập nhật).');
     return reply(msg, sy.loi ? `⚠️ Gửi được ${sy.ok}/${sy.tong} khoản, dừng vì: ${e(sy.loi)}` : `✅ Đã gửi ${sy.ok}/${sy.tong} khoản sang Google Sheet.`);
+  }
+  if (cmd === 'noiphanmem') {
+    // Mã xem được số tiền công ty → chỉ cấp trong nhóm tài chính riêng, không cấp ở nhóm đơn hàng có nhân viên
+    if (String((await settings.all()).telegram_ketoan_chat_id || '') !== String(msg.chat.id)) return reply(msg, 'Lệnh này chỉ dùng trong nhóm tài chính riêng.');
+    if (a === 'tat' || a === 'tắt') { await settings.save({ ke_toan_phan_mem: '' }); return reply(msg, '✅ Đã ngắt. Phần mềm quản lý không lấy được chi phí từ bot nữa.'); }
+    const ma = `chi-${require('crypto').randomBytes(16).toString('hex')}`;
+    await settings.save({ ke_toan_phan_mem: require('../routes/cong-chi-phi').bam(ma) });
+    return reply(msg, `🔑 Mã nối phần mềm quản lý (bấm vào để chép):\n<code>${ma}</code>\n\nMở phần mềm → <b>Cài đặt</b> → <b>Chi phí từ bot Telegram</b> → dán vào. Dán xong thì xóa tin này.\nGõ lại lệnh là mã cũ hết dùng được. Ngắt hẳn: <code>/noiphanmem tat</code>`);
   }
   if (cmd === 'phapnhan') return reply(msg, await phapNhanCommand(args));
   if (cmd === 'ketoan') return reply(msg, HELP);

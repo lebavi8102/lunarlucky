@@ -25,6 +25,7 @@ const DEFAULTS = {
   ke_toan_b2b_tu_ngay: '', // đơn sỉ đặt từ ngày này mới là của công ty Lunar; trống = đơn sỉ vẫn ký qua Thành Anh Gift
   ke_toan_sheet_url: '', // Apps Script của Google Sheet "Thu chi Lunar Lucky" (/ketnoisheet)
   ke_toan_sheet_key: '',
+  ke_toan_phan_mem: '', // bản băm mã nối phần mềm quản lý (/noiphanmem)
   ke_toan_vat: '8', // % VAT tạm tính trên doanh thu (giá đã gồm VAT)
   ke_toan_chi_lon: '5000000', // khoản chi từ mức này → nhắc người còn lại xem lại
   ke_toan_bao_cao: '1', // 0 = tắt báo cáo tuần + nhắc VAT

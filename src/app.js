@@ -182,6 +182,9 @@ app.post('/thanh-toan/sepay-webhook', async (req, res) => {
 // Tool đồng bộ Excel sản phẩm trên máy chủ shop. Đặt trước session/CSRF, bảo vệ bằng PRODUCT_SYNC_TOKEN.
 app.use(require('./routes/product-sync'));
 
+// Phần mềm quản lý riêng lấy các khoản bot kế toán đã ghi (chỉ đọc, có mã nối). Đặt trước session.
+app.use(require('./routes/cong-chi-phi').router);
+
 app.use(
   session({
     name: 'lunar.sid',
