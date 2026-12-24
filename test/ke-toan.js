@@ -58,7 +58,7 @@ kt._setClient({ messages: { create: async (p) => {
   const hasImg = last.some((c) => c.type === 'image');
   const t = last.find((c) => c.type === 'text').text;
   const use = (name, input) => ({ content: [{ type: 'tool_use', id: 't1', name, input }] });
-  if (hasImg) return use('ghi_so', { loai: 'nhap_hang', so_tien: 10800000, ngay: todayVN(), noi_dung: 'Nhập 200 hộp Danisa', nha_cung_cap: 'NCC Minh Anh', co_hoa_don: true, thue_suat: 8, tien_vat: 800000, so_hoa_don: '0000456' });
+  if (hasImg) return use('ghi_so', { loai: 'nhap_hang', so_tien: 10800000, ngay: todayVN(), noi_dung: 'Nhập 200 hộp Danisa', nha_cung_cap: 'NCC Minh Anh', nguon: 'cong_ty', co_hoa_don: true, thue_suat: 8, tien_vat: 800000, so_hoa_don: '0000456' });
   if (/quảng cáo/.test(t)) return use('ghi_so', { loai: 'chi_phi', nhom: 'Quảng cáo (Facebook, Zalo...)', so_tien: 3000000, ngay: todayVN(-1), noi_dung: 'Quảng cáo Facebook', nguoi: 'Vĩ' });
   if (/góp vốn/.test(t)) return use('ghi_so', { loai: 'gop_von', so_tien: 25000000, ngay: todayVN(), noi_dung: 'Góp vốn điều lệ', nguoi: 'Huyền' });
   if (/lãi bao nhiêu/.test(t)) return use('hoi', { cau_hoi: t });
@@ -280,9 +280,93 @@ const draftId = (m) => Number((/kt:ok:(\d+)/.exec(JSON.stringify(m.reply_markup)
     ok(lai.length >= 3 && lai.some((c) => c.dong.ma === e15.id) && /Đã gửi \d+\/\d+ khoản/.test(lastSend().text), 'Đổi sang file Sheet mới → gửi lại toàn bộ khoản bot đã ghi');
     await settings.save({ ke_toan_sheet_url: '', ke_toan_sheet_key: '' });
 
+    // 17) Ai bỏ tiền: đọc tên người chuyển, công ty nợ lại, trả lại tiền ứng, soát khoản cũ
+    const claudeCu = kt._getClient();
+    const khoan = (o) => ({ loai: 'chi_phi', nhom: 'Khác', so_tien: 500000, ngay: todayVN(), noi_dung: 'thử', nguon: 'chua_ro', ...o });
+    let tra = {}; let hoi = null;
+    kt._setClient({ messages: { create: async (p) => { hoi = p; return { content: [{ type: 'tool_use', id: 't', name: 'ghi_so', input: tra }] }; } } });
+    const cho = (ms = 150) => new Promise((r) => setTimeout(r, ms));
+    const nut = (m) => JSON.stringify(m.reply_markup || {});
+    const suaCuoi = () => sent.filter((x) => x.method === 'editMessageText').at(-1);
+    const idNhap = async () => (await db('ke_toan_nhap').orderBy('id', 'desc').first()).id;
+    const goi = async (o) => { tra = khoan(o); await tg.handleUpdate(msg('khoản thử')); return idNhap(); };
+    const luu = async (id) => { await tg.handleUpdate(cbOf(`kt:ok:${id}`)); const x = await db('expenses').orderBy('id', 'desc').first(); if (!made.includes(x.id)) made.push(x.id); return x; };
+    await db('expenses').whereIn('id', made).update({ account: 'TK công ty', paid_by: null }); // các khoản thử ở trên: để riêng khỏi phần tính nợ
+    await tg.handleUpdate(msg('/nguoichi Trần Văn Thử, Lê Thị Mẫu'));
+    ok((await settings.all()).ke_toan_nguoi === 'Trần Văn Thử, Lê Thị Mẫu' && /Trần Văn Thử/.test(lastSend().text), '/nguoichi → lưu danh sách họ tên');
+    const nc = require('../src/lib/nguoi-chi'); const DS = ['Trần Văn Thử', 'Lê Thị Mẫu'];
+    ok(nc.chuan('TRAN VAN THU', DS) === 'Trần Văn Thử' && nc.chuan('Mẫu', DS) === 'Lê Thị Mẫu' && nc.chuan('NGUYEN VAN THU', DS) === 'Nguyen Van Thu' && nc.chuan('Thử', [...DS, 'Ngô Thử']) === 'Thử',
+      'Tên in hoa không dấu / tên gọi tắt → đúng họ tên; người khác trùng tên thì không ghép bừa');
+
+    let id = await goi({ nguoi: 'TRAN VAN THU', nguon: 'tien_rieng', nha_cung_cap: 'LE XUAN HUNG' });
+    ok(/Trần Văn Thử<\/b> bỏ tiền riêng/.test(lastSend().text) && /kt:ok/.test(nut(lastSend())), 'Nội dung "TRAN VAN THU chuyen khoan" → thẻ ghi rõ họ tên người bỏ tiền');
+    let x = await luu(id);
+    ok(x.paid_by === 'Trần Văn Thử' && x.account === 'TK cá nhân' && x.supplier === 'LE XUAN HUNG' && /đang nợ Trần Văn Thử: <b>500\.000/.test(suaCuoi().text), 'Lưu → công ty nợ lại 500k, bên nhận ghi riêng');
+    id = await goi({ nguoi: 'CONG TY TNHH THUONG MAI LUNAR LUCKY', nguon: 'tien_rieng' });
+    ok(/Công ty trả/.test(lastSend().text), 'Người chuyển là công ty Lunar → công ty trả, không ghi nợ ai');
+    await tg.handleUpdate(cbOf(`kt:x:${id}`));
+    id = await goi({ nguoi: 'LE XUAN HUNG', nguon: 'tien_rieng', nha_cung_cap: 'Lê Xuân Hùng' });
+    ok(/Ai bỏ tiền khoản này/.test(lastSend().text), 'AI chép nhầm tên người nhận → không tin, hỏi lại');
+    await tg.handleUpdate(cbOf(`kt:x:${id}`));
+
+    id = await goi({ so_tien: 700000 });
+    ok(/Ai bỏ tiền khoản này/.test(lastSend().text) && !/kt:ok/.test(nut(lastSend())) && /Lê Thị Mẫu/.test(nut(lastSend())) && /TK công ty/.test(nut(lastSend())), 'Không thấy tên → hỏi bằng nút, chưa cho lưu');
+    const n1 = Number((await db('expenses').count({ n: '*' }).first()).n);
+    await tg.handleUpdate(cbOf(`kt:ok:${id}`));
+    ok(Number((await db('expenses').count({ n: '*' }).first()).n) === n1, 'Gửi lệnh Lưu khi chưa chọn → không ghi sổ');
+    await tg.handleUpdate(cbOf(`kt:p:${id}:ai_do`)); ok(/Ai bỏ tiền khoản này/.test(suaCuoi().text), 'Tên trên nút không còn trong danh sách → bắt chọn lại');
+    await tg.handleUpdate(cbOf(`kt:p:${id}:le_thi_mau`));
+    ok(/Lê Thị Mẫu<\/b> bỏ tiền riêng/.test(suaCuoi().text) && /kt:ok/.test(nut(suaCuoi())), 'Bấm tên → hiện nút Lưu');
+    await tg.handleUpdate(cbOf(`kt:l:${id}:nhap_hang`)); x = await luu(id);
+    ok(x.loai === 'nhap_hang' && x.paid_by === 'Lê Thị Mẫu' && x.account === 'TK cá nhân', 'Đổi loại vẫn giữ người đã chọn');
+    id = await goi({ so_tien: 90000 }); await tg.handleUpdate(cbOf(`kt:p:${id}:c`)); x = await luu(id);
+    ok(x.account === 'TK công ty' && !x.paid_by, 'Bấm TK công ty → công ty trả');
+    const s2 = Number((await db('expenses').count({ n: '*' }).first()).n); id = await goi({ so_tien: 91000, nguon: 'cong_ty' });
+    await Promise.all([tg.handleUpdate(cbOf(`kt:ok:${id}`)), tg.handleUpdate(cbOf(`kt:ok:${id}`))]); made.push((await db('expenses').orderBy('id', 'desc').first()).id);
+    ok(Number((await db('expenses').count({ n: '*' }).first()).n) === s2 + 1, 'Hai người bấm Lưu cùng lúc → ghi 1 lần');
+    id = await goi({ loai: 'rut_tien', nguoi: 'Mẫu', nguon: 'chua_ro', nha_cung_cap: 'Nguyễn Văn Trường', so_tien: 140000 });
+    await tg.handleUpdate(cbOf(`kt:n:${id}:0`)); ok(/Lê Thị Mẫu<\/b> bỏ tiền riêng/.test(suaCuoi().text), 'Rút tiền đổi sang chi phí → tính lại là người đó bỏ tiền riêng');
+    await tg.handleUpdate(cbOf(`kt:x:${id}`));
+
+    const truoc = await kt.summary({ from: todayVN(), to: todayVN() });
+    id = await goi({ loai: 'hoan_ung', nguoi: 'Thử', nguon: 'cong_ty', so_tien: 900000 });
+    ok(/chỉ đang nợ Trần Văn Thử 500\.000/.test(lastSend().text), 'Trả lại nhiều hơn số nợ → nhắc');
+    await tg.handleUpdate(cbOf(`kt:x:${id}`));
+    id = await goi({ loai: 'hoan_ung', nguoi: 'Thử', nguon: 'cong_ty', so_tien: 200000 }); x = await luu(id);
+    const sau = await kt.summary({ from: todayVN(), to: todayVN() });
+    ok(x.loai === 'hoan_ung' && x.paid_by === 'Trần Văn Thử' && sau.net === truoc.net && sau.hoanUng === 200000, 'Công ty trả lại 200k → không tính thành chi phí lần nữa');
+    await tg.handleUpdate(msg('/congtyno'));
+    ok(/còn nợ lại: 1\.000\.000/.test(lastSend().text) && /Trần Văn Thử<\/b>: còn <b>300\.000/.test(lastSend().text) && /Lê Thị Mẫu<\/b>: còn <b>700\.000/.test(lastSend().text), '/congtyno → còn nợ từng người đúng số', lastSend().text);
+    ok(require('../src/lib/ke-toan-sheet').toRow(x).nhom === 'Tạm ứng', 'Sang Google Sheet: trả lại tiền ứng không rơi vào nhóm chi phí');
+
+    // Nháp cũ (tạo trước khi có phần này) bot tự điền TK công ty → phải hỏi lại
+    const [cu] = await db('ke_toan_nhap').insert({ data: JSON.stringify({ loai: 'chi_phi', category: 'Khác', amount: 1000, spent_on: todayVN(), note: 'nháp cũ', account: 'TK công ty', paid_by: null }) }).then((v) => v.map((k) => (typeof k === 'object' ? k.id : k)));
+    await tg.handleUpdate(cbOf(`kt:ok:${cu}`)); ok(/Ai bỏ tiền khoản này/.test(suaCuoi().text) && (await db('ke_toan_nhap').where({ id: cu }).first()).status === 'cho', 'Thẻ cũ còn treo → hỏi ai bỏ tiền, không tự ghi công ty');
+
+    // /soatchi: khoản cũ có ảnh, đang ghi TK công ty
+    await db('expenses').where({ source: 'telegram' }).whereNotIn('id', made).del();
+    for (const k of await db('ke_toan_nhap').where({ status: 'luu' })) if (![e1.id, e2.id].includes(k.expense_id)) await db('ke_toan_nhap').where({ id: k.id }).update({ data: JSON.stringify({ ...JSON.parse(k.data), nguon: 'cong_ty' }) });
+    for (const eid of [e1.id, e2.id]) await db('ke_toan_nhap').where({ expense_id: eid }).update({ data: '{}' });
+    ok((await kt.chuaSoat()).map((v) => v.id).sort().join() === [e1.id, e2.id].sort().join(), 'Chỉ soát khoản cũ chưa ai xác nhận');
+    const goc2 = await db('expenses').where({ id: e2.id }).first();
+    await db('expenses').where({ id: e1.id }).update({ spent_on: todayVN(-20) });
+    tra = khoan({ nguoi: 'LE THI MAU', nguon: 'tien_rieng', nhom: 'Đi lại, xăng xe', so_tien: 999 });
+    await tg.handleUpdate(msg('/soatchi'));
+    ok(new RegExp(`Soát khoản #${e1.id}`).test(lastSend().text) && /3\.000\.000/.test(lastSend().text) && /Đang ghi trong sổ: Chi phí, nhóm Quảng cáo/.test(lastSend().text) && /Còn 2 khoản/.test(lastSend().text), '/soatchi → hiện khoản cũ, số tiền giữ theo sổ chứ không theo AI');
+    const ds1 = await idNhap(); await tg.handleUpdate(msg('/soatchi')); const ds2 = await idNhap();
+    ok((await db('ke_toan_nhap').where({ id: ds1 }).first()).status === 'cu', 'Gõ lại /soatchi → thẻ trước hết hiệu lực');
+    const n3 = Number((await db('expenses').count({ n: '*' }).first()).n);
+    tra = khoan({ loai: 'nhap_hang' }); await tg.handleUpdate(cbOf(`kt:ok:${ds2}`)); await cho();
+    const s1 = await db('expenses').where({ id: e1.id }).first();
+    ok(Number((await db('expenses').count({ n: '*' }).first()).n) === n3 && s1.amount === 3000000 && s1.category === 'Đi lại, xăng xe' && s1.paid_by === 'Lê Thị Mẫu' && s1.account === 'TK cá nhân', 'Bấm Đúng → sửa khoản cũ, không thêm dòng mới');
+    ok(new RegExp(`Soát khoản #${e2.id}`).test(lastSend().text) && hoi.messages[0].content.some((c) => c.type === 'image'), 'Tự chuyển sang khoản kế tiếp, đọc lại đúng ảnh hóa đơn');
+    await tg.handleUpdate(cbOf(`kt:x:${await idNhap()}`)); await cho();
+    const s3 = await db('expenses').where({ id: e2.id }).first();
+    ok(s3.account === goc2.account && s3.vat_amount === goc2.vat_amount && s3.invoice_no === goc2.invoice_no && /Đã soát hết/.test(lastSend().text), 'Giữ như cũ → không đổi gì; hết khoản thì báo xong');
+    kt._setClient(claudeCu);
+
     // 16) Haiku lỗi 400 → tự thử lại bằng Sonnet; lỗi khác → báo lý do
     const used = [];
-    const orig = kt._getClient ? null : null;
     kt._setClient({ messages: { create: async (p) => {
       used.push(p.model);
       if (p.model !== 'claude-sonnet-5-5') { const er = new Error('invalid_request_error: bad'); er.status = 400; throw er; }
@@ -306,7 +390,7 @@ const draftId = (m) => Number((/kt:ok:(\d+)/.exec(JSON.stringify(m.reply_markup)
     if (madeOrders.length) { await db('order_items').whereIn('order_id', madeOrders).del(); await db('orders').whereIn('id', madeOrders).del(); }
     await db('ke_toan_nhap').del();
     await db('ke_toan_chung_tu').del();
-    await settings.save({ telegram_chat_id: keep.telegram_chat_id || '', telegram_ketoan_thread: keep.telegram_ketoan_thread || '', telegram_ketoan_chat_id: keep.telegram_ketoan_chat_id || '', ke_toan_tu_ngay: keep.ke_toan_tu_ngay || '2026-12-09', ke_toan_b2b_tu_ngay: keep.ke_toan_b2b_tu_ngay || '', telegram_admin_only: keep.telegram_admin_only ?? '1' });
+    await settings.save({ ke_toan_nguoi: keep.ke_toan_nguoi || '', telegram_chat_id: keep.telegram_chat_id || '', telegram_ketoan_thread: keep.telegram_ketoan_thread || '', telegram_ketoan_chat_id: keep.telegram_ketoan_chat_id || '', ke_toan_tu_ngay: keep.ke_toan_tu_ngay || '2026-12-09', ke_toan_b2b_tu_ngay: keep.ke_toan_b2b_tu_ngay || '', telegram_admin_only: keep.telegram_admin_only ?? '1' });
     console.log(`\n${passed} đạt, ${failed} lỗi`);
     await db.destroy();
     process.exit(failed ? 1 : 0);

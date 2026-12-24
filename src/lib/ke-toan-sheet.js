@@ -28,7 +28,7 @@ function toRow(x) {
     : loai === 'nhap_hang' ? 'Nhập hàng'
     : loai === 'nop_thue' ? (x.category === 'Thuế VAT' ? 'Nộp thuế VAT' : 'Nộp thuế khác, phí')
     : loai === 'gop_von' ? 'Góp vốn'
-    : loai === 'rut_tien' ? 'Tạm ứng'
+    : loai === 'rut_tien' || loai === 'hoan_ung' ? 'Tạm ứng' // trả lại tiền ứng: không phải chi phí mới
     : 'Thu khác';
   const ai = `${x.paid_by || ''} ${x.created_by || ''}`;
   const nguoi = /huy[eề]n/i.test(ai) ? 'Huyền' : /v[ĩi]\b/i.test(ai) ? 'Vĩ' : 'Khác';

@@ -6,6 +6,7 @@ const express = require('express');
 const crypto = require('crypto');
 const db = require('../db');
 const settings = require('../lib/settings');
+const nc = require('../lib/nguoi-chi');
 
 const router = express.Router();
 const bam = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
@@ -17,9 +18,11 @@ router.get('/cong-chi-phi', async (req, res) => {
   res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' });
   const ds = await db('expenses').where({ source: 'telegram' }).orderBy('id')
     .select('id', 'spent_on', 'loai', 'category', 'amount', 'note', 'supplier', 'paid_by', 'account', 'invoice_no', 'created_by');
+  const ten = await nc.danhSach();
+  const chua = new Set((await require('../lib/ke-toan').chuaSoat()).map((x) => x.id)); // khoản cũ bot tự điền là công ty, chưa ai xác nhận
   return res.json({
     chi: ds.map((x) => ({ id: x.id, ngay: x.spent_on, loai: x.loai || 'chi_phi', nhom: x.category, tien: Number(x.amount), noi_dung: x.note || '', ncc: x.supplier || '',
-      nguoi: x.paid_by || '', tai_khoan: x.account || '', so_hd: x.invoice_no || '', ghi_boi: x.created_by || '' })),
+      nguoi: nc.chuan(x.paid_by, ten), tai_khoan: x.account || '', so_hd: x.invoice_no || '', ghi_boi: x.created_by || '', ro: !chua.has(x.id) })),
   });
 });
 

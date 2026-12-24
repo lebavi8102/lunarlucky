@@ -25,6 +25,12 @@ const EXPENSE_CATEGORIES = [
   'Mặt bằng, điện nước',
   'Thuế, phí khác',
   'Khác',
+  // thêm 24/12/2026, để SAU cùng: nút trên thẻ của bot nhớ nhóm theo số thứ tự
+  'Đi lại, xăng xe',
+  'Điện thoại, internet',
+  'Thiết bị, đồ dùng',
+  'Thiết kế, hình ảnh',
+  'Tiếp khách, quà biếu',
 ];
 
 const VN = '+07:00';

@@ -656,10 +656,12 @@ router.use(
       },
       {
         name: 'category', label: 'Nhóm chi phí', type: 'select', required: true,
-        options: [...profit.EXPENSE_CATEGORIES, 'Nhập hàng', 'Thuế VAT', 'Thuế khác', 'Góp vốn', 'Rút tiền', 'Thu khác'].map((c) => ({ value: c, label: c })), default: profit.EXPENSE_CATEGORIES[0],
+        options: [...profit.EXPENSE_CATEGORIES, 'Nhập hàng', 'Thuế VAT', 'Thuế khác', 'Góp vốn', 'Rút tiền', 'Thu khác', 'Trả lại tiền ứng'].map((c) => ({ value: c, label: c })), default: profit.EXPENSE_CATEGORIES[0],
       },
       { name: 'amount', label: 'Số tiền (₫)', type: 'money', required: true },
       { name: 'note', label: 'Ghi chú', type: 'text', max: 300, help: 'VD: Ship GHTK 12 đơn tuần 2/12, in 200 thẻ cảm ơn...' },
+      { name: 'account', label: 'Tiền lấy từ đâu', type: 'select', options: [{ value: '', label: 'Không ghi' }, { value: 'TK công ty', label: 'Tài khoản công ty' }, { value: 'Tiền mặt', label: 'Quỹ tiền mặt công ty' }, { value: 'TK cá nhân', label: 'Tiền riêng, công ty nợ lại' }] },
+      { name: 'paid_by', label: 'Người bỏ tiền', type: 'text', max: 40, help: 'Ghi khi chọn "Tiền riêng", hoặc người nhận khi công ty trả lại tiền ứng.' },
     ],
     validate: (v) => (v.amount != null && v.amount <= 0 ? { amount: 'Số tiền phải lớn hơn 0.' } : {}),
   }),
