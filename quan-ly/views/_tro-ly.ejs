@@ -1,6 +1,6 @@
 <%# Nút trợ lý nổi: bấm mở khung chat (nội dung lấy từ /hoi khi mở lần đầu). Không có JS thì mở trang /hoi. %>
-<a class="tro-ly" href="<%= G %>/hoi" data-tro-ly aria-haspopup="dialog" aria-label="Trợ lý, hỏi số liệu" title="Hỏi trợ lý"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#fff" d="M24 8c-9.4 0-16 5.9-16 13.9 0 4.6 2.3 8.5 6 11V40l6.7-4.6c1.1.2 2.2.3 3.3.3 9.4 0 16-5.9 16-13.8S33.4 8 24 8z"/><circle cx="18" cy="20" r="2.4" fill="#0070f4"/><circle cx="30" cy="20" r="2.4" fill="#0070f4"/><path d="M18 26c1.6 2 3.6 3 6 3s4.4-1 6-3" fill="none" stroke="#0070f4" stroke-width="2.4" stroke-linecap="round"/></svg></a>
+<a class="tro-ly" href="<%= G %>/hoi" data-tro-ly aria-haspopup="dialog" aria-label="Trợ lý, hỏi số liệu" title="Hỏi trợ lý"><%- include('_robot', { ca: false }) %></a>
 <section class="khung-chat" role="dialog" aria-label="Trợ lý" data-khung-chat="<%= user.id %>" hidden>
-  <header><b>Trợ lý</b><button type="button" data-chat-moi>Cuộc mới</button><button type="button" data-chat-dong aria-label="Đóng">×</button></header>
+  <header><span class="hinh"><%- include('_robot', { ca: true }) %></span><div><b>Trợ lý Lunar</b><p>Bạn cần xem gì?</p></div><button type="button" data-chat-moi>Cuộc mới</button><button type="button" data-chat-dong aria-label="Đóng">×</button></header>
   <div class="chat-than" data-chat-than></div>
 </section>

@@ -32,17 +32,24 @@
   const moSan = document.getElementById(new URLSearchParams(location.search).get('mo') || ''); if (moSan?.matches('dialog')) moSan.showModal();
   // Hỏi số liệu: trả lời hiện nối tiếp dưới câu trước, không tải lại trang
   const luuChat = () => { const k = $('[data-khung-chat]'); const ds = k && [...k.querySelectorAll('.luot')].slice(-10); try { if (k) sessionStorage.setItem('hoi', JSON.stringify({ u: k.dataset.khungChat, h: ds.map((x) => x.outerHTML).join('') })); } catch (_) { /* máy không cho lưu */ } };
+  const thaiTl = (x) => { const k = $('[data-khung-chat]'); if (k) k.dataset.tt = x; };
+  const goChu = async (ds) => {
+    const p = ds[0]?.closest('.khung-chat') && $('.dap', ds[0]); if (!p || document.documentElement.dataset.cd === 'tat') { thaiTl(''); return; }
+    thaiTl('noi'); const chu = p.textContent; p.style.minHeight = `${p.offsetHeight}px`; p.setAttribute('aria-label', chu); p.classList.add('go-chu'); p.textContent = '';
+    for (const t of chu.split(/(?<= )/)) { p.textContent += t; await new Promise((x) => setTimeout(x, Math.min(55, 1600 / chu.length * 5))); }
+    p.textContent = chu; p.classList.remove('go-chu'); p.removeAttribute('style'); p.removeAttribute('aria-label'); thaiTl('');
+  };
   document.addEventListener('submit', async (e) => {
     const f = e.target; if (!f.matches('form[data-hoi-ai]')) return;
     e.preventDefault(); const box = $('[data-chuoi]', f.closest('.khung-chat, .hoi')); if (box.dataset.cho) return;
     const body = new URLSearchParams(new FormData(f)); const nut = e.submitter; if (nut?.name) body.set(nut.name, nut.value);
     const cho = el('article', { className: 'luot' }, el('p', { className: 'cau-hoi', textContent: nut?.name ? nut.textContent : f.elements.cau.value }), el('p', { className: 'mo', textContent: 'Đang tra…' }));
-    box.dataset.cho = '1'; box.append(cho); cho.scrollIntoView({ block: 'center' });
+    thaiTl('nghi'); box.dataset.cho = '1'; box.append(cho); cho.scrollIntoView({ block: 'center' });
     try {
       const r = await fetch(f.action, { method: 'POST', body }); const ds = new DOMParser().parseFromString(await r.text(), 'text/html').querySelectorAll('.luot');
       if (!ds.length) { location.href = '/hoi'; return; } // hết phiên đăng nhập
-      if (cho.isConnected) { cho.replaceWith(...ds); ds[0].scrollIntoView({ block: 'start' }); luuChat(); } if (f.elements.cau) f.elements.cau.value = '';
-    } catch (_) { cho.lastChild.replaceWith(el('div', { className: 'flash error', textContent: 'Mất mạng, thử lại.' })); }
+      if (cho.isConnected) { cho.replaceWith(...ds); ds[0].scrollIntoView({ block: 'start' }); luuChat(); goChu(ds); } else thaiTl(''); if (f.elements.cau) f.elements.cau.value = '';
+    } catch (_) { cho.lastChild.replaceWith(el('div', { className: 'flash error', textContent: 'Mất mạng, thử lại.' })); thaiTl(''); }
     delete box.dataset.cho;
   });
   // Nút trợ lý nổi: mở khung chat ngay trên trang đang xem; sang trang khác vẫn giữ câu cũ, đăng xuất thì xóa
@@ -69,10 +76,20 @@
   // Đổi bộ lọc là lọc luôn
   document.querySelectorAll('form[data-tu-gui]').forEach((f) => [...f.elements].forEach((e) => e.type !== 'search' && e.addEventListener('change', () => f.submit())));
   // Bấm 1 dòng → mở chi tiết ngay dưới dòng đó; lỗi mạng hoặc Ctrl+bấm thì mở trang riêng
+  const ben = $('[data-ct-ben]'); let lanMo = 0;
+  const moBen = async (tr) => {
+    const lan = ++lanMo; tr.closest('table').querySelectorAll('.dang-xem').forEach((x) => x.classList.remove('dang-xem')); tr.classList.add('dang-xem'); ben.setAttribute('aria-busy', 'true');
+    try {
+      const r = await fetch(tr.dataset.href); const ct = new DOMParser().parseFromString(await r.text(), 'text/html').querySelector('[data-chi-tiet]'); if (!r.ok || !ct) throw new Error('không có chi tiết');
+      if (lan === lanMo) { ben.replaceChildren(ct); ben.scrollTop = 0; }
+    } catch (_) { if (lan === lanMo) ben.replaceChildren(el('p', { className: 'trong', textContent: 'Chưa mở được, bấm lại dòng này.' })); }
+    if (lan === lanMo) ben.removeAttribute('aria-busy');
+  };
+  if (ben?.offsetParent && $('[data-canh] tr[data-href]')) moBen($('[data-canh] tr[data-href]'));
   document.querySelectorAll('table[data-xo]').forEach((t) => t.addEventListener('click', async (e) => {
     const tr = e.target.closest('tr[data-href]');
     if (!tr || e.ctrlKey || e.metaKey || e.target.closest('.ct, [data-doi-chi]')) return;
-    e.preventDefault();
+    e.preventDefault(); if ('canh' in t.dataset && ben?.offsetParent) { moBen(tr); return; }
     const dangMo = tr.classList.contains('mo-ra');
     t.querySelectorAll('.mo-ra').forEach((x) => { x.classList.remove('mo-ra'); if (x.nextElementSibling?.matches('.dong-ct')) x.nextElementSibling.remove(); });
     if (dangMo) return;

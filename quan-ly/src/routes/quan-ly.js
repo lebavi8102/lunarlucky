@@ -34,6 +34,10 @@ const chuaTraDu = (q) => q.whereNot('status', 'cancelled').whereNotIn('payment_s
 router.get('/', async (req, res) => {
   const today = todayVN(); const q = (viec) => duoc(req.user, viec); const thangNay = `${today.slice(0, 7)}-01`;
   const [nay, qua, thang] = q('von') ? await Promise.all([tt.baoCao(today, today), tt.baoCao(todayVN(-1), todayVN(-1)), tt.baoCao(thangNay, today)]) : [null, null, null];
+  // So với đúng từng ấy ngày của tháng trước; ảnh cho 5 mẫu bán chạy
+  const [nam, th, ng] = today.split('-').map(Number); const dauTruoc = new Date(Date.UTC(nam, th - 2, 1)).toISOString().slice(0, 8); const cuoiTruoc = new Date(Date.UTC(nam, th - 1, 0)).getUTCDate();
+  const cungKy = q('von') ? (await tt.baoCao(`${dauTruoc}01`, `${dauTruoc}${String(Math.min(ng, cuoiTruoc)).padStart(2, '0')}`)).tong.doanhThu : 0;
+  const anh = new Map(thang && thang.hang.length ? (await db('products').whereIn('name', thang.hang.slice(0, 5).map((h) => h.ten)).select('id', 'name', 'image_id')).map((p) => [p.name, p]) : []);
   const mau = q('kho') ? await kho.bang() : []; const sapHet = q('kho') ? (await loHan()).filter((l) => l.muc !== 'con') : [];
   const khach = q('don') ? await tt.khachHang() : []; const ncNo = q('ncc') && !q('kho') ? (await ncc.danhSach()).filter((n) => n.no > 0) : [];
   const chuaTra = Number((await db('orders').modify(chuaTraDu).count({ n: '*' }).first()).n);
@@ -50,7 +54,7 @@ router.get('/', async (req, res) => {
     ['thu', '/don-hang?loc=no', 'wallet', 'Thu tiền', chuaTra ? `${chuaTra} đơn chưa trả đủ` : 'Khách đã trả đủ'],
     ...(q('kho') ? [] : [['quy', '/so-quy?mo=phieu-chi', 'pen', 'Ghi chi tiền', 'Lập phiếu chi'], ['ncc', '/nha-cung-cap', 'building', 'Trả nhà cung cấp', ncNo.length ? `Đang nợ ${ncNo.length} nơi` : 'Không còn nợ'], ['von', '/bao-cao', 'chart', 'Báo cáo', 'Doanh thu, lãi']]),
   ].filter(([v]) => q(v));
-  res.render('tong-quan', { title: 'Tổng quan', viec, vat, nay, qua, thang, no, canGiao, giao: await giao.tienDo(canGiao.map((o) => o.id)), thieu: mau.filter((h) => h.thieu && !h.coCT), canDong, sapHet, ganDay, homNay: today, khachNo: khach.filter((k) => k.no > 0).sort((a, b) => b.no - a.no) });
+  res.render('tong-quan', { title: 'Tổng quan', viec, vat, nay, qua, thang, cungKy, anh, no, canGiao, giao: await giao.tienDo(canGiao.map((o) => o.id)), thieu: mau.filter((h) => h.thieu && !h.coCT), canDong, sapHet, ganDay, homNay: today, khachNo: khach.filter((k) => k.no > 0).sort((a, b) => b.no - a.no) });
 });
 
 /* ---------- Hàng hóa ---------- */

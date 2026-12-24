@@ -1,17 +1,21 @@
 <!doctype html>
-<html lang="vi">
+<html lang="vi" data-nen="toi" data-cd="bat">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1a3a">
+  <script src="<%= asset('/js/nen.js') %>"></script>
   <meta name="robots" content="noindex, nofollow">
   <title><%= title %> · Quản lý Lunar Lucky</title>
   <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
   <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
   <link rel="stylesheet" href="<%= asset('/css/quan-ly.css') %>">
+  <link rel="stylesheet" href="<%= asset('/css/giao-dien.css') %>">
 </head>
 <body class="<%= typeof bodyClass === 'undefined' ? '' : bodyClass %>">
+<div class="troi" aria-hidden="true"><i class="a"></i><i class="b"></i><i class="c"></i><svg data-sao><g></g><g></g><g></g></svg></div>
 <%- include('_bieu-tuong') %>
 <% if (typeof bodyClass === 'undefined') { const o = (...p) => p.some((x) => x === '' ? path === '/' : path.startsWith(G + x)) ? 'aria-current="page"' : '';
 // Mỗi mục chỉ hiện khi người đang dùng được phép vào: [đường dẫn, tên, quyền, biểu tượng]
@@ -23,8 +27,12 @@ const nhom = [
   ['Tra cứu', [['/hoi', 'Hỏi số liệu', 'moi', 'search']]],
   ['Tiền', [['/so-quy', 'Sổ quỹ', 'quy', 'wallet'], ['/bao-cao', 'Báo cáo', 'von', 'chart']]],
 ].map(([t, ds]) => [t, loc(ds)]).filter(([, ds]) => ds.length); const cua = (t) => (nhom.find(([x]) => x === t) || [0, []])[1]; const a = ([u, t]) => `<a href="${G}${u}">${t}</a>`; %>
-<header class="top">
-  <div class="brand"><a href="<%= G %>/"><img src="/img/favicon.svg" alt="" width="32" height="32"><%= s.shop_name %></a><% if (user) { %><div class="nho"><span class="an"><%= user.ten %></span><a class="an" href="<%= G %>/cai-dat" <%- o('/cai-dat') %>><svg class="ic"><use href="#i-settings"/></svg><%= duoc('chu') ? 'Cài đặt' : 'Tài khoản' %></a><form class="an" action="<%= G %>/dang-xuat" method="post"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button type="submit" aria-label="Đăng xuất" title="Đăng xuất"><svg class="ic"><use href="#i-logout"/></svg></button></form><span class="chi-dt"><%= user.ten %></span></div><% } %></div>
+<header class="top<%= user ? '' : ' chua-vao' %>">
+  <div class="brand"><a class="logo" href="<%= G %>/" aria-label="<%= s.shop_name %>, về trang đầu"><%- include('_logo') %></a><% if (user) { %><div class="nho">
+    <button type="button" data-doi-nen aria-label="Đổi nền sáng, tối" title="Đổi nền sáng, tối"><svg class="ic khi-toi" aria-hidden="true"><use href="#i-nang"/></svg><svg class="ic khi-sang" aria-hidden="true"><use href="#i-trang"/></svg></button>
+    <details class="an tk-menu" data-tu-dong><summary><span class="chu-dau" aria-hidden="true"><%= String(user.ten).trim().split(/\s+/).at(-1).slice(0, 1).toUpperCase() %></span><%= user.ten %><svg class="ic" aria-hidden="true"><use href="#i-xuong"/></svg></summary><div class="tk-o"><%- include('_chon-nen') %>
+      <a href="<%= G %>/cai-dat" <%- o('/cai-dat') %>><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg><%= duoc('chu') ? 'Cài đặt' : 'Tài khoản' %></a>
+      <form action="<%= G %>/dang-xuat" method="post"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button type="submit"><svg class="ic" aria-hidden="true"><use href="#i-logout"/></svg>Đăng xuất</button></form></div></details><span class="chi-dt"><%= user.ten %></span></div><% } %></div>
   <% if (user) { %><nav class="menu" aria-label="Menu chính"><div>
     <span><a href="<%= G %>/" <%- o('') %>>Tổng quan</a></span>
     <% if (coKho) { const h = cua('Hàng hóa'); %><span><a href="<%= G %>/hang-hoa" <%- o('/hang-hoa', '/kiem-kho', '/xuat-khac', '/dong-hop', '/han-dung') %>>Hàng hóa</a>
@@ -46,6 +54,7 @@ const nhom = [
 </nav>
 <dialog id="tat-ca" class="tat-ca" aria-label="Tất cả mục"><div><div class="dong"><b><%= user.ten %></b><button class="xoa" type="button" data-dong-hop aria-label="Đóng">×</button></div>
   <% nhom.forEach(([t, ds]) => { %><h2><%= t %></h2><p><% ds.forEach(([u, ten, , i]) => { %><a href="<%= G + u %>"><svg class="ic"><use href="#i-<%= i %>"/></svg><%= ten %></a><% }) %></p><% }) %>
+  <h2>Giao diện</h2><%- include('_chon-nen') %>
   <h2>Tài khoản</h2><p><a href="<%= G %>/cai-dat"><svg class="ic"><use href="#i-settings"/></svg><%= duoc('chu') ? 'Cài đặt' : 'Đổi mật khẩu' %></a></p>
   <form action="<%= G %>/dang-xuat" method="post"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="nut xam to" type="submit">Đăng xuất</button></form></div></dialog><% } %>
 <main>
