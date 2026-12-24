@@ -74,6 +74,11 @@ async function hocTK({ nh, stk }, ten) {
   if (co) { if (gon(co.ten) === gon(ten) && (stk || '').length <= (co.stk || '').length) return; co.ten = ten; if ((stk || '').length > (co.stk || '').length) co.stk = stk; if (nh) co.nh = nh; } else tk.push({ nh: nh || '', stk: stk || '', ten });
   await settings.save({ ke_toan_stk: JSON.stringify(tk.slice(-60)) });
 }
+/** Soát lại 1 khoản ghi nhầm → quên điều đã học nhầm từ khoản đó (chỉ khi có số tài khoản hoặc là của công ty). */
+async function quenTK({ nh, stk }, ten) {
+  const tk = await dsTK(); const con = tk.filter((x) => !(gon(x.ten) === gon(ten) && (stk ? x.stk && cungSo(x.stk, stk) : ten === 'cong_ty' && !x.stk && x.nh === nh)));
+  if (con.length !== tk.length) await settings.save({ ke_toan_stk: JSON.stringify(con) });
+}
 const tenTK = ({ nh, stk }) => [nh, stk && `…${stk.slice(-4)}`].filter(Boolean).join(' ');
 
-module.exports = { nganHang, soTK, dsTK, cuaAi, hocTK, tenTK, UNG, gon, laLunar, chuan, tach, tenDat, danhSach, congTyNo, noCua };
+module.exports = { nganHang, soTK, dsTK, cuaAi, hocTK, quenTK, tenTK, UNG, gon, laLunar, chuan, tach, tenDat, danhSach, congTyNo, noCua };

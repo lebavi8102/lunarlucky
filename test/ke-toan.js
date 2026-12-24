@@ -58,7 +58,7 @@ kt._setClient({ messages: { create: async (p) => {
   const hasImg = last.some((c) => c.type === 'image');
   const t = last.find((c) => c.type === 'text').text;
   const use = (name, input) => ({ content: [{ type: 'tool_use', id: 't1', name, input }] });
-  if (hasImg) return use('ghi_so', { loai: 'nhap_hang', so_tien: 10800000, ngay: todayVN(), noi_dung: 'Nhập 200 hộp Danisa', nha_cung_cap: 'NCC Minh Anh', nguon: 'cong_ty', co_hoa_don: true, thue_suat: 8, tien_vat: 800000, so_hoa_don: '0000456' });
+  if (hasImg) return use('ghi_so', { loai: 'nhap_hang', so_tien: 10800000, ngay: todayVN(), noi_dung: 'Nhập 200 hộp Danisa', nha_cung_cap: 'NCC Minh Anh', nguoi: 'CTY TNHH THUONG MAI LUNAR', nguon: 'cong_ty', co_hoa_don: true, thue_suat: 8, tien_vat: 800000, so_hoa_don: '0000456' });
   if (/quảng cáo/.test(t)) return use('ghi_so', { loai: 'chi_phi', nhom: 'Quảng cáo (Facebook, Zalo...)', so_tien: 3000000, ngay: todayVN(-1), noi_dung: 'Quảng cáo Facebook', nguoi: 'Vĩ' });
   if (/góp vốn/.test(t)) return use('ghi_so', { loai: 'gop_von', so_tien: 25000000, ngay: todayVN(), noi_dung: 'Góp vốn điều lệ', nguoi: 'Huyền' });
   if (/lãi bao nhiêu/.test(t)) return use('hoi', { cau_hoi: t });
@@ -412,6 +412,45 @@ const draftId = (m) => Number((/kt:ok:(\d+)/.exec(JSON.stringify(m.reply_markup)
     const r1 = await xem('rut');
     ok(r1.loai === 'chi_phi' && r1.account === 'TK cá nhân' && r1.paid_by === 'Lê Thị Mẫu', 'Đổi loại xong ghi đúng người bỏ tiền');
     ok(Number((await db('expenses').count({ n: '*' }).first()).n) === n3 && Number((await db('expenses').sum({ n: 'amount' }).first()).n) === tong3, 'Soát xong: số khoản và tổng tiền không đổi');
+
+    // AI nhầm người nhận là công ty / khoản của công ty → không được ghi công ty trả
+    await settings2.save({ ke_toan_stk: JSON.stringify([{ nh: 'VPBank', stk: '1234567890123', ten: 'Lê Thị Mẫu' }, { nh: 'Techcombank', stk: '1903555555', ten: 'cong_ty' }]) });
+    await themCu('nham1', { supplier: 'CONG TY TNHH NHAN TIEN' }, khoan({ nguon: 'cong_ty', ngan_hang_nguon: 'VPBank' }));
+    await themCu('nham2', { account: 'TK công ty' }, khoan({ nguon: 'cong_ty', ngan_hang_nguon: 'Techcombank', stk_nguon: '1903555555' }));
+    await db('ke_toan_nhap').insert({ status: 'luu', expense_id: khoanCu.nham2, created_by: 'T', data: JSON.stringify({ sua: khoanCu.nham2, loai: 'chi_phi', nguon: 'cong_ty', nh: 'Techcombank', stk: '1903555555', doc: {} }) });
+    ok(!(await kt.chuaSoat()).some((v) => v.id === khoanCu.nham2), 'Khoản đã soát thì không hỏi nữa');
+    await tg.handleUpdate(msg(`/soatchi ${khoanCu.nham2}`));
+    ok(await den(/Tài khoản Techcombank …5555 của ai/), '/soatchi kèm số → mở lại đúng khoản đó, quên tài khoản học nhầm');
+    ok((await xem('nham1')).paid_by === 'Lê Thị Mẫu' && (await xem('nham1')).account === 'TK cá nhân', 'Người nhận là công ty → không ghi nhầm công ty trả');
+    await tg.handleUpdate(cbOf(nutTen().callback_data)); await den(/Đã soát hết/);
+    ok((await xem('nham2')).paid_by === 'Lê Thị Mẫu' && (await xem('nham2')).amount === 100000, 'Sửa lại khoản ghi nhầm');
+    await tg.handleUpdate(msg('/soatchi 999999')); ok(/Không thấy khoản nào/.test(lastSend().text), '/soatchi số không có → báo');
+    await settings2.save({ ke_toan_stk: JSON.stringify([{ nh: 'VPBank', stk: '1234567890123', ten: 'Lê Thị Mẫu' }]) });
+
+    // Phần mềm quản lý báo người chi đã chọn ở đó → bot nhận theo, không hỏi lại
+    {
+      const bam = (v) => require('crypto').createHash('sha256').update(v).digest('hex'); const khoa = `chi-${'b2'.repeat(16)}`; const cuKhoa = (await settings2.all()).ke_toan_phan_mem;
+      await settings2.save({ ke_toan_phan_mem: bam(khoa), ke_toan_stk: JSON.stringify([{ nh: 'Techcombank', stk: '1903555555', ten: 'cong_ty' }]) });
+      await themCu('pm1', {}, khoan({ ngan_hang_nguon: 'ACB' })); await themCu('pm2', { account: 'TK công ty' }); await themCu('pm3', { loai: 'rut_tien', category: 'Rút tiền', paid_by: 'Lê Thị Mẫu' });
+      await themCu('pm4', {}); await db('ke_toan_nhap').insert({ status: 'luu', expense_id: khoanCu.pm4, created_by: 'T', data: JSON.stringify({ sua: khoanCu.pm4, loai: 'chi_phi', nguon: 'cong_ty', nh: 'Techcombank', stk: '1903555555' }) });
+      const [ngoai] = await db('expenses').insert({ loai: 'chi_phi', category: 'Khác', amount: 5000, spent_on: todayVN(), note: 'web', source: 'admin' });
+      await tg.handleUpdate(msg('/soatchi')); await den(/Soát khoản #/); const theCu = /kt:x:(\d+)/.exec(JSON.stringify(hoiThe().reply_markup))[1]; const dangHoi = Number(/#(\d+)/.exec(hoiThe().text)[1]);
+      const ap = require('express')(); ap.use(require('express').json({ limit: '100kb' })); ap.use(require('../src/routes/cong-chi-phi').router); const sv = await new Promise((z) => { const s = ap.listen(0, '127.0.0.1', () => z(s)); });
+      const gui = (chon, key = khoa) => new Promise((z, h) => { const b = JSON.stringify({ chon }); const q = require('http').request({ port: sv.address().port, host: '127.0.0.1', path: '/cong-chi-phi', method: 'POST', headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(b), 'x-quan-ly-key': key } }, (r) => { let t = ''; r.on('data', (c) => { t += c; }); r.on('end', () => z({ s: r.statusCode, j: t ? JSON.parse(t) : null })); }); q.on('error', h); q.end(b); });
+      const V = { loai: 'chi_phi', nhom: 'Đi lại, xăng xe', tai_khoan: 'TK cá nhân', nguoi: 'Lê Thị Mẫu' }; const tong = async () => [Number((await db('expenses').count({ n: '*' }).first()).n), Number((await db('expenses').sum({ n: 'amount' }).first()).n)].join(); const t0 = await tong();
+      ok((await gui([{ ...V, id: khoanCu.pm1 }], 'sai')).s === 404 && !(await xem('pm1')).paid_by, 'Sai mã → không nhận gì');
+      ok((await gui('x')).s === 400, 'Gửi sai kiểu → từ chối');
+      const xau = await gui([{ ...V, id: khoanCu.pm1, loai: 'gop_von' }, { ...V, id: khoanCu.pm1, nhom: 'Nhóm lạ' }, { ...V, id: khoanCu.pm1, nguoi: '' }, { ...V, id: khoanCu.pm1, tai_khoan: 'x' }, { ...V, id: ngoai }, { ...V, id: 99999999 }, null]);
+      ok(xau.s === 200 && !xau.j.nhan.length && !(await xem('pm1')).paid_by && !(await xem(ngoai)).paid_by, 'Điều không hợp lệ, khoản không phải của bot → bỏ qua');
+      const r = await gui([{ ...V, id: khoanCu.pm1, tien: 1, amount: 1 }, { id: khoanCu.pm2, loai: 'chi_phi', nhom: 'Khác', tai_khoan: 'TK công ty', nguoi: '' }, { id: khoanCu.pm3, loai: 'rut_tien', nhom: 'Rút tiền', tai_khoan: 'TK công ty', nguoi: '' }, { ...V, id: khoanCu.pm4 }]);
+      const p1 = await xem('pm1'); const j1 = r.j.chi.find((v) => v.id === khoanCu.pm1);
+      ok(r.j.nhan.length === 4 && p1.paid_by === 'Lê Thị Mẫu' && p1.account === 'TK cá nhân' && p1.category === 'Đi lại, xăng xe' && j1.ro && j1.nguoi === 'Lê Thị Mẫu' && await tong() === t0, 'Nhận người chi, nhóm; số khoản và số tiền không đổi');
+      ok((await xem('pm3')).paid_by === 'Lê Thị Mẫu' && !(await kt.chuaSoat()).some((v) => ['pm1', 'pm2', 'pm3', 'pm4'].some((k) => khoanCu[k] === v.id)), 'Đã chọn ở phần mềm → /soatchi không hỏi lại');
+      const tk = await require('../src/lib/nguoi-chi').dsTK(); ok(tk.some((v) => v.nh === 'ACB' && v.ten === 'Lê Thị Mẫu') && tk.find((v) => v.stk === '1903555555').ten === 'Lê Thị Mẫu', 'Bot học tài khoản từ điều đã chọn, sửa tài khoản nhớ nhầm');
+      if (Object.values(khoanCu).slice(-4).includes(dangHoi)) { await tg.handleUpdate(cbOf(`kt:x:${theCu}`)); ok((await xem(dangHoi)).paid_by === (await xem(dangHoi)).paid_by && (await db('ke_toan_nhap').where({ id: theCu }).first()).status === 'cu', 'Thẻ đang hỏi trong nhóm hết hiệu lực'); }
+      const nd = Number((await db('ke_toan_nhap').count({ n: '*' }).first()).n); await gui([{ ...V, id: khoanCu.pm1 }]); ok(Number((await db('ke_toan_nhap').count({ n: '*' }).first()).n) === nd, 'Gửi lại điều đã nhận → không ghi thêm');
+      sv.close(); await db('expenses').where({ id: ngoai }).del(); await settings2.save({ ke_toan_phan_mem: cuKhoa || '', ke_toan_stk: JSON.stringify([{ nh: 'VPBank', stk: '1234567890123', ten: 'Lê Thị Mẫu' }]) });
+    }
 
     // Biên lai mới: chỉ thấy app / tài khoản
     kt._setClient({ messages: { create: async () => ({ content: [{ type: 'tool_use', id: 't', name: 'ghi_so', input: tra }] }) } });
