@@ -42,13 +42,17 @@ async function vao(email, mk) {
 const khongDau = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
 /** Các số có trong thư (bỏ dấu chấm, phẩy, số 0 đầu) để biết thư nói về hóa đơn nào. */
 const cacSo = (s) => [...new Set((s.match(/\d[\d.,-]*/g) || []).map((x) => x.replace(/\D/g, '').replace(/^0+(?=\d{1,8}$)/, '')).filter((x) => x.length && x.length < 16))].slice(0, 150);
+/** Nơi hay nhắc chữ hóa đơn mà không gửi hóa đơn mua hàng: quảng cáo Meta, thông báo của cơ quan thuế. */
+const KHONG_GUI = /@([\w-]+\.)*(facebook\.com|facebookmail\.com|meta\.com|instagram\.com|gdt\.gov\.vn)$/i;
+/** Thư báo có hóa đơn: tiêu đề nói về hóa đơn, hoặc trong thư có số hóa đơn hay mã tra cứu. Thư chào hàng chỉ nhắc chữ hóa đơn thì bỏ. */
+const nhacHd = (tieuDe, chu) => /hoa\s?don|e-?invoice|hddt/.test(khongDau(tieuDe)) || /ma (so )?(tra cuu|nhan hoa don|bi mat)[^\n]{0,40}[:\s]\s*[a-z0-9_-]*\d|(hoa don[^\n\d]{0,40} so|so (hoa don|hd)|invoice no)\W{0,5}\d/.test(khongDau(chu.slice(0, 5000)));
 /** 1 lá thư → lưu hóa đơn kèm theo; không có file mà nói về hóa đơn thì ghi thành việc cần làm. Trả về số hóa đơn mới. */
 async function xuLy(tho, khoaThu, rac) {
   const t = docThu(tho); const ds = [];
   for (const f of t.file) { if (!/\.(xml|zip)$/i.test(f.ten) && !/(xml|zip)/.test(f.kieu)) continue; try { ds.push(...docFile(f.buf)); } catch (e) { if (!e.nguoiDung) throw e; /* file kèm không phải hóa đơn */ } }
   if (ds.length) return (await hd.them(ds, { nguon: 'gmail' })).moi;
   const chu = `${t.tieuDe} ${t.chu}`; const coPdf = t.file.some((f) => /\.pdf$/i.test(f.ten) || /pdf/.test(f.kieu));
-  if (rac || !(t.link || coPdf) || !/hoa\s?don|e-?invoice|hddt/.test(khongDau(`${t.tieuDe} ${t.chu.slice(0, 5000)}`))) return 0;
+  if (rac || KHONG_GUI.test(String(t.tuMail || '').trim()) || !(t.link || coPdf) || !nhacHd(t.tieuDe || '', t.chu)) return 0;
   const khoa = crypto.createHash('sha256').update(t.maThu || khoaThu).digest('hex'); if (await db('thu_vat').where({ khoa }).first('id')) return 0;
   const so = cacSo(chu); const co = new Set(so); if (await daCo(co)) return 0;
   const ncc = await db('nha_cung_cap').select('id', 'ten', 'mst'); const n = ncc.find((x) => x.mst && co.has(x.mst.replace(/\D/g, '').replace(/^0+(?=\d{1,8}$)/, ''))) || ncc.find((x) => hd.cungTen(x.ten, t.tuTen));
