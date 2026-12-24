@@ -24,10 +24,10 @@ async function luu(id, b, q = db) {
     const data = Buffer.from(String(b.anh).replace(/^data:[^,]*,/, ''), 'base64'); const mime = loaiAnh(data);
     if (!mime || data.length > 1024 * 1024) return { error: 'Ảnh không đọc được, chọn ảnh JPG hoặc PNG khác.' };
     [row.image_id] = await q('media').insert({ mime, data });
-  }
+  } else if (b.bo_anh) row.image_id = null;
   if (!id) { const [moi] = await q('products').insert(row); return { id: moi }; }
   await q('products').where({ id }).update(row);
-  if (row.image_id && cu.image_id) await q('media').where({ id: cu.image_id }).del();
+  if (row.image_id !== undefined && cu.image_id) await q('media').where({ id: cu.image_id }).del();
   return { id };
 }
 module.exports = { luu, GIA };

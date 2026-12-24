@@ -109,8 +109,10 @@
     const nhan = async (t) => {
       const b = await createImageBitmap(t); const k = Math.min(1, 640 / Math.max(b.width, b.height)); const c = el('canvas', { width: Math.round(b.width * k), height: Math.round(b.height * k) });
       const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(b, 0, 0, c.width, c.height);
-      const u = c.toDataURL('image/jpeg', 0.85); oAnh.form.elements.anh.value = u; $('[data-xem-anh]').src = u; $('[data-xem-anh]').hidden = false;
+      const u = c.toDataURL('image/jpeg', 0.85); oAnh.form.elements.anh.value = u; oAnh.form.elements.bo_anh.value = ''; $('[data-xem-anh]').src = u; $('[data-xem-anh]').hidden = false;
     };
+    // Dấu ×: bỏ ảnh đang hiện; ảnh đã lưu chỉ mất khi bấm Lưu
+    $('[data-bo-anh]').addEventListener('click', () => { oAnh.form.elements.anh.value = ''; oAnh.form.elements.bo_anh.value = '1'; oAnh.value = ''; $('[data-xem-anh]').hidden = true; $('[data-xem-anh]').removeAttribute('src'); noi(''); oAnh.focus(); });
     const loiAnh = $('[data-loi-anh]'); const noi = (s) => { loiAnh.textContent = s; loiAnh.hidden = !s; };
     const dan = async (t) => { try { await nhan(t); oAnh.value = ''; noi(''); } catch (_) { noi('Không đọc được ảnh vừa dán. Thử chép lại ảnh.'); } };
     oAnh.addEventListener('change', async () => {
