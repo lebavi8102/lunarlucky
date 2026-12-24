@@ -4,7 +4,7 @@
   const tr = document.querySelector('[data-kiem-hang]'); if (!tr) return;
   const fmt = new Intl.NumberFormat('en-US'); const $ = (s, r = document) => r.querySelector(s); const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const el = (tag, props = {}, ...con) => { const e = Object.assign(document.createElement(tag), props); e.append(...con); return e; };
-  const bo = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase(); const tien = (n) => (n == null ? '' : fmt.format(n));
+  const tien = (n) => (n == null ? '' : fmt.format(n));
   let hen; const bao = (chu) => { const b = $('[data-bao]'); b.textContent = chu; b.classList.add('hien'); clearTimeout(hen); hen = setTimeout(() => b.classList.remove('hien'), 2200); };
   const du = JSON.parse($('#du-kiem').textContent); let hang = du.hang;
 
@@ -12,10 +12,10 @@
   const hop = { dem: (h) => !h.dem, anh: (h) => !h.anh, gia: (h) => !h.gia || ('giaNhap' in h && !h.giaNhap && !h.khoaVon), het: () => true }; const het = { dem: 'Đã đếm hết.', anh: 'Món nào cũng có ảnh rồi.', gia: 'Món nào cũng có giá rồi.', het: 'Chưa có món nào.' };
   let loc = 'dem'; try { loc = sessionStorage.getItem('kiem-loc') || 'dem'; } catch (_) { /* máy không cho lưu */ } if (!hop[loc]) loc = 'dem';
   const ds = $('[data-ds]'); const oTim = $('[data-tim]');
-  const xem = () => { const tu = bo(oTim.value).split(/\s+/).filter(Boolean); return hang.filter((h) => (tu.length || hop[loc](h)) && tu.every((t) => bo(`${h.ten} ${h.ma} ${h.nhom}`).includes(t))); };
+  const xem = () => { const q = oTim.value.trim(); return q ? TimHang.tao(hang)(q) : { khop: hang.filter(hop[loc]), gan: [] }; };
   const ve = () => {
-    const x = xem(); const tim = !!oTim.value.trim();
-    ds.replaceChildren(...x.map((h) => { const b = el('button', { type: 'button', className: 'kh-mon' }, h.anh ? el('img', { src: `/media/${h.anh}`, alt: '', loading: 'lazy', width: 52, height: 52 }) : el('i', { innerHTML: '<svg class="ic" aria-hidden="true"><use href="#i-may-anh"/></svg>' }), el('span', {}, el('b', { textContent: h.ten }), el('small', { textContent: [h.ma, h.nhom].filter(Boolean).join(' · ') })), el('span', { className: 'r' }, el('b', { textContent: h.gia ? tien(h.gia) : 'Chưa có giá', className: h.gia ? '' : 'chua' }), el('strong', { className: h.dem ? '' : 'chua', textContent: `Tồn: ${tien((h.dem || []).reduce((t, l) => t + l.sl, 0))}` }))); b.dataset.mon = h.id; return b; }));
+    const r = xem(); const x = [...r.khop, ...r.gan]; const tim = !!oTim.value.trim(); const dong = x.map((h) => { const b = el('button', { type: 'button', className: 'kh-mon' }, h.anh ? el('img', { src: `/media/${h.anh}`, alt: '', loading: 'lazy', width: 52, height: 52 }) : el('i', { innerHTML: '<svg class="ic" aria-hidden="true"><use href="#i-may-anh"/></svg>' }), el('span', {}, el('b', { textContent: h.ten }), el('small', { textContent: [h.ma, h.nhom].filter(Boolean).join(' · ') })), el('span', { className: 'r' }, el('b', { textContent: h.gia ? tien(h.gia) : 'Chưa có giá', className: h.gia ? '' : 'chua' }), el('strong', { className: h.dem ? '' : 'chua', textContent: `Tồn: ${tien((h.dem || []).reduce((t, l) => t + l.sl, 0))}` }))); b.dataset.mon = h.id; return b; });
+    if (r.gan.length) dong.splice(r.khop.length, 0, el('p', { className: 'gan-giong', textContent: 'Gần giống' })); ds.replaceChildren(...dong);
     $$('[data-loc]').forEach((b) => { b.setAttribute('aria-pressed', !tim && b.dataset.loc === loc); $('b', b).textContent = hang.filter(hop[b.dataset.loc]).length; }); $('[data-da-dem]').textContent = `${hang.filter((h) => h.dem).length}/${hang.length} hàng hóa`;
     const t = $('[data-trong]'); t.hidden = !!x.length; t.textContent = tim ? 'Không thấy món này. Bấm nút + để thêm.' : het[loc];
   };

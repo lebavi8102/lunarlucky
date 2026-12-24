@@ -15,7 +15,7 @@ const layGia = (req) => (duoc(req.user, 'von') ? lo.gia() : KHONG_GIA); // khôn
 const router = express.Router();
 const so = (v) => { const s = String(v ?? '').replace(/[.,\s₫]/g, ''); return s === '' ? 0 : /^\d+$/.test(s) ? Number(s) : NaN; };
 const docJson = (v) => { try { return JSON.parse(String(v || '')); } catch (_) { return null; } };
-const monMap = async () => new Map((await db('products').where({ loai: 'mon' }).select('id', 'name', 'sku', 'don_vi', 'is_active')).map((m) => [m.id, m]));
+const monMap = async () => new Map((await db('products').where({ loai: 'mon' }).select('id', 'name', 'sku', 'don_vi', 'is_active', 'nhom', 'image_id')).map((m) => [m.id, m]));
 
 /* ---------- Công thức: chuẩn của mẫu, hoặc riêng cho 1 đơn (?don=) ---------- */
 router.get('/hang-hoa/:id/cong-thuc', async (req, res, next) => {
@@ -24,7 +24,7 @@ router.get('/hang-hoa/:id/cong-thuc', async (req, res, next) => {
   if (req.query.don && (!don || !dh.CHUA_DI.includes(don.status))) { bao(req, 'error', 'Chỉ đổi món được cho đơn chưa đi giao.'); return res.redirect(don ? `/don-hang/${don.id}` : '/don-hang'); }
   const [ct, gia, mon] = await Promise.all([dh.congThucDon(don && don.id, h.id), layGia(req), monMap()]);
   const dang = new Set(ct ? ct.ds.map((m) => m.id) : []);
-  res.render('cong-thuc', { title: `Công thức ${h.name}`, h, don, ct, du: { mon: [...mon.values()].filter((m) => m.is_active || dang.has(m.id)).map((m) => ({ id: m.id, ma: m.sku || '', ten: m.name, dv: m.don_vi || '', gia: gia.moi(m.id) })), ds: ct ? ct.ds : [] } });
+  res.render('cong-thuc', { title: `Công thức ${h.name}`, h, don, ct, du: { mon: [...mon.values()].filter((m) => m.is_active || dang.has(m.id)).map((m) => ({ id: m.id, ma: m.sku || '', ten: m.name, dv: m.don_vi || '', nhom: m.nhom || '', anh: m.image_id, gia: gia.moi(m.id) })), ds: ct ? ct.ds : [] } });
 });
 router.post('/hang-hoa/:id/cong-thuc', async (req, res) => {
   const id = Number(req.params.id) || 0; const orderId = Number(req.body.don) || null; const raw = docJson(req.body.data);

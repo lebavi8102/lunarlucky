@@ -22,7 +22,7 @@ const botChi = require('../lib/bot-chi');
 const { ky: chonKy, laNgay, NHOM_CHI_PHI } = require('../lib/ky');
 const { bao } = require('../lib/bao');
 const { duoc } = require('../lib/quyen');
-const { todayVN, money, slugify, normalizePhone, ymd, toDate } = require('../lib/format');
+const timHang = require('../../public/js/tim'); const { todayVN, money, slugify, normalizePhone, ymd, toDate } = require('../lib/format');
 
 const router = express.Router();
 const docFile = express.raw({ type: () => true, limit: '5mb' }); // file Excel gửi thẳng, mã bảo vệ nằm ở header
@@ -67,12 +67,15 @@ router.get('/hang-hoa', async (req, res) => {
   const q = String(req.query.q || '').trim().slice(0, 60);
   const loc = ['con', 'het', 'thieu', 'chua', 'nghi'].includes(req.query.loc) ? req.query.loc : '';
   const nhom = String(req.query.nhom || '').slice(0, 60); const loai = req.query.loai === 'mon' ? 'mon' : 'hop'; const gia = loai === 'mon' && duoc(req.user, 'von') ? await lo.gia() : null;
-  const key = slugify(q); const xep = Object.hasOwn(XEP_HANG, String(req.query.xep)) ? req.query.xep : '';
-  const tat = (await kho.bang({ nghi: loc === 'nghi' })).filter((h) => h.loai === loai); const cacNhom = [...new Set(tat.map((h) => h.nhom).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'vi'));
-  const rows = tat.filter((h) => !nhom || h.nhom === nhom).filter((h) => !q || slugify(h.name).includes(key || '\n') || String(h.sku || '').toLowerCase().includes(q.toLowerCase()))
+  const xep = Object.hasOwn(XEP_HANG, String(req.query.xep)) ? req.query.xep : '';
+  const moiLoai = await kho.bang({ nghi: loc === 'nghi' }); const tat = moiLoai.filter((h) => h.loai === loai); const cacNhom = [...new Set(tat.map((h) => h.nhom).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'vi'));
+  const rows = tat.filter((h) => !nhom || h.nhom === nhom)
     .filter((h) => (loc === 'con' ? h.daDem && h.ton > 0 : loc === 'het' ? !h.daDem || h.ton <= 0 : loc === 'thieu' ? h.thieu : loc === 'chua' ? !h.daDem : loc === 'nghi' ? !h.is_active : true)); if (xep) rows.sort(XEP_HANG[xep][1]);
-  if (req.query.xuat) return gui(res, 'Danh-sach-hang-hoa', HANG(duoc(req.user, 'von')), rows.map(dongHang));
-  res.render('hang-hoa', { title: loai === 'mon' ? 'Món lẻ' : 'Hàng hóa', rows, q, loc, loai, nhom, cacNhom, gia, xep, XEP_HANG, tong: { ton: rows.reduce((t, h) => t + (h.daDem ? h.ton : 0), 0), giu: rows.reduce((t, h) => t + h.giu, 0) } });
+  
+  // Mở trang có sẵn chữ tìm: xếp giống hệt lúc gõ trên máy khách, dòng không khớp vẫn có trong trang nhưng ẩn đi
+  const cot = (h) => ({ ten: h.name, ma: h.sku, nhom: h.nhom }); const { khop, gan } = q ? timHang.tao(rows, cot)(q) : { khop: rows, gan: [] }; const hien = new Set([...khop, ...gan]); const gon = (h) => [h.id, h.name, h.sku || '', h.nhom || '', tonDt(h), h.giu];
+  const kia = moiLoai.filter((h) => h.loai !== loai); if (req.query.xuat) return gui(res, 'Danh-sach-hang-hoa', HANG(duoc(req.user, 'von')), khop.map(dongHang));
+  res.render('hang-hoa', { title: loai === 'mon' ? 'Món lẻ' : 'Hàng hóa', rows: [...hien, ...rows.filter((h) => !hien.has(h))], khop, gan, hien, benKia: q ? timHang.tao(kia, cot)(q).khop.length : 0, duTim: { ds: rows.map(gon), khac: kia.map(gon) }, q, loc, loai, nhom, cacNhom, gia, xep, XEP_HANG, tong: { ton: khop.reduce((t, h) => t + tonDt(h), 0), giu: khop.reduce((t, h) => t + h.giu, 0) } });
 });
 router.get('/hang-hoa/file-mau', (req, res) => gui(res, 'Mau-nhap-hang-hoa', HANG(duoc(req.user, 'von')).filter((x) => x && x.key !== 'giu'), [
   { lh: 'Hộp quà', nhom: 'Hộp Tết', sku: 'VIDU01', name: 'Hộp quà ví dụ (xóa dòng này)', price: 650000, gia_10: 600000, gia_50: 580000, gia_100: 550000, cost_price: 400000, cost_price_si: 380000, tonDem: 0, kd: 'Có' },
@@ -120,7 +123,7 @@ async function hangPhieu(req, loai, ids = null) {
   const [bang, lots, gia] = await Promise.all([kho.bang({ nghi: loai !== 'nhap' || !!ids }), lo.tonLo(), lo.gia()]); const canMua = loai === 'nhap' && req.query.can === '1';
   return bang.filter((h) => (ids ? ids.has(h.id) : h.is_active || h.ton)).map((h) => {
     const mon = h.loai === 'mon'; const g = mon ? gia.moi(h.id) : h.cost_price_si ?? h.cost_price;
-    return { id: h.id, ma: h.sku || '', ten: h.name, dvt: h.don_vi || '', nhom: h.nhom || '', ton: h.ton, daDem: h.daDem, von: g == null || !duoc(req.user, 'von') ? '' : Math.round(g), mon, coHan: !!h.co_han, ...(mon && loai !== 'nhap' ? { lo: lots.filter((l) => l.id === h.id).map((l) => ({ han: l.han, ton: l.ton })) } : {}), ...(canMua && mon && h.thieu ? { can: h.thieu } : {}) };
+    return { id: h.id, ma: h.sku || '', ten: h.name, dvt: h.don_vi || '', nhom: h.nhom || '', anh: h.image_id, ton: h.ton, daDem: h.daDem, von: g == null || !duoc(req.user, 'von') ? '' : Math.round(g), mon, coHan: !!h.co_han, ...(mon && loai !== 'nhap' ? { lo: lots.filter((l) => l.id === h.id).map((l) => ({ han: l.han, ton: l.ton })) } : {}), ...(canMua && mon && h.thieu ? { can: h.thieu } : {}) };
   });
 }
 async function trangPhieu(req, res, duong, { san = [], loi = null, kk = null, note = '' } = {}) {
@@ -458,7 +461,7 @@ router.get('/ban-hang', async (req, res) => {
   const xong = Number(req.query.xong) ? await db('orders').where({ id: Number(req.query.xong) }).first('id', 'code') : null;
   res.render('ban-hang', {
     title: 'Bán hàng', xong, tab: String(req.query.tab || '').slice(0, 30), provinces: TINH,
-    du: { uid: req.user.id, chu: duoc(req.user, 'chu'), hang: bang.filter((h) => h.is_active && h.loai === 'hop').map((h) => ({ id: h.id, ma: h.sku || '', ten: h.name, le: h.price, t10: h.gia_10, t50: h.gia_50, t100: h.gia_100, anh: h.image_id, con: h.daDem ? h.trong : null })),
+    du: { uid: req.user.id, chu: duoc(req.user, 'chu'), hang: bang.filter((h) => h.is_active && h.loai === 'hop').map((h) => ({ id: h.id, ma: h.sku || '', ten: h.name, nhom: h.nhom || '', le: h.price, t10: h.gia_10, t50: h.gia_50, t100: h.gia_100, anh: h.image_id, con: h.daDem ? h.trong : null })),
       homNay: todayVN(), khach: ds.filter((k) => k.key !== 'le').map((k) => ({ key: k.key, ten: k.ten, dt: k.phone, dc: k.address, tinh: k.province, no: k.no })) },
   });
 });

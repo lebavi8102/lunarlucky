@@ -27,7 +27,7 @@ router.get('/bao-gia', async (req, res) => {
 async function trangTao(req, res, b, { id = null, loi = null } = {}) {
   const [bang, khach, tp] = await Promise.all([kho.bang({ nghi: true }), tt.khachHang(), bg.thanhPhan()]); const dang = new Set(b.hang.map((l) => l.id));
   res.status(loi ? 422 : 200).render('bao-gia-tao', { title: id ? `Sửa báo giá ${b.code || ''}` : 'Tạo báo giá', b, id, loi, TINH,
-    du: { hang: bang.filter((h) => h.loai === 'hop' && (h.is_active || dang.has(h.id))).map((h) => ({ id: h.id, ma: h.sku || '', ten: h.name, le: h.price, t10: h.gia_10, t50: h.gia_50, t100: h.gia_100, tp: tp.get(h.id) || '' })), san: b.hang, khach: khach.filter((k) => k.key !== 'le').map((k) => ({ ten: k.ten, dt: k.phone, dc: k.address, tinh: k.province })) } });
+    du: { hang: bang.filter((h) => h.loai === 'hop' && (h.is_active || dang.has(h.id))).map((h) => ({ id: h.id, ma: h.sku || '', ten: h.name, nhom: h.nhom || '', anh: h.image_id, le: h.price, t10: h.gia_10, t50: h.gia_50, t100: h.gia_100, tp: tp.get(h.id) || '' })), san: b.hang, khach: khach.filter((k) => k.key !== 'le').map((k) => ({ ten: k.ten, dt: k.phone, dc: k.address, tinh: k.province })) } });
 }
 router.get('/bao-gia/tao', async (req, res) => {
   const cu = req.query.chep ? await bg.lay(req.query.chep) : null;

@@ -37,6 +37,8 @@ app.get('/robots.txt', (req, res) => res.type('text/plain').send('User-agent: *\
 app.get('/favicon.ico', (req, res) => res.redirect(301, '/img/favicon.svg')); // trình duyệt tự xin: trả trước phần phiên, kẻo cookie mới đè lên phiên vừa đăng nhập
 app.get('/healthz', async (req, res) => { try { await db.raw('select 1'); res.type('text/plain').send('ok'); } catch { res.status(503).type('text/plain').send('db'); } });
 app.get('/sw.js', (req, res) => res.set('Cache-Control', 'no-cache').sendFile(path.join(__dirname, 'sw.js'))); // không để máy chủ trung gian giữ bản cũ
+// Lúc web đổi bản, bản cũ có thể bị hỏi file của bản mới: đừng để máy khách giữ nhầm file cũ cả tháng
+app.use((req, res, next) => { if (req.query.v && req.query.v !== MA) res.set('Cache-Control', 'no-store'); next(); });
 app.use(express.static(tinh, { maxAge: config.isProd ? '30d' : 0 }));
 app.use(express.urlencoded({ extended: false, limit: '2mb' })); // ảnh mẫu hàng gửi kèm trong form
 app.use(session({

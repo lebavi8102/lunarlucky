@@ -18,7 +18,7 @@ async function trang(req, res, b, san, loi = null) {
   const dung = new Set([...san.map((m) => m.id), ...x.mau.flatMap((m) => m.ct.ds.map((c) => c.id))]);
   res.status(loi ? 422 : 200).render('tao-set', { title: 'Tạo set quà', b, loi, TINH, coMau: x.mau.length > 0,
     du: { them: x.them, homNay: todayVN(), san, mauChon: Number(b.mau) || null,
-      mon: x.mon.filter((m) => m.is_active || dung.has(m.id)).map((m) => ({ id: m.id, ma: m.sku || '', ten: m.name, dv: m.don_vi || '', ton: m.ton, lo: m.lo, gia: gia ? gia.moi(m.id) : null })),
+      mon: x.mon.filter((m) => m.is_active || dung.has(m.id)).map((m) => ({ id: m.id, ma: m.sku || '', ten: m.name, dv: m.don_vi || '', nhom: m.nhom || '', anh: m.image_id, ton: m.ton, lo: m.lo, gia: gia ? gia.moi(m.id) : null })),
       mau: x.mau.map((m) => ({ id: m.id, ten: m.name, le: m.price, t10: m.gia_10, t50: m.gia_50, t100: m.gia_100, cong: xemGia ? m.ct.cong : 0, ds: m.ct.ds, san: Math.max(0, m.ton) })),
       khach: khach.filter((k) => k.key !== 'le').map((k) => ({ ten: k.ten, dt: k.phone, dc: k.address, tinh: k.province })) } });
 }
