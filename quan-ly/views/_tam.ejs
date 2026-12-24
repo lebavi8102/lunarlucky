@@ -1,0 +1,2 @@
+<%# Bảng chọn trượt từ dưới lên (thời gian, sắp xếp): ds = [đường dẫn, chữ, đang chọn] %>
+<dialog class="tam" autofocus tabindex="-1" id="<%= id %>" aria-labelledby="<%= id %>-ten"><div><h2 id="<%= id %>-ten"><%= ten %></h2><% ds.forEach(([u, t, chon]) => { %><a href="<%= u %>" <%- chon ? 'aria-current="true"' : '' %>><%= t %></a><% }) %></div></dialog>

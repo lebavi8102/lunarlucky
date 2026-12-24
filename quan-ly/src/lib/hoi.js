@@ -51,7 +51,7 @@ async function tonKho(a) {
   const cau = !n ? `Không có ${goi} nào${trong} ${TEN[loc] || ''}.` : n === 1 && q ? (h.daDem ? `${h.name} còn ${sl(h.ton)} ${dv}, đơn đang giữ ${sl(h.giu)}${h.trong >= 0 ? `, còn trống ${sl(h.trong)}` : ''}.${h.thieu ? ` Thiếu ${sl(h.thieu)}.` : ''}` : `${h.name} chưa đếm kho nên chưa biết còn bao nhiêu. Đơn đang giữ ${sl(h.giu)}.`)
     : loc ? `${n} ${goi}${trong} ${TEN[loc]}.` : `Có ${n} ${goi}${trong}.`;
   return { cau, ghi: chuaDem && !(n === 1 && q) && loc !== 'thieu' ? `${chuaDem} mặt hàng chưa đếm kho nên chưa biết còn hay hết.` : '',
-    ...(n ? bang([['Hàng'], ['Tồn', 1], ['Đơn giữ', 1], ['Thiếu', 1]], ds, (x) => ({ href: `/hang-hoa/${x.id}`, o: [x.name, x.daDem ? sl(x.ton) : 'Chưa đếm', sl(x.giu), x.thieu ? sl(x.thieu) : '0'] })) : {}), link: [loai === 'mon' ? '/hang-hoa?loai=mon' : '/hang-hoa', 'Xem hàng hóa'] };
+    ...(n ? bang([['Hàng'], ['Tồn', 1], ['Đơn giữ', 1], ['Thiếu', 1]], ds, (x) => ({ href: `/hang-hoa/${x.id}`, o: [x.name, x.daDem ? sl(x.ton) : '0', sl(x.giu), x.thieu ? sl(x.thieu) : '0'] })) : {}), link: [loai === 'mon' ? '/hang-hoa?loai=mon' : '/hang-hoa', 'Xem hàng hóa'] };
 }
 
 async function hanDung(a) {

@@ -134,7 +134,7 @@ const hangHoa = (buf, { loaiMac = 'hop', doiTen = false, capNhatTon = false, cap
         const b = cu ? { ...cu, co_han: !!cu.co_han, is_active: !!cu.is_active } : { loai, is_active: true, co_han: false, sku: r.ma || (loai === 'mon' ? '' : sinh()), tranh: maFile };
         if (r.ten) b.name = r.ten; if (co.has('nhom') && r.nhom !== '') b.nhom = String(r.nhom); if (r.dvt !== undefined && r.dvt !== '') b.don_vi = String(r.dvt);
         let hong = false;
-        for (const c of ['price', 'gia_10', 'gia_50', 'gia_100', ...(coVon && (capNhatVon || !cu) ? ['cost_price', 'cost_price_si'] : [])]) { const v = soNguyen(r[c]); if (v === null || (loai === 'mon' && c !== 'cost_price')) continue; if (!(v >= 0)) { sai(`${hang.GIA[c]} "${r[c]}" không đúng, chỉ ghi số.`); hong = true; } else b[c] = v; }
+        for (const c of ['price', 'gia_10', 'gia_50', 'gia_100', ...(coVon && (capNhatVon || !cu) ? ['cost_price', 'cost_price_si'] : [])]) { const v = soNguyen(r[c]); if (v === null || (loai === 'mon' && !['price', 'cost_price'].includes(c))) continue; if (!(v >= 0)) { sai(`${hang.GIA[c]} "${r[c]}" không đúng, chỉ ghi số.`); hong = true; } else b[c] = v; }
         for (const c of ['co_han', 'is_active']) if (r[c] !== undefined && r[c] !== '') { const v = coKhong(r[c]); if (v === undefined) { sai(`${c === 'co_han' ? 'Có hạn sử dụng' : 'Đang kinh doanh'} chỉ ghi Có hoặc Không.`); hong = true; } else if (c !== 'co_han' || loai === 'mon') b[c] = v; }
         if (hong) continue;
         const doi = !cu || ['name', 'nhom', 'don_vi', 'co_han', 'is_active', ...Object.keys(hang.GIA)].some((c) => String(Number(b[c]) || b[c] || '') !== String(Number(cu[c]) || cu[c] || ''));

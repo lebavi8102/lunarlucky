@@ -1,0 +1,6 @@
+<%# Trang Khác trên điện thoại: mọi mục xếp theo nhóm, 2 cột (như app KiotViet) %>
+<div class="khac"><h1>Khác</h1>
+<a class="khac-toi" href="<%= G %>/cai-dat"><span class="chu-dau" aria-hidden="true"><%= String(user.ten).trim().split(/\s+/).at(-1).slice(0, 1).toUpperCase() %></span><span><b><%= user.ten %></b><small><%= duoc('chu') ? 'Cài đặt, tài khoản' : 'Đổi mật khẩu' %></small></span><svg class="ic" aria-hidden="true"><use href="#i-toi"/></svg></a>
+<% nhom.forEach(([t, ds]) => { %><section class="the"><h2><%= t %></h2><nav class="khac-o" aria-label="<%= t %>"><% ds.forEach(([u, ten, , i]) => { %><a href="<%= G + u %>"><i><%- include('_bt', { ten: i }) %></i><%= ten %></a><% }) %></nav></section><% }) %>
+<section class="the"><h2>Giao diện</h2><%- include('_chon-nen') %></section>
+<form action="<%= G %>/dang-xuat" method="post"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="nut nguy to" type="submit">Đăng xuất</button></form></div>

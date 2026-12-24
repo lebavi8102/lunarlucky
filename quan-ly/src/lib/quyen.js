@@ -5,7 +5,7 @@ const THEM = { nha: ['von', 'quy', 'ncc'], ketoan: ['von', 'phieu'] }; // chủ 
 
 // ban: bán, sửa đơn · don: xem đơn, khách · thu: thu tiền khách · kho: hàng hóa, nhập, kiểm, đóng · phieu: xem phiếu nhập · quy: sổ quỹ · ncc: nhà cung cấp · von: giá vốn, lãi, báo cáo
 const DUONG = [
-  ['GET', /^\/$/, 'moi'], ['GET', /^\/media\/\d+$/, 'moi'], ['GET', /^\/cai-dat$/, 'moi'], ['POST', /^\/cai-dat\/mat-khau$/, 'moi'],
+  ['GET', /^\/$/, 'moi'], ['GET', /^\/media\/\d+$/, 'moi'], ['GET', /^\/khac$/, 'moi'], ['GET', /^\/cai-dat$/, 'moi'], ['POST', /^\/cai-dat\/mat-khau$/, 'moi'],
   ['*', /^\/hoi$/, 'moi'], // từng câu xét quyền riêng trong lib/hoi.js
   ['*', /^\/ban-hang$/, 'ban'], ['*', /^\/tao-set$/, 'ban'],
   ['*', /^\/bao-gia\/(tao|\d+\/sua)$/, 'ban'], ['GET', /^\/bao-gia(\/\d+(\/in)?)?$/, 'don'], ['POST', /^\/bao-gia(\/\d+\/(chot|huy|mo-lai))?$/, 'ban'],
@@ -15,6 +15,7 @@ const DUONG = [
   ['POST', /^\/don-hang\/\d+\/(trang-thai|sua|dieu-chinh)$/, 'ban'], ['POST', /^\/khach-hang(\/[^/]+\/(sua|xoa))?$/, 'ban'],
   ['*', /^\/tra-hang\/tao$/, 'ban'], ['GET', /^\/tra-hang(\/\d+)?$/, 'don'], ['POST', /^\/tra-hang(\/\d+\/huy)?$/, 'ban'],
   ['GET', /^\/nhap-hang\/PN[^/]*$/, 'phieu'],
+  ['*', /^\/kiem-hang(\/|$)/, 'kho'],
   ['*', /^\/(hang-hoa|nhap-hang|kiem-kho|xuat-khac|dong-hop)(\/|$)/, 'kho'], ['GET', /^\/(can-mua|han-dung)$/, 'kho'],
   ['*', /^\/nha-cung-cap(\/|$)/, 'ncc'], ['*', /^\/hoa-don-vat(\/|$)/, 'ncc'], ['*', /^\/so-quy(\/|$)/, 'quy'], ['GET', /^\/bao-cao$/, 'von'],
 ];

@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
   <link rel="stylesheet" href="<%= asset('/css/quan-ly.css') %>">
   <link rel="stylesheet" href="<%= asset('/css/giao-dien.css') %>">
+  <link rel="stylesheet" href="<%= asset('/css/dien-thoai.css') %>">
 </head>
 <body class="<%= typeof bodyClass === 'undefined' ? '' : bodyClass %>">
 <div class="troi" aria-hidden="true"><i class="a"></i><i class="b"></i><i class="c"></i><svg data-sao><g></g><g></g><g></g></svg></div>
@@ -22,7 +23,7 @@
 const loc = (ds) => ds.filter(([, , q]) => duoc(q)); const coKho = duoc('kho');
 const nhom = [
   ['Bán hàng', [['/ban-hang', 'Bán hàng', 'ban', 'bag'], ['/tao-set', 'Tạo set quà', 'ban', 'box'], ['/bao-gia', 'Báo giá', 'don', 'pen'], ['/don-hang?loc=chua-giao', 'Đặt hàng', 'don', 'truck'], ['/don-hang', 'Hóa đơn', 'don', 'file'], ['/tra-hang', 'Trả hàng', 'don', 'back'], ['/khach-hang', 'Khách hàng', 'don', 'users']]],
-  ['Hàng hóa', [['/hang-hoa', 'Danh sách hàng hóa', 'kho', 'box'], ['/hang-hoa?loai=mon', 'Món lẻ', 'kho', 'bag'], ['/dong-hop', 'Đóng hộp', 'kho', 'box'], ['/han-dung', 'Hạn sử dụng', 'kho', 'calendar'], ['/kiem-kho', 'Kiểm kho', 'kho', 'pen'], ['/xuat-khac', 'Xuất khác', 'kho', 'logout']]],
+  ['Hàng hóa', [['/hang-hoa', 'Danh sách hàng hóa', 'kho', 'box'], ['/hang-hoa?loai=mon', 'Món lẻ', 'kho', 'bag'], ['/dong-hop', 'Đóng hộp', 'kho', 'box'], ['/han-dung', 'Hạn sử dụng', 'kho', 'calendar'], ['/kiem-hang', 'Kiểm hàng', 'kho', 'mat'], ['/kiem-kho', 'Phiếu kiểm kho', 'kho', 'pen'], ['/xuat-khac', 'Xuất khác', 'kho', 'logout']]],
   ['Mua hàng', [['/can-mua', 'Món cần mua', 'kho', 'file'], ['/nhap-hang', 'Nhập hàng', 'kho', 'truck'], ['/hoa-don-vat', 'Hóa đơn VAT', 'ncc', 'file'], ['/nha-cung-cap', 'Nhà cung cấp', 'ncc', 'building']]],
   ['Tra cứu', [['/hoi', 'Hỏi số liệu', 'moi', 'search']]],
   ['Tiền', [['/so-quy', 'Sổ quỹ', 'quy', 'wallet'], ['/bao-cao', 'Báo cáo', 'von', 'chart']]],
@@ -35,7 +36,7 @@ const nhom = [
       <form action="<%= G %>/dang-xuat" method="post"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button type="submit"><svg class="ic" aria-hidden="true"><use href="#i-logout"/></svg>Đăng xuất</button></form></div></details><span class="chi-dt"><%= user.ten %></span></div><% } %></div>
   <% if (user) { %><nav class="menu" aria-label="Menu chính"><div>
     <span><a href="<%= G %>/" <%- o('') %>>Tổng quan</a></span>
-    <% if (coKho) { const h = cua('Hàng hóa'); %><span><a href="<%= G %>/hang-hoa" <%- o('/hang-hoa', '/kiem-kho', '/xuat-khac', '/dong-hop', '/han-dung') %>>Hàng hóa</a>
+    <% if (coKho) { const h = cua('Hàng hóa'); %><span><a href="<%= G %>/hang-hoa" <%- o('/hang-hoa', '/kiem-hang', '/kiem-kho', '/xuat-khac', '/dong-hop', '/han-dung') %>>Hàng hóa</a>
       <div class="xo hai-cot"><p><b>Hàng hóa</b><%- h.slice(0, 2).map(a).join('') %></p><p><b>Kho hàng</b><%- h.slice(2).map(a).join('') %></p></div></span>
     <span><a href="<%= G %>/nhap-hang" <%- o('/nhap-hang', '/nha-cung-cap', '/can-mua', '/hoa-don-vat') %>>Mua hàng</a>
       <div class="xo"><p><b>Mua hàng</b><%- cua('Mua hàng').map(a).join('') %></p></div></span><% } %>
@@ -48,15 +49,7 @@ const nhom = [
     <% if (duoc('ban')) { %><a class="ban" href="<%= G %>/ban-hang"><svg class="ic"><use href="#i-bag"/></svg>Bán hàng</a><% } %>
   </div></nav><% } %>
 </header>
-<% if (user) { const day = loc([['/', 'Tổng quan', 'moi', 'chart'], ['/don-hang', 'Hóa đơn', 'don', 'file'], ['/ban-hang', 'Bán hàng', 'ban', 'bag'], ['/hang-hoa', 'Hàng hóa', 'kho', 'box'], ...(coKho ? [] : [['/khach-hang', 'Khách', 'don', 'users'], ['/so-quy', 'Sổ quỹ', 'quy', 'wallet']])]); %><nav class="day" aria-label="Menu điện thoại">
-  <% day.forEach(([u, t, , i]) => { %><a <%= u === '/ban-hang' ? 'class=ban' : '' %> href="<%= G + u %>" <%- o(u === '/' ? '' : u) %>><svg class="ic"><use href="#i-<%= i %>"/></svg><%= t %></a><% }) %>
-  <button type="button" data-mo="tat-ca"><svg class="ic"><use href="#i-menu"/></svg>Nhiều hơn</button>
-</nav>
-<dialog id="tat-ca" class="tat-ca" aria-label="Tất cả mục"><div><div class="dong"><b><%= user.ten %></b><button class="xoa" type="button" data-dong-hop aria-label="Đóng">×</button></div>
-  <% nhom.forEach(([t, ds]) => { %><h2><%= t %></h2><p><% ds.forEach(([u, ten, , i]) => { %><a href="<%= G + u %>"><svg class="ic"><use href="#i-<%= i %>"/></svg><%= ten %></a><% }) %></p><% }) %>
-  <h2>Giao diện</h2><%- include('_chon-nen') %>
-  <h2>Tài khoản</h2><p><a href="<%= G %>/cai-dat"><svg class="ic"><use href="#i-settings"/></svg><%= duoc('chu') ? 'Cài đặt' : 'Đổi mật khẩu' %></a></p>
-  <form action="<%= G %>/dang-xuat" method="post"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="nut xam to" type="submit">Đăng xuất</button></form></div></dialog><% } %>
+<% if (user) { %><%- include('_day') %><% } %>
 <main>
-<% } %>
+<% if (user && path === `${G}/khac`) { %><%- include('_khac', { nhom }) %><% } %><% } %>
 <% if (flash && flash.noi) { %><div class="bao-noi" role="status"><span><%= flash.message %></span><% if (flash.lui) { %><form action="<%= G %>/hoa-don-vat/hoan-tac" method="post" data-mot-lan><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="ve" value="<%= path %>"><button type="submit">Hoàn tác</button></form><% } %></div><% } else if (flash) { %><div class="flash <%= flash.type %>" role="<%= flash.type === 'error' ? 'alert' : 'status' %>"><%= flash.message %></div><% } %>

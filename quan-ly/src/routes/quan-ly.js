@@ -22,7 +22,7 @@ const botChi = require('../lib/bot-chi');
 const { ky: chonKy, laNgay, NHOM_CHI_PHI } = require('../lib/ky');
 const { bao } = require('../lib/bao');
 const { duoc } = require('../lib/quyen');
-const { todayVN, money, slugify, normalizePhone, ymd } = require('../lib/format');
+const { todayVN, money, slugify, normalizePhone, ymd, toDate } = require('../lib/format');
 
 const router = express.Router();
 const docFile = express.raw({ type: () => true, limit: '5mb' }); // file Excel gửi thẳng, mã bảo vệ nằm ở header
@@ -32,13 +32,15 @@ const docJson = (v) => { try { return JSON.parse(String(v || '')); } catch (_) {
 
 const chuaTraDu = (q) => q.whereNot('status', 'cancelled').whereNotIn('payment_status', ['paid', 'refunded']);
 
+const KY_TQ = { 'hom-nay': 'Hôm nay', 'hom-qua': 'Hôm qua', '7-ngay': '7 ngày qua', 'thang-nay': 'Tháng này', 'thang-truoc': 'Tháng trước' };
+router.get('/khac', (req, res) => res.render('khac', { title: 'Khác' }));
 router.get('/', async (req, res) => {
-  const today = todayVN(); const q = (viec) => duoc(req.user, viec); const thangNay = `${today.slice(0, 7)}-01`;
-  const [nay, qua, thang] = q('von') ? await Promise.all([tt.baoCao(today, today), tt.baoCao(todayVN(-1), todayVN(-1)), tt.baoCao(thangNay, today)]) : [null, null, null];
+  const today = todayVN(); const q = (viec) => duoc(req.user, viec); const kyXem = Object.hasOwn(KY_TQ, String(req.query.ky)) ? req.query.ky : 'thang-nay'; const kh = chonKy(kyXem, today);
+  const [nay, qua, thang] = q('von') ? await Promise.all([tt.baoCao(today, today), tt.baoCao(todayVN(-1), todayVN(-1)), tt.baoCao(kh.from, kh.to)]) : [null, null, null]; // thang = kỳ đang xem, mặc định tháng này
   // So với đúng từng ấy ngày của tháng trước; ảnh cho 5 mẫu bán chạy
   const [nam, th, ng] = today.split('-').map(Number); const dauTruoc = new Date(Date.UTC(nam, th - 2, 1)).toISOString().slice(0, 8); const cuoiTruoc = new Date(Date.UTC(nam, th - 1, 0)).getUTCDate();
-  const cungKy = q('von') ? (await tt.baoCao(`${dauTruoc}01`, `${dauTruoc}${String(Math.min(ng, cuoiTruoc)).padStart(2, '0')}`)).tong.doanhThu : 0;
-  const anh = new Map(thang && thang.hang.length ? (await db('products').whereIn('name', thang.hang.slice(0, 5).map((h) => h.ten)).select('id', 'name', 'image_id')).map((p) => [p.name, p]) : []);
+  const cungKy = q('von') && kyXem === 'thang-nay' ? (await tt.baoCao(`${dauTruoc}01`, `${dauTruoc}${String(Math.min(ng, cuoiTruoc)).padStart(2, '0')}`)).tong.doanhThu : 0;
+  const anh = new Map(thang && thang.hang.length ? (await db('products').whereIn('name', [...thang.hang.slice(0, 5), ...[...thang.hang].sort((x, y) => y.qty - x.qty).slice(0, 5)].map((h) => h.ten)).select('id', 'name', 'image_id')).map((p) => [p.name, p]) : []);
   const mau = q('kho') ? await kho.bang() : []; const sapHet = q('kho') ? (await loHan()).filter((l) => l.muc !== 'con') : [];
   const khach = q('don') ? await tt.khachHang() : []; const ncNo = q('ncc') && !q('kho') ? (await ncc.danhSach()).filter((n) => n.no > 0) : [];
   const chuaTra = Number((await db('orders').modify(chuaTraDu).count({ n: '*' }).first()).n);
@@ -55,20 +57,22 @@ router.get('/', async (req, res) => {
     ['thu', '/don-hang?loc=no', 'wallet', 'Thu tiền', chuaTra ? `${chuaTra} đơn chưa trả đủ` : 'Khách đã trả đủ'],
     ...(q('kho') ? [] : [['quy', '/so-quy?mo=phieu-chi', 'pen', 'Ghi chi tiền', 'Lập phiếu chi'], ['ncc', '/nha-cung-cap', 'building', 'Trả nhà cung cấp', ncNo.length ? `Đang nợ ${ncNo.length} nơi` : 'Không còn nợ'], ['von', '/bao-cao', 'chart', 'Báo cáo', 'Doanh thu, lãi']]),
   ].filter(([v]) => q(v));
-  res.render('tong-quan', { title: 'Tổng quan', viec, vat, nay, qua, thang, cungKy, anh, no, canGiao, giao: await giao.tienDo(canGiao.map((o) => o.id)), thieu: mau.filter((h) => h.thieu && !h.coCT), canDong, sapHet, ganDay, homNay: today, khachNo: khach.filter((k) => k.no > 0).sort((a, b) => b.no - a.no) });
+  res.render('tong-quan', { title: 'Tổng quan', kyXem, KY_TQ, viec, vat, nay, qua, thang, cungKy, anh, no, canGiao, giao: await giao.tienDo(canGiao.map((o) => o.id)), thieu: mau.filter((h) => h.thieu && !h.coCT), canDong, sapHet, ganDay, homNay: today, khachNo: khach.filter((k) => k.no > 0).sort((a, b) => b.no - a.no) });
 });
 
 /* ---------- Hàng hóa ---------- */
+const tonDt = (h) => (h.daDem ? h.ton : 0);
+const XEP_HANG = { moi: ['Mới thêm trước', (x, y) => y.id - x.id], 'gia-cao': ['Giá cao trước', (x, y) => (y.price || 0) - (x.price || 0)], 'gia-thap': ['Giá thấp trước', (x, y) => (x.price || 0) - (y.price || 0)], 'ton-nhieu': ['Tồn nhiều trước', (x, y) => tonDt(y) - tonDt(x)], 'ton-it': ['Tồn ít trước', (x, y) => tonDt(x) - tonDt(y)] };
 router.get('/hang-hoa', async (req, res) => {
   const q = String(req.query.q || '').trim().slice(0, 60);
   const loc = ['con', 'het', 'thieu', 'chua', 'nghi'].includes(req.query.loc) ? req.query.loc : '';
   const nhom = String(req.query.nhom || '').slice(0, 60); const loai = req.query.loai === 'mon' ? 'mon' : 'hop'; const gia = loai === 'mon' && duoc(req.user, 'von') ? await lo.gia() : null;
-  const key = slugify(q);
+  const key = slugify(q); const xep = Object.hasOwn(XEP_HANG, String(req.query.xep)) ? req.query.xep : '';
   const tat = (await kho.bang({ nghi: loc === 'nghi' })).filter((h) => h.loai === loai); const cacNhom = [...new Set(tat.map((h) => h.nhom).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'vi'));
   const rows = tat.filter((h) => !nhom || h.nhom === nhom).filter((h) => !q || slugify(h.name).includes(key || '\n') || String(h.sku || '').toLowerCase().includes(q.toLowerCase()))
-    .filter((h) => (loc === 'con' ? h.daDem && h.ton > 0 : loc === 'het' ? h.daDem && h.ton <= 0 : loc === 'thieu' ? h.thieu : loc === 'chua' ? !h.daDem : loc === 'nghi' ? !h.is_active : true));
+    .filter((h) => (loc === 'con' ? h.daDem && h.ton > 0 : loc === 'het' ? !h.daDem || h.ton <= 0 : loc === 'thieu' ? h.thieu : loc === 'chua' ? !h.daDem : loc === 'nghi' ? !h.is_active : true)); if (xep) rows.sort(XEP_HANG[xep][1]);
   if (req.query.xuat) return gui(res, 'Danh-sach-hang-hoa', HANG(duoc(req.user, 'von')), rows.map(dongHang));
-  res.render('hang-hoa', { title: loai === 'mon' ? 'Món lẻ' : 'Hàng hóa', rows, q, loc, loai, nhom, cacNhom, gia, tong: { ton: rows.reduce((t, h) => t + (h.daDem ? h.ton : 0), 0), giu: rows.reduce((t, h) => t + h.giu, 0) } });
+  res.render('hang-hoa', { title: loai === 'mon' ? 'Món lẻ' : 'Hàng hóa', rows, q, loc, loai, nhom, cacNhom, gia, xep, XEP_HANG, tong: { ton: rows.reduce((t, h) => t + (h.daDem ? h.ton : 0), 0), giu: rows.reduce((t, h) => t + h.giu, 0) } });
 });
 router.get('/hang-hoa/file-mau', (req, res) => gui(res, 'Mau-nhap-hang-hoa', HANG(duoc(req.user, 'von')).filter((x) => x && x.key !== 'giu'), [
   { lh: 'Hộp quà', nhom: 'Hộp Tết', sku: 'VIDU01', name: 'Hộp quà ví dụ (xóa dòng này)', price: 650000, gia_10: 600000, gia_50: 580000, gia_100: 550000, cost_price: 400000, cost_price_si: 380000, tonDem: 0, kd: 'Có' },
@@ -339,20 +343,26 @@ router.get('/don-hang', async (req, res) => {
   const q = String(req.query.q || '').trim().slice(0, 60);
   const loc = ['no', 'chua-giao', 'da-giao', 'huy'].includes(req.query.loc) ? req.query.loc : '';
   const page = Math.max(1, Number(req.query.trang) || 1);
+  const kyXem = Object.hasOwn(KY_TQ, String(req.query.ky)) ? req.query.ky : ''; const cu = req.query.xep === 'cu'; const chieu = cu ? 'asc' : 'desc';
   let query = db('orders');
+  if (kyXem) {
+    const r = chonKy(kyXem); const tu = new Date(`${r.from}T00:00:00+07:00`); const den = new Date(new Date(`${r.to}T00:00:00+07:00`).getTime() + 86400000);
+    // SQLite lưu giờ dạng chữ nên lọc lại bằng toDate
+    const ds = await db('orders').modify((x) => db.isMysql && x.where('created_at', '>=', tu).andWhere('created_at', '<', den)).select('id', 'created_at'); const id = ds.filter((o) => { const d = toDate(o.created_at); return d >= tu && d < den; }).map((o) => o.id); query = query.whereIn('id', id);
+  }
   if (q) query = query.where((w) => w.where('code', 'like', `%${q}%`).orWhere('phone', 'like', `%${q}%`).orWhere('customer_name', 'like', `%${q}%`));
   if (loc === 'huy') query = query.where({ status: 'cancelled' });
   if (loc === 'da-giao') query = query.where({ status: 'completed' });
   if (loc === 'chua-giao') query = query.whereNotIn('status', ['completed', 'cancelled']);
   if (loc === 'no') query = query.modify(chuaTraDu);
   if (req.query.xuat) return gui(res, 'Danh-sach-don-hang', [c('Mã đơn', 'code', 18), c('Ngày đặt', 'created_at', 17, 'datetime'), c('Khách', 'customer_name', 26), c('Điện thoại', 'phone'), c('Địa chỉ', 'address', 34), c('Khu vực', 'province'), c('Ngày giao', 'delivery_date', 12, 'date'), c('Trạng thái', 'tt', 16), c('Thanh toán', 'ttt', 16), T('Tiền hàng', 'subtotal'), T('Giảm giá', 'discount'), T('Phí giao', 'shipping_fee'), T('Phí VAT', 'vat_fee'), T('Tổng cộng', 'total'), T('Đã thu', 'thu'), T('Còn nợ', 'conNo'), c('Ghi chú', 'note', 30)],
-    (await query.orderBy('id', 'desc')).map((o) => ({ ...o, tt: don.ORDER_STATUS[o.status], ttt: don.PAYMENT_STATUS[o.payment_status], thu: tt.daThu(o), conNo: tt.conNo(o) })));
+    (await query.orderBy('id', chieu)).map((o) => ({ ...o, tt: don.ORDER_STATUS[o.status], ttt: don.PAYMENT_STATUS[o.payment_status], thu: tt.daThu(o), conNo: tt.conNo(o) })));
   const [{ n }] = await query.clone().count({ n: '*' });
-  const rows = await tt.gan(await query.orderBy('id', 'desc').limit(30).offset((page - 1) * 30));
+  const rows = await tt.gan(await query.orderBy('id', chieu).limit(30).offset((page - 1) * 30));
   // Điện thoại: tổng tiền theo bộ lọc (không cộng đơn hủy) và tên hàng trong từng đơn
   const [t] = await query.clone().modify((x) => loc !== 'huy' && x.whereNot('status', 'cancelled')).count({ n: '*' }).sum({ tien: 'total' });
   const mon = new Map(); for (const i of await db('order_items').whereIn('order_id', rows.map((o) => o.id)).orderBy('id').select('order_id', 'name', 'qty')) { if (!mon.has(i.order_id)) mon.set(i.order_id, []); mon.get(i.order_id).push(i); }
-  res.render('don-hang', { title: 'Đơn hàng', rows, mon, tong: { n: Number(t.n), tien: Number(t.tien) || 0 }, giao: await giao.tienDo(rows.map((o) => o.id)), q, loc, page, pages: Math.max(1, Math.ceil(Number(n) / 30)) });
+  res.render('don-hang', { title: 'Đơn hàng', rows, mon, tong: { n: Number(t.n), tien: Number(t.tien) || 0 }, giao: await giao.tienDo(rows.map((o) => o.id)), q, loc, ky: kyXem, KY_TQ, cu, page, pages: Math.max(1, Math.ceil(Number(n) / 30)) });
 });
 
 router.get('/don-hang/:id', async (req, res, next) => {

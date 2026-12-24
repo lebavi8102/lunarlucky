@@ -3,25 +3,28 @@
 const truoc = (d) => { const p = Math.max(0, Math.round((Date.now() - fmt.toDate(d)) / 60000)); return p < 60 ? `${p} phút trước` : p < 1440 ? `${Math.floor(p / 60)} giờ trước` : `${Math.floor(p / 1440)} ngày trước`; }; %>
 <% if (duoc('chu') && s.web_bat === '1' && s.web_loi) { %><div class="flash error" role="alert"><%= s.web_loi %> <a href="<%= G %>/cai-dat">Xem cài đặt</a></div><% } %>
 <h1 class="an-chu">Tổng quan</h1>
-<% if (nay) { %><section class="dt dt-kq" aria-label="Hôm nay"><div class="dong"><span>Hôm nay · <%= fmt.ymd(homNay) %></span><button class="dt-nut" type="button" data-an-tien aria-label="Ẩn hoặc hiện số tiền"><svg class="ic"><use href="#i-mat"/></svg></button></div>
-  <div class="dt-so"><p>Doanh thu<b class="xanh so-tien"><%= vnd(nay.tong.doanhThu) %></b><small><%= nay.tong.don %> đơn đã giao</small></p><p>Lãi<b class="la so-tien"><%= vnd(nay.tong.lai) %></b><small><%= nay.tong.qty %> hộp</small></p></div>
+<% if (nay) { const tenKy = KY_TQ[kyXem]; %><%- include('_tam', { id: 'ky', ten: 'Thời gian', ds: Object.entries(KY_TQ).map(([k, t]) => [voi({ ky: k === 'thang-nay' ? '' : k }), t, k === kyXem]) }) %>
+<button class="dt chip chip-ky" type="button" data-mo="ky"><%= tenKy %><svg class="ic" aria-hidden="true"><use href="#i-xuong"/></svg></button>
+<section class="dt dt-kq" aria-label="Kết quả bán hàng"><div class="dt-so"><p><%= vnd(thang.tong.don) %> đơn đã giao<b class="xanh so-tien"><%= vnd(thang.tong.doanhThu) %></b><small>Doanh thu</small></p><p>Lãi<button class="dt-nut" type="button" data-an-tien aria-label="Ẩn hoặc hiện số tiền"><svg class="ic"><use href="#i-mat"/></svg></button><b class="la so-tien"><%= vnd(thang.tong.lai) %></b><small><%= vnd(thang.tong.qty) %> hộp</small></p></div>
   <a class="dong" href="<%= G %>/khach-hang?loc=no"><span>Khách đang nợ</span><b class="so-tien"><%= vnd(no) %></b></a></section><% } %>
 <nav class="viec-lon" aria-label="Việc hay làm"><% viec.forEach(([, u, i, t, nho]) => { %><a href="<%= G + u %>"><i><%- include('_bt', { ten: i }) %></i><span><b><%= t %></b><small><%= nho %></small></span></a><% }) %></nav>
 <% const ck = cungKy ? Math.round((thang.tong.doanhThu / cungKy - 1) * 100) : null; const ke = (ds) => ds.slice(0, 3).join(', ') + (ds.length > 3 ? ` và ${ds.length - 3} nữa` : '');
 const cong = (ds) => ds.reduce((t, h) => t + h.thieu, 0); const coVat = vat && (vat.viec.length || vat.ps.some((p) => p.tt !== 'khong')); %>
 <div class="hai tq">
 <div>
-<% if (nay) { %>  <section class="the dt-thang"><span class="vet"></span><h2>Doanh thu tháng <%= Number(homNay.slice(5, 7)) %></h2>
+<% if (nay) { %>  <section class="the dt-thang"><span class="vet"></span><h2>Doanh thu <%= kyXem === 'thang-nay' ? `tháng ${Number(homNay.slice(5, 7))}` : KY_TQ[kyXem].toLowerCase() %></h2>
     <p class="so-lon" data-dem><%= vnd(thang.tong.doanhThu) %></p>
-    <% if (ck !== null) { %><p class="<%= ck < 0 ? 'do' : 'la' %>"><b><%= ck === 0 ? 'Bằng' : ck > 0 ? `Cao hơn ${ck}% so với` : `Thấp hơn ${-ck}% so với` %> cùng kỳ tháng trước</b></p><% } else { %><p class="mo"><%= thang.tong.don %> đơn đã giao trong tháng</p><% } %>
+    <% if (ck !== null) { %><p class="<%= ck < 0 ? 'do' : 'la' %>"><b><%= ck === 0 ? 'Bằng' : ck > 0 ? `Cao hơn ${ck}% so với` : `Thấp hơn ${-ck}% so với` %> cùng kỳ tháng trước</b></p><% } else { %><p class="mo"><%= thang.tong.don %> đơn đã giao</p><% } %>
     <%- include('_bieu-do', { ngay: thang.ngay }) %>
     <div class="phu-so"><div class="an-dt"><p>Hôm nay</p><b><%= vnd(nay.tong.doanhThu) %></b><small><%= nay.tong.don %> đơn đã giao<%= pt === null ? '' : `, ${pt < 0 ? 'giảm' : 'tăng'} ${Math.abs(Math.round(pt))}% so với hôm qua` %></small></div>
       <div class="an-dt"><p>Lãi hôm nay</p><b><%= vnd(nay.tong.lai) %></b><small><%= nay.tong.qty %> hộp</small></div>
-      <div><p>Lãi tháng này</p><b data-dem><%= vnd(thang.tong.lai) %></b><small><%= thang.tong.qty %> hộp</small></div>
+      <div><p>Lãi <%= KY_TQ[kyXem].toLowerCase() %></p><b data-dem><%= vnd(thang.tong.lai) %></b><small><%= thang.tong.qty %> hộp</small></div>
       <div><p>Khách nợ</p><b class="<%= no > 0 ? 'do' : '' %>" data-dem><%= vnd(no) %></b><small><a href="<%= G %>/khach-hang?loc=no">Xem khách nợ</a></small></div></div>
   </section>
-  <section class="the"><h2>Bán chạy tháng này</h2>
-    <% if (!top.length) { %><p class="trong">Chưa có đơn nào giao xong trong tháng này.</p><% } else { %>
+  <section class="the"><h2>Bán chạy <%= KY_TQ[kyXem].toLowerCase() %></h2>
+    <% if (!top.length) { %><p class="trong">Chưa có đơn nào giao xong trong thời gian này.</p><% } else { %>
+    <div class="dt bc-dt"><% [['tien', 'Theo doanh thu'], ['qty', 'Theo số lượng']].forEach(([k, t], i) => { %><input class="an-chu" type="radio" name="bc" id="bc-<%= k %>" <%= i ? '' : 'checked' %>><label for="bc-<%= k %>"><%= t %></label><% }) %>
+    <% ['tien', 'qty'].forEach((k) => { %><div class="bc-<%= k %>"><% [...thang.hang].sort((x, y) => y[k] - x[k]).slice(0, 5).forEach((h) => { const p = anh.get(h.ten); %><a <% if (p && duoc('kho')) { %>href="<%= G %>/hang-hoa/<%= p.id %>"<% } %>><% if (p && p.image_id) { %><img src="/media/<%= p.image_id %>" alt="" width="48" height="48" loading="lazy"><% } else { %><i><svg class="ic" aria-hidden="true"><use href="#i-box"/></svg></i><% } %><span><b><%= h.ten %></b><small><%= k === 'tien' ? `${vnd(h.qty)} hộp` : vnd(h.tien) %></small></span><strong><%= k === 'tien' ? vnd(h.tien) : `${vnd(h.qty)} hộp` %></strong></a><% }) %></div><% }) %></div>
     <div class="ban-chay"><% top.slice(0, 5).forEach((h) => { const p = anh.get(h.ten); %><a <% if (p && duoc('kho')) { %>href="<%= G %>/hang-hoa/<%= p.id %>"<% } %>><span class="be"><% if (p && p.image_id) { %><img src="/media/<%= p.image_id %>" alt="" width="150" height="150" loading="lazy"><% } else { %><%- include('_bt', { ten: 'box' }) %><% } %></span><b><%= h.ten %></b><small><%= vnd(h.qty) %> hộp, <%= vnd(h.tien) %></small></a><% }) %></div>
     <% top.slice(5).forEach((h, i) => { %><div class="dong ke"><span><%= i + 6 %>. <%= h.ten %><small><%= vnd(h.qty) %> hộp</small></span><b><%= vnd(h.tien) %></b></div><% }) %><% } %>
   </section>

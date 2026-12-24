@@ -2,11 +2,13 @@
 <% if (xong) { %><div class="flash success" role="status">Đã lưu đơn <%= xong.code %>. <a href="<%= G %>/hoa-don/<%= xong.id %>/in" target="_blank" rel="noopener">In hóa đơn</a> · <a href="<%= G %>/don-hang/<%= xong.id %>">Xem đơn</a></div><% } %>
 <form class="quay" action="<%= G %>/ban-hang" method="post" data-ban data-xong="<%= xong ? tab : '' %>" novalidate>
   <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="data">
-  <header class="quay-top">
+  <header class="quay-top"><button type="button" class="dt bh-lui" data-buoc-lui><svg class="ic" aria-hidden="true"><use href="#i-lui"/></svg>Chọn thêm hàng</button>
     <div class="tim o-tim"><svg class="ic"><use href="#i-search"/></svg><input type="search" data-tim placeholder="Tìm hàng hóa (F3)" aria-label="Tìm hàng hóa" autocomplete="off"><div class="goi" data-goi hidden></div></div>
     <div class="tabs" data-tabs></div>
-    <a href="<%= G %>/don-hang" aria-label="Xem hóa đơn"><svg class="ic"><use href="#i-file"/></svg></a><a href="<%= G %>/" aria-label="Về trang quản lý"><svg class="ic"><use href="#i-menu"/></svg></a>
+    <a class="an-dt" href="<%= G %>/don-hang" aria-label="Xem hóa đơn"><svg class="ic"><use href="#i-file"/></svg></a><a class="an-dt" href="<%= G %>/" aria-label="Về trang quản lý"><svg class="ic"><use href="#i-menu"/></svg></a>
   </header>
+  <section class="dt bh-ds" data-bh-ds aria-label="Chọn hàng"></section>
+  <div class="dt bh-gio" data-bh-gio hidden><button type="button" data-buoc-gio><span><b data-bh-sl></b><small data-bh-tien></small></span><strong>Tiếp tục</strong></button></div>
   <section class="gio">
     <div class="ds" data-dong></div>
     <div class="duoi"><label class="ghi-chu"><svg class="ic"><use href="#i-pen"/></svg><textarea rows="1" data-f="ghiChu" placeholder="Ghi chú đơn hàng" aria-label="Ghi chú đơn hàng" maxlength="500"></textarea></label>
@@ -35,8 +37,9 @@
     <p class="flash error" data-loi role="alert" hidden></p>
     <button class="nut to thanh-toan" type="submit" data-luu>THANH TOÁN</button>
   </aside>
-  <footer class="che" role="group" aria-label="Chế độ bán"><button type="button" data-che="nhanh"><i><svg class="ic"><use href="#i-sparkle"/></svg></i>Bán nhanh</button><button type="button" data-che="thuong"><i><svg class="ic"><use href="#i-clock"/></svg></i>Bán thường</button><button type="button" data-che="giao"><i><svg class="ic"><use href="#i-truck"/></svg></i>Bán giao hàng</button></footer>
+  <footer class="che" role="group" aria-label="Chế độ bán"><button type="button" data-che="nhanh"><i><svg class="ic"><use href="#i-sparkle"/></svg></i><span class="an-dt">Bán nhanh</span><span class="dt">Bán hàng</span></button><button type="button" data-che="thuong" class="an-dt"><i><svg class="ic"><use href="#i-clock"/></svg></i>Bán thường</button><button type="button" data-che="giao"><i><svg class="ic"><use href="#i-truck"/></svg></i><span class="an-dt">Bán giao hàng</span><span class="dt">Đặt hàng</span></button></footer>
 </form>
+<%- include('_day') %>
 <script type="application/json" id="du-lieu"><%- nhung(du) %></script>
 <script src="<%= asset('/js/quan-ly.js') %>" defer></script>
 </body></html>

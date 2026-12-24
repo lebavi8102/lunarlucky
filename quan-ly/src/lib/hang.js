@@ -15,7 +15,7 @@ async function luu(id, b, q = db) {
   Object.assign(row, { loai: mon ? 'mon' : 'hop', don_vi: mon ? String(b.don_vi || '').normalize('NFC').trim().slice(0, 20) || null : null, co_han: mon && !!b.co_han });
   if (b.nhom !== undefined) row.nhom = String(b.nhom || '').normalize('NFC').trim().slice(0, 60) || null;
   for (const [k, ten] of Object.entries(GIA)) {
-    const v = mon && k !== 'cost_price' ? 0 : b[k];
+    const v = mon && !['price', 'cost_price'].includes(k) ? 0 : b[k];
     if (v != null && (!Number.isInteger(v) || v < 0 || v > 100000000)) return { error: `${ten} không hợp lệ.` };
     row[k] = v || (k === 'price' ? 0 : null);
   }

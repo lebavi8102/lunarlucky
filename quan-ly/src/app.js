@@ -51,6 +51,7 @@ app.use(async (req, res, next) => {
     asset: (p) => `${p}?v=${MA}`, vnd: (n) => new Intl.NumberFormat('en-US').format(Number(n) || 0),
     nhung: (x) => JSON.stringify(x).replace(/</g, '\\u003c'), // JSON nhúng trong trang: chặn "</script>" trong tên khách/hàng
     flash: req.session.flash || null,
+    voi: (o) => { const q = new URLSearchParams(Object.entries(req.query).filter(([k, v]) => typeof v === 'string' && !['xuat', 'trang', 'in'].includes(k))); for (const [k, v] of Object.entries(o)) if (v) q.set(k, v); else q.delete(k); return `${req.path}?${q}`; }, // đổi 1 mục, giữ các bộ lọc khác
     xuat: (kieu = '1') => { const q = new URLSearchParams(Object.entries(req.query).filter(([k, v]) => typeof v === 'string' && !['xuat', 'trang', 'in'].includes(k))); q.set('xuat', kieu); return `${req.path}?${q}`; }, // link "Xuất file" giữ nguyên bộ lọc
   });
   delete req.session.flash;
@@ -62,6 +63,7 @@ app.use(require('./routes/dang-nhap'));
 app.use(gac); // từ đây trở xuống: đã đăng nhập và đúng quyền
 app.use(require('./routes/cai-dat'));
 app.use(require('./routes/hoi'));
+app.use(require('./routes/kiem-hang'));
 app.use(require('./routes/dong-hop'));
 app.use(require('./routes/bao-gia'));
 app.use(require('./routes/tao-set'));

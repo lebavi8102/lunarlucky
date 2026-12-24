@@ -7,6 +7,7 @@ const laNgay = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) && !Number.isN
 function ky(key, nay = todayVN()) {
   const lui = (n) => new Date(Date.parse(nay) - n * 86400000).toISOString().slice(0, 10);
   if (key === 'hom-nay') return { from: nay, to: nay };
+  if (key === 'hom-qua') return { from: lui(1), to: lui(1) };
   if (key === '7-ngay') return { from: lui(6), to: nay };
   if (key === '30-ngay') return { from: lui(29), to: nay };
   if (key === 'nam-nay') return { from: `${nay.slice(0, 4)}-01-01`, to: nay };
