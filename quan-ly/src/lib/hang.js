@@ -11,6 +11,7 @@ async function luu(id, b, q = db) {
   const mon = (cu ? cu.loai : b.loai) === 'mon'; // loại chỉ chọn lúc tạo
   const row = { name: String(b.name || '').normalize('NFC').trim().slice(0, 200), sku: String(b.sku || '').trim().slice(0, 60) || null, is_active: b.is_active !== false };
   if (!row.name) return { error: 'Ghi tên hàng.' };
+  if (!id && mon && (!row.sku || b.ma_tu)) row.sku = await require('./ma-mon').goiY(row.name, q, b.tranh); // món mới chưa ghi mã: tự đặt
   Object.assign(row, { loai: mon ? 'mon' : 'hop', don_vi: mon ? String(b.don_vi || '').normalize('NFC').trim().slice(0, 20) || null : null, co_han: mon && !!b.co_han });
   if (b.nhom !== undefined) row.nhom = String(b.nhom || '').normalize('NFC').trim().slice(0, 60) || null;
   for (const [k, ten] of Object.entries(GIA)) {

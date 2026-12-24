@@ -103,6 +103,18 @@
       td.querySelectorAll('form[data-mot-lan]').forEach((f) => f.addEventListener('submit', () => { $('[type=submit]', f).disabled = true; }));
     } catch (_) { location.href = tr.dataset.href; }
   }));
+  // Món mới: mã tự điền theo tên. Gõ tay vào ô mã thì giữ mã đó, xóa trống thì tự điền lại
+  const oMa = $('[data-ma-tu]');
+  if (oMa) {
+    const f = oMa.form.elements; let hen; let lan = 0; if (!oMa.value) f.ma_tu.value = '1';
+    const dien = async () => {
+      const ten = f.name.value.trim(); const n = ++lan; if (!ten) { oMa.value = ''; return; }
+      try { const r = await fetch(`/hang-hoa/ma-goi-y?ten=${encodeURIComponent(ten)}`); const { ma } = await r.json(); if (n === lan && f.ma_tu.value) oMa.value = ma || ''; } catch (_) { /* mất mạng: máy chủ tự đặt mã lúc lưu */ }
+    };
+    f.name.addEventListener('input', () => { if (!f.ma_tu.value) return; clearTimeout(hen); hen = setTimeout(dien, 250); });
+    oMa.addEventListener('input', () => { f.ma_tu.value = oMa.value.trim() ? '' : '1'; });
+    oMa.addEventListener('blur', () => { if (f.ma_tu.value) dien(); });
+  }
   // Ảnh mẫu hàng: chọn file hoặc dán, thu nhỏ ngay trên máy rồi mới gửi
   const oAnh = $('[data-anh]');
   if (oAnh) {

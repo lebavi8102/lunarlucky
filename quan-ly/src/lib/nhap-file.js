@@ -94,9 +94,9 @@ const phieu = (buf, { loai, them = false }) => bay(async () => {
   if (!loi.length && !dong.size) loi.push('File chưa ghi số lượng ở dòng nào.');
   if (loi.length || (moi.size && !them)) return { loi, nhac, boQua, moi: [...moi.values()], dong: [] };
   if (moi.size) await db.transaction(async (trx) => {
-    const sinh = await maMoi(trx);
+    const maFile = [...moi.values()].map((x) => x.ma).filter(Boolean); // mã ghi sẵn trong file: mã tự đặt phải né
     for (const [k, x] of moi) {
-      const r = await hang.luu(null, { name: x.ten, sku: x.ma || sinh(), loai: 'mon', don_vi: x.dvt, nhom: x.nhom, co_han: x.co_han }, trx); if (r.error) nem(`${x.ten}: ${r.error}`);
+      const r = await hang.luu(null, { name: x.ten, sku: x.ma, tranh: maFile, loai: 'mon', don_vi: x.dvt, nhom: x.nhom, co_han: x.co_han }, trx); if (r.error) nem(`${x.ten}: ${r.error}`);
       for (const l of dong.values()) if (l.khoa === k) l.khoa = r.id;
     }
   });
@@ -122,7 +122,7 @@ const hangHoa = (buf, { loaiMac = 'hop', doiTen = false, capNhatTon = false, cap
   const hien = new Map((await kho.bang({ nghi: true })).map((h) => [h.id, h])); const lots = capNhatTon ? await lo.tonLo() : [];
   try {
     await db.transaction(async (trx) => {
-      const sp = await trx('products'); const theoMa = new Map(sp.filter((p) => p.sku).map((p) => [MA(p.sku), p])); const theoTen = new Map(sp.map((p) => [khoaTen(p.name), p])); const sinh = await maMoi(trx); const da = new Map(); const dem = [];
+      const sp = await trx('products'); const theoMa = new Map(sp.filter((p) => p.sku).map((p) => [MA(p.sku), p])); const theoTen = new Map(sp.map((p) => [khoaTen(p.name), p])); const sinh = await maMoi(trx); const da = new Map(); const dem = []; const maFile = dung.map((r) => r.ma).filter(Boolean);
       for (const r of dung) {
         const goi = `Dòng ${r.dong}, ${r.ten || r.ma}`; const sai = (c) => kq.loi.push(`${goi}: ${c}`); if (kq.loi.length > 100) break;
         const cu = r.ma ? theoMa.get(MA(r.ma)) : theoTen.get(khoaTen(r.ten)); const k = cu ? cu.id : r.ma ? MA(r.ma) : `t:${khoaTen(r.ten)}`;
@@ -131,7 +131,7 @@ const hangHoa = (buf, { loaiMac = 'hop', doiTen = false, capNhatTon = false, cap
         if (!loai) { sai('cột Loại hàng chỉ ghi Hộp quà hoặc Món lẻ.'); continue; } if (cu && cu.loai !== loai) { sai(`đang là ${cu.loai === 'mon' ? 'Món lẻ' : 'Hộp quà'}, không đổi loại được.`); continue; }
         if (!cu && !r.ten) { sai('chưa ghi tên hàng.'); continue; }
         if (cu && r.ten && r.ten !== cu.name && !doiTen) { sai(`mã ${cu.sku} đang là "${cu.name}", khác tên trong file.`); continue; }
-        const b = cu ? { ...cu, co_han: !!cu.co_han, is_active: !!cu.is_active } : { loai, is_active: true, co_han: false, sku: r.ma || sinh() };
+        const b = cu ? { ...cu, co_han: !!cu.co_han, is_active: !!cu.is_active } : { loai, is_active: true, co_han: false, sku: r.ma || (loai === 'mon' ? '' : sinh()), tranh: maFile };
         if (r.ten) b.name = r.ten; if (co.has('nhom') && r.nhom !== '') b.nhom = String(r.nhom); if (r.dvt !== undefined && r.dvt !== '') b.don_vi = String(r.dvt);
         let hong = false;
         for (const c of ['price', 'gia_10', 'gia_50', 'gia_100', ...(coVon && (capNhatVon || !cu) ? ['cost_price', 'cost_price_si'] : [])]) { const v = soNguyen(r[c]); if (v === null || (loai === 'mon' && c !== 'cost_price')) continue; if (!(v >= 0)) { sai(`${hang.GIA[c]} "${r[c]}" không đúng, chỉ ghi số.`); hong = true; } else b[c] = v; }

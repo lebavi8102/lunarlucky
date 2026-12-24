@@ -79,7 +79,8 @@ router.post('/hang-hoa/nhap-file', docFile, async (req, res) => {
   if (co('ghi') && !r.loi.length) bao(req, 'success', `Đã nhập file: thêm ${r.them} hàng, sửa ${r.sua} hàng${r.ton ? `, cập nhật tồn ${r.ton} hàng (phiếu ${r.phieu})` : ''}.`);
   res.json(r);
 });
-const docHang = (b) => ({ nhom: b.nhom, name: b.name, sku: b.sku, anh: b.anh, bo_anh: b.bo_anh === '1', loai: b.loai === 'mon' ? 'mon' : 'hop', don_vi: b.don_vi, co_han: b.co_han === '1', is_active: b.is_active === '1', ...Object.fromEntries(Object.keys(hang.GIA).map((k) => [k, so(b[k])])) });
+const docHang = (b) => ({ nhom: b.nhom, name: b.name, sku: b.sku, anh: b.anh, bo_anh: b.bo_anh === '1', ma_tu: b.ma_tu === '1', loai: b.loai === 'mon' ? 'mon' : 'hop', don_vi: b.don_vi, co_han: b.co_han === '1', is_active: b.is_active === '1', ...Object.fromEntries(Object.keys(hang.GIA).map((k) => [k, so(b[k])])) });
+router.get('/hang-hoa/ma-goi-y', async (req, res) => res.json({ ma: await require('../lib/ma-mon').goiY(String(req.query.ten || '').slice(0, 200)) }));
 router.get('/hang-hoa/moi', (req, res) => res.render('hang-sua', { title: 'Thêm hàng', h: null, mon: req.query.loai === 'mon', loi: null }));
 router.get('/hang-hoa/:id', async (req, res, next) => {
   const h = (await kho.bang({ nghi: true })).find((x) => x.id === Number(req.params.id));
