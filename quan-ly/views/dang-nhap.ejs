@@ -1,0 +1,5 @@
+<%- include('_dau') %>
+<section class="the cong"><h1>Đăng nhập</h1><% if (loi) { %><div class="flash error" role="alert"><%= loi %></div><% } %>
+<form action="<%= G %>/dang-nhap" method="post" data-mot-lan><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="den" value="<%= den %>">
+<label>Tên đăng nhập<input name="dang_nhap" value="<%= dangNhap %>" autocomplete="username" autocapitalize="none" required <%= loi ? '' : 'autofocus' %>></label><label>Mật khẩu<input type="password" name="mat_khau" autocomplete="current-password" required <%= loi ? 'autofocus' : '' %>></label><button class="nut to" type="submit">Đăng nhập</button></form></section>
+<%- include('_cuoi') %>

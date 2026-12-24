@@ -1,0 +1,75 @@
+/** Đơn hàng: đọc, đổi trạng thái, sửa thông tin giao, điều chỉnh tiền. Sửa ở đây rồi thì đơn thôi cập nhật theo web. */
+const db = require('../db');
+const { money, ymd } = require('./format');
+
+const ORDER_STATUS = { new: 'Mới', confirmed: 'Đã xác nhận', packing: 'Đang đóng gói', shipping: 'Đang giao', completed: 'Hoàn thành', cancelled: 'Đã hủy' };
+const PAYMENT_STATUS = { pending: 'Chưa thanh toán', deposit: 'Đã cọc', paid: 'Đã thanh toán', refunded: 'Đã hoàn tiền' };
+const DOI = { confirmed: ['shipping', 'cancelled'], shipping: ['new', 'confirmed', 'packing', 'completed'], completed: ['new', 'confirmed', 'packing', 'shipping'], cancelled: ['new', 'confirmed', 'packing', 'shipping', 'completed'] };
+
+/** Đơn web còn chờ chuyển khoản / chờ cọc: chưa chắc là bán. deposit_amount của đơn COD chưa trả là số CẦN cọc. */
+const awaitingMoney = (o) => o.status !== 'cancelled' && o.payment_status === 'pending' && (o.payment_method === 'bank' || Number(o.deposit_amount) > 0);
+
+async function loadOrder(id) {
+  const order = Number(id) ? await db('orders').where({ id: Number(id) }).first() : null;
+  return order ? { order, items: await db('order_items').where({ order_id: order.id }).orderBy('id') } : null;
+}
+
+const logTime = () => new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', hour12: false, timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date()).replace(',', '');
+const themLog = (o, text, by) => [o.handled_log, `${logTime()} · ${text}${by ? ` · ${by}` : ''}`].filter(Boolean).join('\n').split('\n').slice(-30).join('\n');
+
+/** Khóa đơn, chạy f(trx, đơn) → { error } hoặc { sua, ...} rồi lưu. */
+const suaDon = (id, f) => db.transaction(async (trx) => {
+  const o = await trx('orders').where({ id }).modify((q) => db.isMysql && q.forUpdate()).first();
+  if (!o) return { error: 'Không tìm thấy đơn.' };
+  const r = await f(trx, o);
+  if (r.error || !r.sua) return r;
+  await trx('orders').where({ id }).update({ ...r.sua, theo_web: false, updated_at: new Date() });
+  return r;
+});
+
+/** hoan: hủy đơn và đã đưa lại tiền cho khách. */
+const doiTrangThai = (id, status, { by, hoan = false } = {}) => suaDon(id, async (trx, o) => {
+  if (!DOI[status] || !DOI[status].includes(o.status)) return { error: `Đơn đang "${ORDER_STATUS[o.status]}", không chuyển sang "${ORDER_STATUS[status] || status}" được.` };
+  if (o.payment_status === 'refunded') return { error: 'Đơn đã hoàn tiền, không đổi trạng thái được.' };
+  if (['shipping', 'completed'].includes(status)) {
+    const g = await require('./giao').xem(id, trx); // đơn chia đợt: hàng đi theo từng đợt, không đi cả đơn
+    if (g.dot.length && status === 'shipping') return { error: 'Đơn này giao nhiều đợt: bấm "Đã giao" hoặc "Chưa giao" ở từng đợt.' };
+    if (g.dot.length && g.da < g.tong) return { error: `Đơn này giao nhiều đợt, còn ${g.tong - g.da} hộp chưa giao.` };
+  }
+  if (o.status === 'completed' && status === 'shipping' && await require('./tra-hang').coPhieu(id, trx)) return { error: 'Đơn có phiếu trả hàng, hủy phiếu trả trước.' };
+  const daThu = require('./thu-tien').daThu(o);
+  const tra = status === 'cancelled' && hoan && daThu > 0;
+  return { sua: { status, completed_at: status === 'completed' ? new Date() : null, ...(tra ? { payment_status: 'refunded' } : {}), handled_log: themLog(o, `${ORDER_STATUS[status]}${tra ? `, đã trả lại khách ${money(daThu)}` : ''}`, by) } };
+});
+
+const hoanTien = (id, by) => suaDon(id, async (trx, o) => {
+  const daThu = require('./thu-tien').daThu(o);
+  if (o.status !== 'cancelled' || !daThu) return { error: 'Chỉ hoàn tiền được cho đơn đã hủy mà khách đã trả tiền.' };
+  return { sua: { payment_status: 'refunded', handled_log: themLog(o, `Đã trả lại khách ${money(daThu)}`, by) } };
+});
+
+const TRUONG = { customer_name: 'tên khách', phone: 'số điện thoại', address: 'địa chỉ', province: 'khu vực', delivery_date: 'ngày giao', note: 'ghi chú' };
+const suaThongTin = (id, moi, by) => suaDon(id, async (trx, o) => {
+  if (!moi.customer_name) return { error: 'Ghi tên khách.' };
+  if (!moi.phone && require('./thu-tien').conNo(o)) return { error: 'Khách còn nợ thì phải có số điện thoại.' };
+  if (await trx('giao_dot').where({ order_id: id, da_giao: false }).first('id')) moi = { ...moi, delivery_date: o.delivery_date }; // ngày giao theo đợt sắp tới
+  const doi = Object.keys(TRUONG).filter((k) => String(o[k] || '') !== String(moi[k] || ''));
+  if (!doi.length) return {};
+  return { sua: { ...Object.fromEntries(doi.map((k) => [k, moi[k] || null])), handled_log: themLog(o, `Sửa ${doi.map((k) => (k === 'delivery_date' ? `ngày giao ${ymd(o[k])} → ${ymd(moi[k])}` : TRUONG[k])).join(', ')}`, by) } };
+});
+
+/** Cộng thêm / bớt tiền của đơn sau khi đã đặt (khách đổi món, thương lượng lại). */
+const dieuChinh = (id, { soTien, lyDo }, by) => suaDon(id, async (trx, o) => {
+  if (o.status === 'cancelled' || o.payment_status === 'refunded') return { error: 'Đơn đã hủy hoặc đã hoàn tiền, không sửa tiền được.' };
+  if (await require('./tra-hang').coPhieu(id, trx)) return { error: 'Đơn có phiếu trả hàng, hủy phiếu trả trước rồi mới sửa tiền.' };
+  if (!Number.isInteger(soTien) || Math.abs(soTien) > 1000000000) return { error: 'Số tiền không hợp lệ.' };
+  if (soTien && !lyDo) return { error: 'Ghi lý do điều chỉnh.' };
+  const hang = Number(o.subtotal) - Number(o.discount) + soTien;
+  if (hang < 0) return { error: 'Bớt nhiều hơn tiền hàng.' };
+  const vat_fee = o.vat_fee ? Math.round(hang * Number(o.vat_fee_percent || 0) / 100) : 0;
+  const total = hang + Number(o.shipping_fee) + vat_fee; const daThu = require('./thu-tien').daThu(o);
+  if (daThu > total) return { error: `Khách đã trả ${money(daThu)}, nhiều hơn tổng mới ${money(total)}.` };
+  return { total, sua: { adjustment: soTien, adjustment_note: soTien ? lyDo : null, vat_fee, ...require('./tra-hang').tienDon(o, total, daThu), handled_log: themLog(o, `Điều chỉnh tiền (${lyDo || 'bỏ điều chỉnh'}): ${money(o.total)} → ${money(total)}`, by) } };
+});
+
+module.exports = { ORDER_STATUS, PAYMENT_STATUS, awaitingMoney, loadOrder, themLog, suaDon, doiTrangThai, hoanTien, suaThongTin, dieuChinh };

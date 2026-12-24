@@ -15,6 +15,7 @@ services:
     # Cần tạo bản ghi DNS theo hướng dẫn Render hiện sau khi đồng bộ Blueprint.
     domains:
       - lunarlucky.vn
+      - quanly.lunarlucky.vn
     envVars:
       - key: NODE_ENV
         value: production
@@ -30,6 +31,14 @@ services:
         value: "true"
       # Render tự sinh chuỗi ngẫu nhiên
       - key: SESSION_SECRET
+        generateValue: true
+      # Phần mềm quản lý (thư mục quan-ly) chạy chung máy chủ, mở ở tên miền riêng. Bỏ QUAN_LY_HOST = tắt hẳn phần mềm, web không đổi
+      - key: QUAN_LY_HOST
+        value: quanly.lunarlucky.vn
+      - key: QUAN_LY_SESSION_SECRET
+        generateValue: true
+      # Mã phải gõ khi tạo tài khoản đầu tiên trên phần mềm
+      - key: QUAN_LY_MA_CAI_DAT
         generateValue: true
       # Các biến dưới đây chủ shop tự điền khi tạo Blueprint
       - key: DATABASE_URL

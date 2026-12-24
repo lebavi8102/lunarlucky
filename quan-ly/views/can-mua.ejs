@@ -1,0 +1,8 @@
+<%- include('_dau') %>
+<div class="trang mot"><h1>Món cần mua</h1><div class="thanh"><span></span><div><a class="nut xam" href="<%= G %>/dong-hop">Đóng hộp</a><% if (rows.some((h) => h.thieu)) { %><a class="nut" href="<%= G %>/nhap-hang/tao?can=1">Tạo phiếu nhập</a><% } %></div></div>
+<div class="bang"><table><thead><tr><th>Món</th><th class="r">Cần cho đơn</th><th class="r">Tồn kho</th><th class="r">Cần mua</th><% if (duoc('von')) { %><th class="r an">Giá mua gần nhất</th><th class="r">Tạm tính</th><% } %></tr></thead><tbody>
+<% if (rows.length && duoc('von')) { %><tr class="tong"><td>Tổng</td><td></td><td></td><td></td><td class="an"></td><td class="r"><%= vnd(tien) %></td></tr><% } %>
+<% rows.forEach((h) => { %><tr><td><a href="<%= G %>/hang-hoa/<%= h.id %>"><%= h.name %></a><% if (h.thieu > Math.max(0, h.giu - h.ton)) { %><small>Có hàng không đủ hạn cho ngày giao</small><% } %></td><td class="r"><%= vnd(h.giu) %></td><td class="r"><%= vnd(h.ton) %></td><td class="r"><% if (h.thieu) { %><b class="do"><%= vnd(h.thieu) %></b> <%= h.don_vi || '' %><% } else { %>Đủ<% } %></td><% if (duoc('von')) { %><td class="r an"><%= h.gia == null ? 'chưa có' : vnd(Math.round(h.gia)) %></td><td class="r"><%= vnd(Math.round(h.thieu * (h.gia || 0))) %></td><% } %></tr><% }) %>
+</tbody></table><% if (!rows.length) { %><p class="trong">Không có hộp nào đang chờ đóng.</p><% } %></div>
+<% if (thieuGia && duoc('von')) { %><p class="mo"><%= thieuGia %> món chưa có giá mua nên chưa cộng vào tổng.</p><% } %></div>
+<%- include('_cuoi') %>

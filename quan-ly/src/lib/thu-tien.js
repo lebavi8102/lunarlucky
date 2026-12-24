@@ -1,0 +1,175 @@
+/**
+ * Thu tiền từng đợt + công nợ + lãi từng đơn (23/12/2026).
+ * Số đã thu lấy từ chính đơn (payment_status + deposit_amount) nên mọi trang luôn khớp;
+ * bảng thu_tien là lịch sử từng lần trả.
+ */
+const db = require('../db');
+const { money, todayVN, ymd } = require('./format');
+const { themLog, awaitingMoney } = require('./orders');
+
+/** Tiền đã thực thu. Lưu ý: đơn COD "pending" có deposit_amount là số CẦN cọc, chưa phải đã thu. */
+function daThu(o) {
+  if (o.payment_status === 'paid') return Number(o.total);
+  return o.payment_status === 'deposit' ? Math.min(Number(o.total), Number(o.deposit_amount) || 0) : 0;
+}
+const conNo = (o) => (o.status === 'cancelled' || o.payment_status === 'refunded' ? 0 : Math.max(0, Number(o.total) - daThu(o)));
+
+
+/** Ghi khách trả thêm 1 khoản. */
+async function thu(orderId, { amount, paidOn, method, note }, by) {
+  if (!Number.isInteger(amount) || amount <= 0) return { error: 'Ghi số tiền khách trả.' };
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(String(paidOn || '')) ? paidOn : todayVN();
+  if (day > todayVN()) return { error: 'Ngày thu không được ở tương lai.' };
+  const r = await db.transaction(async (trx) => {
+    const o = await trx('orders').where({ id: orderId }).modify((q) => db.isMysql && q.forUpdate()).first();
+    if (!o) return { error: 'Không tìm thấy đơn.' };
+    const no = conNo(o);
+    if (!no) return { error: 'Đơn này không còn nợ (đã thu đủ, đã hủy hoặc đã hoàn tiền).' };
+    if (amount > no) return { error: `Khách chỉ còn nợ ${money(no)}, không ghi ${money(amount)} được.` };
+    await trx('thu_tien').insert({ order_id: o.id, amount, paid_on: day, method: method === 'cash' ? 'cash' : 'bank', note: String(note || '').trim().slice(0, 200) || null, created_by: by || null });
+    const tong = daThu(o) + amount;
+    const du = tong >= Number(o.total);
+    const text = `Thu ${money(amount)} (${ymd(day)}), còn nợ ${money(no - amount)}`;
+    // Đổi trong khóa: 2 người cùng thu thì người sau thấy đúng số còn nợ
+    await trx('orders').where({ id: o.id }).update({ payment_status: du ? 'paid' : 'deposit', deposit_amount: du ? daThu(o) : tong, theo_web: false,
+      ...(du ? { paid_at: new Date() } : {}), ...(!du && !o.deposit_paid_at ? { deposit_paid_at: new Date() } : {}), ...(o.status === 'new' ? { status: 'confirmed' } : {}),
+      handled_log: themLog(o, text, by), updated_at: new Date() });
+    return { order: o, du, conLai: no - amount };
+  });
+  if (r.error) return r;
+  return { conLai: r.conLai, code: r.order.code };
+}
+
+/** Xóa 1 lần thu ghi nhầm → trả lại số nợ. */
+async function xoaThu(id, by) {
+  const r = await db.transaction(async (trx) => {
+    const t = await trx('thu_tien').where({ id }).modify((q) => db.isMysql && q.forUpdate()).first();
+    if (!t) return { error: 'Không tìm thấy lần thu này.' };
+    const o = await trx('orders').where({ id: t.order_id }).modify((q) => db.isMysql && q.forUpdate()).first();
+    if (o.payment_status === 'refunded') return { error: 'Đơn đã hoàn tiền, không xóa lần thu được.' };
+    if (await require('./tra-hang').coPhieu(o.id, trx)) return { error: 'Đơn có phiếu trả hàng, hủy phiếu trả trước rồi mới xóa lần thu.' };
+    // Xóa trước: bấm 2 lần thì lần sau không trừ tiền nữa
+    if (!(await trx('thu_tien').where({ id }).del())) return { error: 'Lần thu này đã được xóa.' };
+    const con = Math.max(0, daThu(o) - Number(t.amount));
+    await trx('orders').where({ id: o.id }).update({
+      payment_status: con ? 'deposit' : 'pending', deposit_amount: con, theo_web: false, paid_at: null, ...(con ? {} : { deposit_paid_at: null }),
+      handled_log: themLog(o, `Xóa lần thu ${money(t.amount)} ghi nhầm`, by), updated_at: new Date(),
+    });
+    return { orderId: o.id, amount: t.amount };
+  });
+  return r;
+}
+
+/** Các lần thu của đơn + phần đã thu mà không ghi ở đây (tiền web đã nhận). */
+async function lichSu(order) {
+  const rows = await db('thu_tien').where({ order_id: order.id }).orderBy('paid_on').orderBy('id');
+  const hoan = Number((await db('tra_hang').where({ order_id: order.id, da_huy: false }).sum({ n: 'hoan' }).first()).n) || 0;
+  const khac = daThu(order) + hoan - rows.reduce((t, r) => t + Number(r.amount), 0);
+  return { rows, khac, daThu: daThu(order), conNo: conNo(order) };
+}
+
+const soDt = (p) => String(p || '').replace(/\D/g, '').replace(/^84/, '0');
+
+/** Gắn số hộp, giá vốn, sỉ/lẻ cho danh sách đơn. */
+async function gan(orders) {
+  const minSi = await require('./gia-von').siTu();
+  const by = new Map(orders.map((o) => [o.id, { qty: 0, qtyTra: 0, von: 0, thieuVon: false }]));
+  const ids = [...by.keys()];
+  const tra = await require('./tra-hang').daTra(ids); const coCT = new Set(await db('cong_thuc').distinct('product_id').pluck('product_id'));
+  for (let i = 0; i < ids.length; i += 500) {
+    const items = await db('order_items as i').leftJoin('products as p', 'p.id', 'i.product_id').whereIn('i.order_id', ids.slice(i, i + 500))
+      .select('i.id', 'i.order_id', 'i.product_id', 'i.qty', 'i.unit_cost', 'p.cost_price');
+    for (const it of items) {
+      const x = by.get(it.order_id);
+      const c = it.unit_cost ?? (coCT.has(it.product_id) ? null : it.cost_price); // hộp có công thức không mượn giá nhập nguyên hộp
+      x.qty += Number(it.qty);
+      const t = tra.get(it.id) || { qty: 0, kho: 0 };
+      x.qtyTra += t.qty;
+      x.von += (Number(c) || 0) * (Number(it.qty) - t.kho); // hàng trả bị hỏng vẫn mất vốn
+      if (c == null) x.thieuVon = true;
+    }
+  }
+  return orders.map((o) => {
+    const x = by.get(o.id);
+    const thu = Number(o.subtotal) - Number(o.discount) + (Number(o.adjustment) || 0) + Number(o.shipping_fee);
+    return { ...o, ...x, qty: x.qty - x.qtyTra, si: x.qty >= minSi, doanhThu: thu, lai: thu - x.von, daThu: daThu(o), no: conNo(o) };
+  });
+}
+
+// Đơn web quay lại chờ tiền thì chưa tính là bán hay nợ
+const tinh = (o) => o.status !== 'cancelled' && o.payment_status !== 'refunded' && !(o.status === 'new' && awaitingMoney(o));
+
+/** Khách hàng gom theo số điện thoại: tổng bán, đã trả, nợ hiện tại. Khách lẻ không có số gom chung 1 dòng. */
+async function khachHang() {
+  const orders = (await db('orders').orderBy('id')).filter(tinh);
+  const map = new Map();
+  for (const o of orders) {
+    const k = soDt(o.phone) || 'le';
+    const c = map.get(k) || { key: k, ten: '', phone: o.phone, don: 0, tongBan: 0, daThu: 0, no: 0, noDaGiao: 0 };
+    c.ten = k === 'le' ? 'Khách lẻ' : o.customer_name;
+    c.address = o.address; c.province = o.province; c.cuoi = o.created_at;
+    c.don += 1; c.tongBan += Number(o.total); c.daThu += daThu(o); c.no += conNo(o);
+    if (o.status === 'completed') c.noDaGiao += conNo(o);
+    map.set(k, c);
+  }
+  return [...map.values()].sort((a, b) => b.no - a.no || b.tongBan - a.tongBan);
+}
+
+async function donCuaKhach(key) {
+  const all = (await db('orders').orderBy('id', 'desc')).filter((o) => (soDt(o.phone) || 'le') === key);
+  return gan(all);
+}
+
+/** Thu nợ 1 khách: tự chia vào đơn đã giao trước, rồi đơn cũ trước. */
+async function thuNo(key, { amount, paidOn, method, note }, by) {
+  if (key === 'le') return { error: 'Khách lẻ không có số điện thoại: mở từng hóa đơn để thu.' };
+  if (!Number.isInteger(amount) || amount <= 0) return { error: 'Ghi số tiền khách trả.' };
+  const ds = (await donCuaKhach(key)).filter((o) => tinh(o) && o.no > 0)
+    .sort((a, b) => Number(b.status === 'completed') - Number(a.status === 'completed') || a.id - b.id);
+  const tong = ds.reduce((t, o) => t + o.no, 0);
+  if (amount > tong) return { error: `Khách chỉ còn nợ ${money(tong)}, không ghi ${money(amount)} được.` };
+  let con = amount;
+  const chia = [];
+  for (const o of ds) {
+    if (!con) break;
+    const x = Math.min(con, o.no);
+    const r = await thu(o.id, { amount: x, paidOn, method, note }, by);
+    if (r.error) return { error: `${chia.length ? `Mới ghi được ${money(amount - con)} (${chia.join(', ')}). ` : ''}Đơn ${o.code}: ${r.error}` };
+    con -= x;
+    chia.push(`${o.code} ${money(x)}`);
+  }
+  return { chia, conNo: tong - amount };
+}
+
+/** Số liệu bán hàng từ → đến (YYYY-MM-DD, giờ VN): chỉ đơn đã giao xong, tính vào ngày giao xong. Tiền cọc và đơn chưa giao không tính. */
+async function baoCao(from, to) {
+  const start = new Date(`${from}T00:00:00+07:00`);
+  const end = new Date(new Date(`${to}T00:00:00+07:00`).getTime() + 86400000);
+  const { toDate } = require('./format');
+  // Đơn cũ từ web có thể thiếu giờ giao xong → lấy ngày hẹn giao, không có nữa thì ngày đặt
+  const ngayXong = (o) => toDate(o.completed_at) || (o.delivery_date ? new Date(`${o.delivery_date}T00:00:00+07:00`) : toDate(o.created_at));
+  // SQLite (máy local) lưu ngày giờ dạng chữ nên không so sánh ngày bằng câu truy vấn được → lọc lại bằng toDate
+  const trongKy = await db('orders').where({ status: 'completed' }).modify((q) => db.isMysql && q.where((w) => w.whereNull('completed_at').orWhere((x) => x.where('completed_at', '>=', start).andWhere('completed_at', '<', end))));
+  const rows = await gan(trongKy.filter((o) => { const t = ngayXong(o); return t >= start && t < end && tinh(o); }).sort((a, b) => ngayXong(b) - ngayXong(a) || b.id - a.id));
+  const cong = (ds) => ds.reduce((t, o) => ({ don: t.don + 1, qty: t.qty + o.qty, doanhThu: t.doanhThu + o.doanhThu, von: t.von + o.von, lai: t.lai + o.lai, no: t.no + o.no }), { don: 0, qty: 0, doanhThu: 0, von: 0, lai: 0, no: 0 });
+  const dayKey = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
+  const ngay = new Map();
+  for (let t = start.getTime(); t < end.getTime(); t += 86400000) ngay.set(dayKey.format(new Date(t)), 0);
+  for (const o of rows) { const k = dayKey.format(ngayXong(o)); ngay.set(k, (ngay.get(k) || 0) + o.doanhThu); }
+  const hang = new Map();
+  const ids = rows.map((o) => o.id);
+  const tra = await require('./tra-hang').daTra(ids);
+  for (let i = 0; i < ids.length; i += 500) {
+    for (const it of await db('order_items').whereIn('order_id', ids.slice(i, i + 500)).select('id', 'name', 'qty', 'price', 'line_total')) {
+      const h = hang.get(it.name) || { ten: it.name, qty: 0, tien: 0 };
+      const t = tra.get(it.id)?.qty || 0;
+      h.qty += Number(it.qty) - t; h.tien += Number(it.line_total) - t * Number(it.price); hang.set(it.name, h);
+    }
+  }
+  return {
+    rows, tong: cong(rows), si: cong(rows.filter((o) => o.si)), le: cong(rows.filter((o) => !o.si)), thieuVon: rows.filter((o) => o.thieuVon).length,
+    ngay: [...ngay].map(([k, v]) => ({ ngay: k, tien: v })), hang: [...hang.values()].sort((a, b) => b.tien - a.tien),
+  };
+}
+
+module.exports = { soDt, daThu, conNo, themLog, tinh, thu, xoaThu, lichSu, gan, khachHang, donCuaKhach, thuNo, baoCao };

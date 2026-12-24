@@ -1,0 +1,14 @@
+<%- include('_dau') %>
+<a class="lui" href="<%= G %>/khach-hang">← Khách hàng</a>
+<section class="the" data-chi-tiet>
+  <div class="tab"><b>Thông tin</b></div>
+  <h1><%= k.ten %> <small><%= k.phone %></small></h1>
+  <dl class="tt"><div><dt>Nợ hiện tại</dt><dd class="<%= k.no ? 'do' : '' %>"><%= vnd(k.no) %></dd></div><div><dt>Đã giao chưa trả</dt><dd><%= vnd(k.noDaGiao) %></dd></div><div><dt>Khách đã trả</dt><dd><%= vnd(k.daThu) %></dd></div><div><dt>Tổng bán</dt><dd><%= vnd(k.tongBan) %></dd></div></dl>
+  <% if (k.no && k.key !== 'le' && duoc('thu')) { %><form class="thu" action="<%= G %>/khach-hang/<%= encodeURIComponent(k.key) %>/thu-no" method="post" data-mot-lan><input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <label>Thu từ khách<input name="amount" inputmode="numeric" data-tien-o required></label><label>Thời gian<input type="date" name="paid_on" value="<%= homNay %>" max="<%= homNay %>"></label><label>Phương thức<select name="method"><option value="bank">Chuyển khoản</option><option value="cash">Tiền mặt</option></select></label><label>Ghi chú<input name="note" maxlength="200"></label><button class="nut" type="submit">Thanh toán nợ</button></form><% } %>
+  <div class="tab"><b>Lịch sử bán hàng</b></div>
+  <div class="bang con"><table><thead><tr><th>Mã hóa đơn</th><th>Thời gian</th><th class="r">Tổng cộng</th><th class="r">Còn nợ</th><th class="an">Trạng thái</th></tr></thead><tbody>
+  <% don.slice(0, 100).forEach((o) => { %><tr><td><a href="<%= G %>/don-hang/<%= o.id %>"><%= o.code %></a></td><td><%= fmt.dateTime(o.created_at) %></td><td class="r"><%= vnd(o.total) %></td><td class="r"><%= vnd(o.no) %></td><td class="an"><span class="nhan <%= o.status %>"><%= ORDER_STATUS[o.status] %></span></td></tr><% }) %></tbody></table></div>
+  <% if (thu.length) { %><div class="tab"><b>Lịch sử thanh toán</b></div><div class="bang con"><table><thead><tr><th>Ngày</th><th>Hóa đơn</th><th>Phương thức</th><th class="r">Số tiền</th></tr></thead><tbody><% thu.forEach((t) => { %><tr><td><%= fmt.ymd(t.paid_on) %></td><td><a href="<%= G %>/don-hang/<%= t.order_id %>"><%= t.code %></a></td><td><%= t.method === 'cash' ? 'Tiền mặt' : 'Chuyển khoản' %></td><td class="r"><%= vnd(t.amount) %></td></tr><% }) %></tbody></table></div><% } %>
+</section>
+<%- include('_cuoi') %>

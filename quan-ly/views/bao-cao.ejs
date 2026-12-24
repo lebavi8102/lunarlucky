@@ -1,0 +1,14 @@
+<%- include('_dau') %>
+<form id="loc" method="get" data-tu-gui></form><form id="tuy" method="get"></form>
+<div class="trang bc"><h1>Báo cáo bán hàng</h1><div></div>
+<aside class="loc"><h2>Thời gian</h2><% [['hom-nay', 'Hôm nay'], ['7-ngay', '7 ngày qua'], ['30-ngay', '30 ngày qua'], ['thang-nay', 'Tháng này'], ['thang-truoc', 'Tháng trước'], ['nam-nay', 'Năm nay']].forEach(([v, t]) => { %><label class="chon"><input form="loc" type="radio" name="ky" value="<%= v %>" <%= ky === v ? 'checked' : '' %>><%= t %></label><% }) %>
+<h2>Tùy chỉnh</h2><input form="tuy" type="date" name="tu" value="<%= from %>" aria-label="Từ ngày"><input form="tuy" type="date" name="den" value="<%= to %>" aria-label="Đến ngày"><button form="tuy" class="nut vien" type="submit">Xem</button></aside>
+<div>
+<% if (bc.thieuVon) { %><div class="flash error" role="alert"><%= bc.thieuVon %> đơn thiếu giá nhập nên lãi đang cao hơn thực tế.</div><% } %>
+<% if (bc.ngay.length > 1 && bc.ngay.length <= 31) { %><section class="the"><h2 class="giua">Doanh thu từ <%= fmt.ymd(from) %> đến <%= fmt.ymd(to) %></h2><%- include('_bieu-do', { ngay: bc.ngay }) %></section><% } %>
+<section class="the"><h2>Lợi nhuận</h2><div class="dong"><span>Doanh thu (đã trừ giảm giá)</span><b><%= vnd(bc.tong.doanhThu) %></b></div><div class="dong"><span>Giá vốn</span><b><%= vnd(bc.tong.von) %></b></div><div class="dong"><span>Lãi bán hàng</span><b class="xanh"><%= vnd(bc.tong.lai) %></b></div><div class="dong"><span>Chi phí</span><b><%= vnd(chi) %></b></div><% if (bo) { %><div class="dong"><span>Món lẻ xuất bỏ</span><b><%= vnd(bo) %></b></div><% } %><div class="dong"><b>Lợi nhuận còn lại</b><b class="xanh"><%= vnd(bc.tong.lai - chi - bo) %></b></div>
+<p class="mo">Chỉ tính đơn đã giao xong, theo ngày giao. Lãi sỉ <%= vnd(bc.si.lai) %> (<%= bc.si.don %> đơn) · Lãi lẻ <%= vnd(bc.le.lai) %> (<%= bc.le.don %> đơn). Tính cả đơn còn nợ <%= vnd(bc.tong.no) %>.</p></section>
+<div class="bang cach"><table><thead><tr><th>Tên hàng</th><th class="r">SL bán</th><th class="r">Doanh thu</th></tr></thead><tbody><% bc.hang.slice(0, 100).forEach((h) => { %><tr><td><%= h.ten %></td><td class="r"><%= h.qty %></td><td class="r"><%= vnd(h.tien) %></td></tr><% }) %></tbody></table></div>
+<div class="bang"><table><thead><tr><th>Mã hóa đơn</th><th>Khách hàng</th><th class="r">Doanh thu</th><th class="r an">Giá vốn</th><th class="r">Lãi</th></tr></thead><tbody><% bc.rows.slice(0, 200).forEach((o) => { %><tr><td><a href="<%= G %>/don-hang/<%= o.id %>"><%= o.code %></a></td><td><%= o.customer_name %></td><td class="r"><%= vnd(o.doanhThu) %></td><td class="r an"><%= o.thieuVon ? 'thiếu' : vnd(o.von) %></td><td class="r"><%= o.thieuVon ? '?' : vnd(o.lai) %></td></tr><% }) %></tbody></table><% if (bc.rows.length > 200) { %><p class="trong">Đang hiện 200 đơn mới nhất, số tổng tính đủ <%= bc.rows.length %> đơn.</p><% } %></div>
+</div></div>
+<%- include('_cuoi') %>

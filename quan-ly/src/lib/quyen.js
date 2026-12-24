@@ -1,0 +1,32 @@
+/** Ai mở được gì. Đường dẫn không có trong bảng DUONG thì chỉ chủ vào được, nên thêm trang mới phải khai ở đây. */
+const VAI = { chu: 'Chủ', nha: 'Người nhà', ketoan: 'Kế toán' };
+const GOM = { nha: ['ban', 'don', 'thu', 'kho', 'phieu'], ketoan: ['don', 'thu', 'quy', 'ncc'] };
+const THEM = { nha: ['von', 'quy', 'ncc'], ketoan: ['von', 'phieu'] }; // chủ bật "xem giá vốn, lãi"
+
+// ban: bán, sửa đơn · don: xem đơn, khách · thu: thu tiền khách · kho: hàng hóa, nhập, kiểm, đóng · phieu: xem phiếu nhập · quy: sổ quỹ · ncc: nhà cung cấp · von: giá vốn, lãi, báo cáo
+const DUONG = [
+  ['GET', /^\/$/, 'moi'], ['GET', /^\/media\/\d+$/, 'moi'], ['GET', /^\/cai-dat$/, 'moi'], ['POST', /^\/cai-dat\/mat-khau$/, 'moi'],
+  ['*', /^\/hoi$/, 'moi'], // từng câu xét quyền riêng trong lib/hoi.js
+  ['*', /^\/ban-hang$/, 'ban'], ['*', /^\/tao-set$/, 'ban'],
+  ['*', /^\/bao-gia\/(tao|\d+\/sua)$/, 'ban'], ['GET', /^\/bao-gia(\/\d+(\/in)?)?$/, 'don'], ['POST', /^\/bao-gia(\/\d+\/(chot|huy|mo-lai))?$/, 'ban'],
+  ['POST', /^\/don-hang\/\d+\/dot(\/\d+(\/(xong|chua|xoa))?)?$/, 'ban'], ['GET', /^\/don-hang\/\d+\/phieu-giao$/, 'don'],
+  ['GET', /^\/(don-hang|khach-hang)(\/[^/]+)?$/, 'don'], ['GET', /^\/hoa-don\/\d+\/in$/, 'don'],
+  ['POST', /^\/don-hang\/\d+\/(thu|hoan-tien)$/, 'thu'], ['POST', /^\/thu-tien\/\d+\/xoa$/, 'thu'], ['POST', /^\/khach-hang\/[^/]+\/thu-no$/, 'thu'],
+  ['POST', /^\/don-hang\/\d+\/(trang-thai|sua|dieu-chinh)$/, 'ban'],
+  ['*', /^\/tra-hang\/tao$/, 'ban'], ['GET', /^\/tra-hang(\/\d+)?$/, 'don'], ['POST', /^\/tra-hang(\/\d+\/huy)?$/, 'ban'],
+  ['GET', /^\/nhap-hang\/PN[^/]*$/, 'phieu'],
+  ['*', /^\/(hang-hoa|nhap-hang|kiem-kho|xuat-khac|dong-hop)(\/|$)/, 'kho'], ['GET', /^\/(can-mua|han-dung)$/, 'kho'],
+  ['*', /^\/nha-cung-cap(\/|$)/, 'ncc'], ['*', /^\/hoa-don-vat(\/|$)/, 'ncc'], ['*', /^\/so-quy(\/|$)/, 'quy'], ['GET', /^\/bao-cao$/, 'von'],
+];
+function duoc(u, viec) {
+  if (!u) return false;
+  if (u.vai === 'chu') return true;
+  return viec === 'moi' || (GOM[u.vai] || []).includes(viec) || (!!u.xem_von && (THEM[u.vai] || []).includes(viec));
+}
+const can = (method, path) => (DUONG.find(([m, r]) => (m === '*' || m === (method === 'HEAD' ? 'GET' : method)) && r.test(path)) || [])[2] || 'chu';
+
+function gac(req, res, next) {
+  if (duoc(req.user, can(req.method, req.path))) return next();
+  res.status(403).render('loi', { title: 'Chưa được phép', chu: 'Tài khoản của bạn không dùng được phần này. Cần thì nhờ chủ cửa hàng mở quyền.' });
+}
+module.exports = { VAI, duoc, can, gac };

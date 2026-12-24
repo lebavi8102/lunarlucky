@@ -1,0 +1,27 @@
+const crypto = require('crypto');
+
+/**
+ * CSRF dạng synchronizer token lưu trong session.
+ * Form gửi field `_csrf`; fetch() gửi header `x-csrf-token`.
+ */
+function csrfToken(req) {
+  if (!req.session.csrf) req.session.csrf = crypto.randomBytes(24).toString('hex');
+  return req.session.csrf;
+}
+
+function csrfProtection(req, res, next) {
+  res.locals.csrfToken = csrfToken(req);
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
+  const sent =
+    (req.body && req.body._csrf) || req.get('x-csrf-token');
+  const ok =
+    typeof sent === 'string' &&
+    Buffer.byteLength(sent) === req.session.csrf.length &&
+    crypto.timingSafeEqual(Buffer.from(sent), Buffer.from(req.session.csrf));
+  if (ok) return next();
+  const err = new Error('Phiên làm việc đã hết hạn. Vui lòng tải lại trang và thử lại.');
+  err.status = 403;
+  next(err);
+}
+
+module.exports = { csrfProtection, csrfToken };

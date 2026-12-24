@@ -1,0 +1,42 @@
+<%- include('_dau') %>
+<% const pt = nay && qua.tong.doanhThu ? (nay.tong.doanhThu / qua.tong.doanhThu - 1) * 100 : null; const top = thang ? thang.hang.slice(0, 10) : []; const mt = Math.max(1, ...top.map((h) => h.tien));
+const truoc = (d) => { const p = Math.max(0, Math.round((Date.now() - fmt.toDate(d)) / 60000)); return p < 60 ? `${p} phút trước` : p < 1440 ? `${Math.floor(p / 60)} giờ trước` : `${Math.floor(p / 1440)} ngày trước`; }; %>
+<% if (duoc('chu') && s.web_bat === '1' && s.web_loi) { %><div class="flash error" role="alert"><%= s.web_loi %> <a href="<%= G %>/cai-dat">Xem cài đặt</a></div><% } %>
+<h1 class="an-chu">Tổng quan</h1>
+<% if (nay) { %><section class="dt dt-kq" aria-label="Hôm nay"><div class="dong"><span>Hôm nay · <%= fmt.ymd(homNay) %></span><button class="dt-nut" type="button" data-an-tien aria-label="Ẩn hoặc hiện số tiền"><svg class="ic"><use href="#i-mat"/></svg></button></div>
+  <div class="dt-so"><p>Doanh thu<b class="xanh so-tien"><%= vnd(nay.tong.doanhThu) %></b><small><%= nay.tong.don %> đơn đã giao</small></p><p>Lãi<b class="la so-tien"><%= vnd(nay.tong.lai) %></b><small><%= nay.tong.qty %> hộp</small></p></div>
+  <a class="dong" href="<%= G %>/khach-hang?loc=no"><span>Khách đang nợ</span><b class="so-tien"><%= vnd(no) %></b></a></section><% } %>
+<nav class="viec-lon" aria-label="Việc hay làm"><% viec.forEach(([, u, i, t, nho]) => { %><a href="<%= G + u %>"><i><svg class="ic"><use href="#i-<%= i %>"/></svg></i><span><b><%= t %></b><small><%= nho %></small></span></a><% }) %></nav>
+<div class="hai <%= nay ? '' : 'deu' %>">
+<div>
+<% if (nay) { %>  <section class="the an-dt"><h2>Kết quả bán hàng hôm nay</h2>
+    <div class="kq">
+      <div><i class="tron">$</i><p>Doanh thu<b><%= vnd(nay.tong.doanhThu) %></b><small><%= nay.tong.don %> đơn đã giao</small></p></div>
+      <div><i class="tron cam"><svg class="ic"><use href="#i-chart"/></svg></i><p>Lãi<b><%= vnd(nay.tong.lai) %></b><small><%= nay.tong.qty %> hộp</small></p></div>
+      <div><i class="mui <%= pt !== null && pt < 0 ? 'do' : 'la' %>"><%= pt === null ? '–' : pt < 0 ? '↓' : '↑' %></i><p>Doanh thu<b><%= pt === null ? '--' : pt.toFixed(2) + '%' %></b><small>So với hôm qua</small></p></div>
+      <div><i class="tron la"><svg class="ic"><use href="#i-wallet"/></svg></i><p>Khách nợ<b><%= vnd(no) %></b><small><a href="<%= G %>/khach-hang?loc=no">Xem khách nợ</a></small></p></div>
+    </div>
+  </section>
+  <section class="the"><h2>Doanh thu <mark><%= vnd(thang.tong.doanhThu) %></mark><small class="phai-h">Tháng này</small></h2>
+    <div class="tab"><b>Theo ngày</b></div>
+    <%- include('_bieu-do', { ngay: thang.ngay }) %>
+  </section>
+  <section class="the"><h2>Top 10 hàng bán chạy <small class="phai-h">Tháng này</small></h2>
+    <% if (!top.length) { %><p class="trong">Chưa có dữ liệu</p><% } %>
+    <% top.forEach((h) => { %><div class="ngang"><span><%= h.ten %> (<%= h.qty %>)</span><div><i style="width:<%= Math.max(1, h.tien / mt * 86) %>%"></i><b><%= vnd(h.tien) %></b></div></div><% }) %>
+  </section>
+<% } else { %>
+  <section class="the"><h2>Hoạt động gần đây</h2><%- include('_gan-day', { ganDay, truoc }) %></section>
+<% } %>
+</div>
+<aside>
+  <% if (vat && (vat.viec.length || vat.ps.some((p) => p.tt !== 'khong'))) { %><section class="the"><h2>Hóa đơn VAT</h2><% if (vat.viec.length) { %><p class="mo">Có <%= vat.viec.length %> việc cần xem</p><% vat.viec.slice(0, 5).forEach((x) => { %><a class="dong" href="<%= G %>/hoa-don-vat"><span><%= x.ten %><small><%= x.nho %></small></span><b><%= x.tien == null ? '' : vnd(x.tien) %></b></a><% }) %><a class="nut vien to" href="<%= G %>/hoa-don-vat">Xử lý hóa đơn</a><% } else { %><p class="la"><b>Không còn việc nào.</b></p><% } %></section><% } %>
+  <section class="the"><h2>Cần giao hôm nay</h2><% if (!canGiao.length) { %><p class="mo">Không có đơn nào phải giao hôm nay.</p><% } %><% canGiao.slice(0, 8).forEach((o) => { %><a class="dong" href="<%= G %>/don-hang/<%= o.id %>"><span><%= o.customer_name %><small><%= o.code %><% const g = giao.get(o.id); if (g) { %> · đã giao <%= vnd(g.da) %>/<%= vnd(g.tong) %> hộp<% } %></small></span><b class="<%= o.delivery_date < homNay ? 'do' : '' %>"><%= o.delivery_date < homNay ? `Hẹn ${fmt.ymd(o.delivery_date)}` : 'Hôm nay' %></b></a><% }) %><% if (canGiao.length > 8) { %><a class="dong" href="<%= G %>/don-hang?loc=chua-giao">Xem cả <%= canGiao.length %> đơn</a><% } %></section>
+  <% if (!duoc('kho') && khachNo.length) { %><section class="the"><h2>Khách còn nợ <small class="phai"><%= vnd(no) %></small></h2><% khachNo.slice(0, 10).forEach((k) => { %><a class="dong" href="<%= G %>/khach-hang/<%= encodeURIComponent(k.key) %>"><span><%= k.ten %></span><b class="do"><%= vnd(k.no) %></b></a><% }) %></section><% } %>
+  <% if (canDong.length) { %><section class="the"><h2>Cần đóng hộp</h2><% canDong.slice(0, 12).forEach((h) => { %><a class="dong" href="<%= G %>/dong-hop"><span><%= h.name %></span><b class="do"><%= vnd(h.thieu) %></b></a><% }) %></section><% } %>
+  <% if (sapHet.length) { %><section class="the"><h2>Sắp hết hạn</h2><% sapHet.slice(0, 8).forEach((l) => { %><a class="dong" href="<%= G %>/han-dung"><span><%= l.name %><small><%= vnd(l.ton) %> <%= l.don_vi || 'cái' %></small></span><b class="<%= l.con < 0 ? 'do' : '' %>"><%= fmt.ymd(l.han) %></b></a><% }) %></section><% } %>
+  <% if (thieu.length) { %><section class="the"><h2>Cần nhập thêm</h2><% thieu.slice(0, 12).forEach((h) => { %><a class="dong" href="<%= G %>/hang-hoa/<%= h.id %>"><span><%= h.name %></span><b class="do"><%= h.thieu %></b></a><% }) %></section><% } %>
+  <% if (nay) { %><section class="the"><h2>Hoạt động gần đây</h2><%- include('_gan-day', { ganDay, truoc }) %></section><% } %>
+</aside>
+</div>
+<%- include('_cuoi') %>

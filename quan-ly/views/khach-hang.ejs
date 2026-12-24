@@ -1,0 +1,12 @@
+<%- include('_dau') %>
+<form id="loc" method="get" data-tu-gui></form>
+<div class="trang ds-trang<%= q ? ' mo-tim' : '' %>"><%- include('_dt-dau', { ten: 'Khách hàng', lui: '/' }) %><h1>Khách hàng</h1>
+<div class="thanh"><div class="o-tim"><svg class="ic"><use href="#i-search"/></svg><input form="loc" type="search" name="q" value="<%= q %>" placeholder="Theo tên, số điện thoại" aria-label="Tìm khách"></div><div><a class="nut xam" href="<%= xuat() %>">Xuất file</a></div></div>
+<aside class="loc"><h2>Nợ hiện tại</h2><div class="vien-chon"><% [['', 'Tất cả'], ['no', 'Còn nợ']].forEach(([k, t]) => { %><label><input form="loc" type="radio" name="loc" value="<%= k %>" <%= loc === k ? 'checked' : '' %>><span><%= t %></span></label><% }) %></div></aside>
+<div class="dt dt-tong"><b>Tổng bán<small><%= vnd(rows.length) %> khách hàng</small></b><b><%= vnd(tong.ban) %><% if (tong.no) { %><small class="do">Còn nợ <%= vnd(tong.no) %></small><% } %></b></div>
+<div class="dt dt-ds dt-hang"><% rows.slice(0, 300).forEach((k) => { %><a href="<%= G %>/khach-hang/<%= encodeURIComponent(k.key) %>"><i class="nguoi-dt"><svg class="ic"><use href="#i-users"/></svg></i><span><b><%= k.ten %></b><small><%= k.phone %></small></span><span class="r"><b><%= vnd(k.tongBan) %></b><% if (k.no) { %><small class="do">Nợ <%= vnd(k.no) %></small><% } %></span></a><% }) %></div>
+<div class="bang"><table data-xo><thead><tr><th>Tên khách hàng</th><th>Điện thoại</th><th class="r">Nợ hiện tại</th><th class="r">Tổng bán</th><th class="r an">Số đơn</th></tr></thead><tbody>
+<tr class="tong"><td></td><td></td><td class="r"><%= vnd(tong.no) %></td><td class="r"><%= vnd(tong.ban) %></td><td class="an"></td></tr>
+<% rows.slice(0, 300).forEach((k) => { const u = `${G}/khach-hang/${encodeURIComponent(k.key)}`; %><tr data-href="<%= u %>"><td><a href="<%= u %>"><%= k.ten %></a></td><td><%= k.phone %></td><td class="r"><%= vnd(k.no) %></td><td class="r"><%= vnd(k.tongBan) %></td><td class="r an"><%= k.don %></td></tr><% }) %>
+</tbody></table><% if (rows.length > 300) { %><p class="trong">Đang hiện 300 khách đầu. Gõ tên hoặc số điện thoại để tìm khách khác.</p><% } %><% if (!rows.length) { %><p class="trong">Không tìm thấy khách nào khớp.</p><% } %></div></div>
+<%- include('_cuoi') %>

@@ -1,0 +1,19 @@
+<%- include('_dau') %>
+<% if (loi) { %><div class="flash error" role="alert"><%= loi %></div><% } const von = duoc('von'); %>
+<form class="lap" action="<%= G %>/tao-set" method="post" data-tao-set novalidate>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="data"><input type="hidden" name="mau" value="">
+  <div><div class="lap-dau"><h1>Tạo set quà</h1><div class="tim o-tim"><svg class="ic"><use href="#i-search"/></svg><input type="search" data-tim placeholder="Tìm món bỏ vào giỏ (F3)" aria-label="Tìm món" autocomplete="off"><div class="goi" data-goi hidden></div></div><button class="nut xam" type="button" data-mon-moi>+ Món mới</button><% if (coMau) { %><select class="them-nhom" data-lay-mau aria-label="Lấy món từ mẫu có sẵn"><option value="">Lấy từ mẫu có sẵn</option></select><% } %></div>
+    <div class="bang"><table class="set"><thead><tr><th>Món trong giỏ</th><th class="r">1 giỏ</th><th class="r">Cần</th><th class="r">Kho còn</th><th class="r">Mua thêm</th><th></th></tr></thead><tbody data-dong></tbody></table><p class="trong" data-trong>Tìm và chọn món cho 1 giỏ quà.</p></div>
+    <p class="mo set-ghi">Kho còn: đã trừ hàng dành cho đơn khác và hàng không đủ hạn cho ngày giao.</p>
+  </div>
+  <aside class="the bg-ben"><label>Số giỏ<input class="to-so" name="sl" inputmode="numeric" maxlength="5" value="<%= b.sl || '' %>" placeholder="0"></label><label>Ngày giao<input type="date" name="ngay" value="<%= b.ngay || '' %>"></label>
+    <label>Tên set quà<input name="ten" maxlength="200" value="<%= b.ten || '' %>" placeholder="VD: Set đỏ 5 món" autocomplete="off"></label><p class="mo" data-ghi-mau hidden></p><label>Giá bán 1 giỏ<input name="gia" inputmode="numeric" data-tien-o value="<%= b.gia || '' %>" placeholder="0"></label>
+    <% if (von) { %><label>Công đóng 1 giỏ<input name="cong" inputmode="numeric" data-tien-o value="<%= b.cong || '' %>" placeholder="0"></label><% } %>
+    <p class="set-kq" data-kq role="status"></p>
+    <% if (von) { %><div class="dong"><span>Tiền mua thêm</span><b data-mua>0</b></div><div class="dong"><span>Giá vốn 1 giỏ</span><b data-von>0</b></div><p class="mo" data-thieu-gia hidden></p><% } %>
+    <button class="nut to" type="button" data-tao-don>Tạo đơn</button><button class="nut vien" type="submit" name="lam" value="mau" data-luu-mau>Chỉ lưu mẫu</button></aside>
+  <dialog class="hop" id="set-don"><div class="o-hop"><h2>Tạo đơn</h2><label>Tên khách<span class="tim"><input name="khach" maxlength="120" value="<%= b.khach || '' %>" autocomplete="off"><span class="goi" data-goi-khach hidden></span></span></label><label>Điện thoại<input name="dt" inputmode="tel" maxlength="30" value="<%= b.dt || '' %>"></label><label class="ca">Địa chỉ giao<input name="dc" maxlength="300" value="<%= b.dc || '' %>"></label><label>Khu vực<select name="tinh"><% TINH.forEach((t) => { %><option <%= t === b.tinh ? 'selected' : '' %>><%= t %></option><% }) %></select></label><label>Khách đặt cọc<input name="tra" inputmode="numeric" data-tien-o value="<%= b.tra || '' %>" placeholder="0"></label><label>Phương thức<select name="cach"><option value="bank">Chuyển khoản</option><option value="cash" <%= b.cach === 'cash' ? 'selected' : '' %>>Tiền mặt</option></select></label><label>Ghi chú<input name="note" maxlength="500" value="<%= b.note || '' %>"></label>
+    <p class="ca" data-tom-tat></p><div class="nut-duoi"><button class="nut xam" type="button" data-dong-hop>Bỏ qua</button><button class="nut" type="submit" name="lam" value="don">Tạo đơn</button></div></div></dialog>
+</form>
+<script type="application/json" id="du-lieu"><%- nhung(du) %></script>
+<%- include('_cuoi') %>

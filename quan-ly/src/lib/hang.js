@@ -1,0 +1,33 @@
+/** Thêm / sửa mẫu hàng. anh: ảnh đã thu nhỏ sẵn ở trình duyệt, dạng data URL. */
+const db = require('../db');
+const { loaiAnh } = require('./anh');
+
+const GIA = { price: 'Giá bán lẻ', gia_10: 'Giá sỉ từ 10', gia_50: 'Giá sỉ từ 50', gia_100: 'Giá sỉ từ 100', cost_price: 'Giá nhập lẻ', cost_price_si: 'Giá nhập sỉ' };
+
+/** nhom: không truyền thì giữ nguyên. q: ghi chung giao dịch khi nhập từ file. */
+async function luu(id, b, q = db) {
+  const cu = id ? await q('products').where({ id }).first() : null;
+  if (id && !cu) return { error: 'Không tìm thấy mẫu này.' };
+  const mon = (cu ? cu.loai : b.loai) === 'mon'; // loại chỉ chọn lúc tạo
+  const row = { name: String(b.name || '').normalize('NFC').trim().slice(0, 200), sku: String(b.sku || '').trim().slice(0, 60) || null, is_active: b.is_active !== false };
+  if (!row.name) return { error: 'Ghi tên hàng.' };
+  Object.assign(row, { loai: mon ? 'mon' : 'hop', don_vi: mon ? String(b.don_vi || '').normalize('NFC').trim().slice(0, 20) || null : null, co_han: mon && !!b.co_han });
+  if (b.nhom !== undefined) row.nhom = String(b.nhom || '').normalize('NFC').trim().slice(0, 60) || null;
+  for (const [k, ten] of Object.entries(GIA)) {
+    const v = mon && k !== 'cost_price' ? 0 : b[k];
+    if (v != null && (!Number.isInteger(v) || v < 0 || v > 100000000)) return { error: `${ten} không hợp lệ.` };
+    row[k] = v || (k === 'price' ? 0 : null);
+  }
+  if (!mon && !row.price) return { error: 'Ghi giá bán lẻ.' };
+  if (row.sku && await q('products').where({ sku: row.sku }).whereNot({ id: id || 0 }).first('id')) return { error: `Mã hàng ${row.sku} đã có ở mẫu khác.` };
+  if (b.anh) {
+    const data = Buffer.from(String(b.anh).replace(/^data:[^,]*,/, ''), 'base64'); const mime = loaiAnh(data);
+    if (!mime || data.length > 1024 * 1024) return { error: 'Ảnh không đọc được, chọn ảnh JPG hoặc PNG khác.' };
+    [row.image_id] = await q('media').insert({ mime, data });
+  }
+  if (!id) { const [moi] = await q('products').insert(row); return { id: moi }; }
+  await q('products').where({ id }).update(row);
+  if (row.image_id && cu.image_id) await q('media').where({ id: cu.image_id }).del();
+  return { id };
+}
+module.exports = { luu, GIA };

@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=820"><title><%= tenFile %></title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;700&family=Noto+Serif:ital,wght@0,400;0,700;1,400&display=swap">
+<style>@page{size:A4;margin:0}
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:#e9e6e1}
+:root{--do:#3b0a10;--do2:#7a1622;--vang:#b08a46;--vang2:#d8b878;--kem:#faf6ef;--vien:#e8dfd0;--chu:#231b17;--phu:#7a6e64}
+body{font-family:"Noto Sans",Arial,sans-serif;color:var(--chu);font-size:8.5pt;line-height:1.42;width:210mm;margin:0 auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.vien-tren{height:4mm;background:var(--do);border-bottom:1.2pt solid var(--vang2)}
+.trang{flex:1;display:flex;flex-direction:column;padding:9mm 14mm 0;border-top:3mm solid var(--do)}
+.nhan{font-size:6.6pt;letter-spacing:.16em;text-transform:uppercase;color:var(--vang);font-weight:700}
+
+header{display:flex;justify-content:space-between;align-items:flex-start}
+.brand{display:flex;align-items:center;gap:8pt} .mark{width:38pt;height:38pt}
+.word b{font-family:Cambria,"Noto Serif",Georgia,serif;font-weight:700;font-size:16.5pt;letter-spacing:.08em;color:#85642b;display:block;line-height:1.05}
+.word small{font-size:6pt;letter-spacing:.26em;color:var(--phu)}
+.td{text-align:right}
+.td h1{font-family:Cambria,"Noto Serif",Georgia,serif;font-weight:700;font-size:22pt;letter-spacing:.03em;color:var(--do);line-height:1}
+.td .en{font-family:Cambria,"Noto Serif",Georgia,serif;font-style:italic;font-size:10pt;color:var(--vang);margin:2pt 0 6pt}
+.td table{margin-left:auto;font-size:8pt;border-collapse:collapse} .td td{padding:.6pt 0 .6pt 10pt;border:none} .td td:first-child{color:var(--phu)} .td td:last-child{font-weight:700;text-align:right}
+
+.ben{display:grid;grid-template-columns:1fr 1fr;margin:8pt 0 8pt;border-top:.8pt solid var(--vang2);border-bottom:.8pt solid var(--vang2)}
+.ben>div{padding:5pt 0 6pt} .ben>div+div{padding-left:14pt;border-left:.8pt solid var(--vien)}
+.ben .ten{font-family:Cambria,"Noto Serif",Georgia,serif;font-weight:700;font-size:10pt;color:var(--do);margin:2pt 0 1pt}
+.ben p{font-size:7.9pt;color:#4a3f38;line-height:1.5}
+.dien{display:flex;align-items:flex-end;gap:4pt;margin-top:3pt;font-size:8.6pt} .dien b{white-space:nowrap;font-family:Cambria,"Noto Serif",Georgia,serif;font-size:10pt;color:var(--do)}
+.dien span{flex:1;border-bottom:.8pt dotted #9b8f84;min-height:12pt;padding:0 2pt 1pt;font-weight:700}
+
+.loi{font-family:Cambria,"Noto Serif",Georgia,serif;font-style:italic;color:#4a3f38;font-size:9pt;margin:7pt 0 6pt}
+
+.anhs{display:grid;grid-template-columns:repeat(var(--cot,1),1fr);gap:7pt}
+figure .khung{background:#ebeaee;border:.8pt solid var(--vien);display:flex;overflow:hidden}
+.note{background:var(--kem)!important;align-items:center;padding:16pt 18pt} .note p{font-family:Cambria,"Noto Serif",Georgia,serif;font-size:11pt;color:var(--do);margin-top:6pt;line-height:1.35}
+figure img{width:100%;height:100%;object-fit:contain;object-position:50% 50%}
+figcaption{font-size:7.2pt;color:var(--phu);margin-top:3pt;letter-spacing:.04em} figcaption span{color:var(--vang);font-weight:700;margin-right:5pt}
+
+.tong{margin-top:6pt;border:1pt solid var(--do)}
+.tong table{width:100%;border-collapse:collapse}
+.tong th{background:var(--do);color:#f5ead8;font-size:7pt;letter-spacing:.1em;text-transform:uppercase;font-weight:700;padding:4.5pt 9pt;text-align:left;white-space:nowrap}
+.tong td{padding:5pt 9pt;vertical-align:middle;font-size:9.4pt}
+.tong .sp{font-family:Cambria,"Noto Serif",Georgia,serif;font-weight:700;font-size:12pt;white-space:nowrap;color:var(--do);line-height:1.15} .tong .sp small{display:block;font-family:"Noto Sans",Arial,sans-serif;font-weight:400;font-size:7.6pt;color:var(--phu)}
+.tong .gia{font-family:Cambria,"Noto Serif",Georgia,serif;font-weight:700;font-size:13pt}
+.tong .tt{font-family:Cambria,"Noto Serif",Georgia,serif;font-weight:700;font-size:15pt;color:var(--do2)}
+.tong .chu{background:var(--kem);border-top:.8pt solid var(--vien);font-size:8pt;padding:5pt 9pt} .tong .chu i{font-family:Cambria,"Noto Serif",Georgia,serif;font-size:9pt}
+.pa{font-family:Cambria,"Noto Serif",Georgia,serif;font-style:italic;font-size:8.6pt;color:var(--do2);margin-top:2pt}
+.kem{font-size:7.8pt;color:#4a3f38;margin-top:4pt} .kem b{color:var(--do)}
+
+.c{text-align:center} .r{text-align:right}
+h3{display:flex;align-items:center;gap:7pt;font-family:Cambria,"Noto Serif",Georgia,serif;font-weight:700;font-size:9.6pt;letter-spacing:.12em;color:var(--do);margin:7pt 0 3pt;text-transform:uppercase}
+h3::after{content:"";flex:1;height:.6pt;background:var(--vang2)}
+.hang{display:grid;grid-template-columns:1.2fr 1fr;gap:14pt}
+.ds{width:100%;border-collapse:collapse;font-size:8.3pt}
+.ds th{font-size:6.8pt;letter-spacing:.1em;text-transform:uppercase;color:var(--phu);font-weight:700;text-align:left;padding:0 6pt 3pt;border-bottom:.8pt solid var(--do)}
+.ds th.c{text-align:center} .ds th.r{text-align:right}
+.ds td{padding:1.9pt 6pt;border-bottom:.5pt solid var(--vien)} .ds .stt{color:var(--vang);font-weight:700;width:18pt}
+.ds tfoot td{border-bottom:none;border-top:.8pt solid var(--do);font-weight:700;color:var(--do);padding-top:4pt}
+dl{display:grid;grid-template-columns:auto 1fr;gap:2.4pt 9pt;font-size:7.9pt;background:var(--kem);border-left:2pt solid var(--vang2);padding:8pt 10pt}
+dt{color:var(--phu);white-space:nowrap} dd{color:var(--chu)} .phu{display:block;color:var(--phu);padding-left:8pt;position:relative} .phu::before{content:"–";position:absolute;left:0}
+ol{list-style:none;counter-reset:k;font-size:8pt;color:#4a3f38;columns:2;column-gap:14pt}
+ol.mot{columns:1}
+ol li{counter-increment:k;position:relative;padding-left:15pt;margin-bottom:3pt;break-inside:avoid}
+ol li::before{content:counter(k,decimal-leading-zero);position:absolute;left:0;color:var(--vang);font-weight:700;font-size:7.4pt}
+ol li b{color:var(--chu)}
+
+.ky{margin-top:auto;display:grid;grid-template-columns:1fr 1fr;gap:14pt;text-align:center;padding:3pt 0 4pt}
+.ky .t{font-family:Cambria,"Noto Serif",Georgia,serif;font-weight:700;font-size:9pt;letter-spacing:.1em;color:var(--do)}
+.ky i{display:block;font-size:7.2pt;color:var(--phu);margin-bottom:12pt}
+.ky .n{font-weight:700;color:var(--do2);font-size:9.6pt} .ky .n small{display:block;font-weight:400;color:var(--phu);font-size:7.6pt}
+footer{background:var(--do);color:#e9dcc6;font-size:7pt;letter-spacing:.06em;display:flex;justify-content:space-between;padding:4.5pt 14mm 5pt;border-top:1.2pt solid var(--vang2)}
+
+.to{background:#fff;width:210mm;min-height:296mm;display:flex;flex-direction:column}
+.trang{padding-bottom:0} figure .khung{height:var(--cao,78mm);background:#fff;border-color:var(--vien)} .khung img{width:100%;height:100%}
+.tong td{border-top:.5pt solid var(--vien);vertical-align:top} .tong tr{break-inside:avoid} .tong .sp{white-space:normal} .tong .sp small{line-height:1.4;margin-top:1.5pt} .tong .anh{width:17mm;padding-right:0} .tong .anh img{width:15mm;height:15mm;object-fit:contain;display:block} .tong td.r,.tong td.c{white-space:nowrap}
+.tong.nhieu .sp{font-size:10.5pt} .tong.nhieu .gia,.tong.nhieu .tt{font-size:11pt} .tong .cong td{background:var(--kem);font-weight:700;vertical-align:middle} .tong thead{display:table-header-group}
+.tong:not(.nhieu) td{vertical-align:middle} .tong th.r{text-align:right} .tong th.c{text-align:center} .ds td{vertical-align:top} .ky{break-inside:avoid;padding-top:8pt} .ky i{margin-bottom:34pt} ol li,dl{break-inside:avoid} h3{break-after:avoid}
+.thanh{position:sticky;top:0;z-index:2;display:flex;gap:12px;justify-content:space-between;align-items:center;background:#fff;padding:10px 16px;font:15px Arial,sans-serif;box-shadow:0 1px 6px rgb(0 0 0/.2)} .thanh a{color:#0059c2;padding:10px 0} .thanh button{font:600 15px Arial,sans-serif;border:0;border-radius:8px;background:#0070f4;color:#fff;padding:11px 18px;cursor:pointer}
+.khung-in,.khung-in>tbody,.khung-in>tbody>tr,.khung-in>tbody>tr>td{display:block;padding:0} .khung-in>thead,.khung-in>tfoot{display:none}
+.gon figure .khung{height:calc(var(--cao)*.6)} .gon .ky i{margin-bottom:22pt} .gon .ky{padding-top:4pt} .gon h3{margin-top:5pt;margin-bottom:4pt} .gon header{padding-bottom:6pt}
+@media print{html{background:#fff}.thanh{display:none}
+/* Nhiều trang: hàng trống đầu, cuối bảng lặp lại ở mỗi trang thay cho lề giấy (để lề giấy thì trình duyệt in cả địa chỉ trang) */
+.dai .khung-in{display:table;border-collapse:collapse;width:210mm;margin-top:-10mm}.dai .khung-in>tbody{display:table-row-group}.dai .khung-in>tbody>tr{display:table-row}.dai .khung-in>tbody>tr>td{display:table-cell}.dai .khung-in>thead{display:table-header-group}.dai .khung-in>tfoot{display:table-footer-group}.dai .khung-in>thead td,.dai .khung-in>tfoot td{height:10mm;padding:0}
+.dai .to{min-height:0;display:block}.dai .trang{display:block}.dai ol{columns:auto}.dai .tong{border-left:0;border-right:0}.dai .ky{margin-top:16pt}.dai footer{break-inside:avoid}.dai footer{margin-top:10pt}}
+</style><script src="<%= asset('/js/bao-gia-in.js') %>" defer></script></head><body>
+<%# Khung chuẩn bao-gia/mau-lunar. 1 mẫu: ảnh lớn + bảng thành phần; 2-3 mẫu: ảnh hàng trên; nhiều hơn: ảnh nhỏ trong bảng %>
+<% const n = b.hang.length; const nhieu = n > 1; const coAnh = b.hang.filter((l) => l.anh); const anhTren = n <= 3 && coAnh.length === n; const anhNho = !anhTren && coAnh.length > 0; const gop = b.kieu === 'gop'; const cot = 2 + anhNho + (b.coSl ? 3 : 1) - 0; const phuDe = b.phu_de || 'Quà Tết doanh nghiệp'; const tp = !nhieu && b.hang[0].tp ? b.hang[0].tp.split('\n') : []; const qc = cap(b.quy_cach); const dvt = b.don_vi.toLowerCase();
+const dk = [['Hiệu lực', `Báo giá có hiệu lực ${b.hieu_luc} ngày kể từ ngày phát hành. Trong thời gian này đơn giá được giữ nguyên.`], ...(b.gom_vat ? [['Giá', 'Đơn giá đã gồm thuế VAT.']] : [['Giá', 'Đơn giá chưa gồm thuế VAT.']]), ...cap(b.dieu_khoan)]; const canh = !!tp.length; %>
+<% const oDK = (lop) => { %><h3>Điều khoản thương mại</h3><ol class="<%= lop %>"><% dk.forEach(([t, v]) => { %><li><% if (t) { %><b><%= t %>.</b> <% } %><%= v %></li><% }) %></ol><% }; const oQC = () => { %><h3>Quy cách hộp</h3><dl><% qc.forEach(([t, v]) => { %><dt><%= t %></dt><dd><%= v %></dd><% }) %></dl><% }; %>
+<div class="thanh"><a href="<%= G %>/bao-gia/<%= b.id %>">← Quay lại</a><button type="button" data-in>In hoặc lưu PDF</button></div>
+<table class="khung-in"><thead><tr><td></td></tr></thead><tfoot><tr><td></td></tr></tfoot><tbody><tr><td><div class="to"><div class="trang">
+<header><div class="brand"><svg viewBox="0 0 48 48" class="mark"><g fill="url(#vang)">
+<path d="M9.5 3.6c3.2-.5 7.6-.6 12-.2l-.2.8c-2.4.2-4 .9-4.4 2.6V30.5c0 2.2 1.4 3.4 4 3.4h5.4c-1.6.9-4.2 1.4-7.4 1.4H6.2c1.8-.6 3.6-1.8 4-3.6V7.5c-.2-1.6-1-2.6-2.6-3Z"/>
+<path d="M21.2 13.2c3-.4 7-.5 11.2-.1l-.2.8c-2.2.2-3.7.9-4 2.4v24.3c0 1.6 1.1 2.4 3 2.4h4.4c4 0 6.8-2.7 8.6-7.2l.6.2c-.8 5-3.6 8.6-8.6 8.6H18.4c1.6-.6 3-1.6 3.4-3.2V17.2c-.2-1.6-.9-2.6-2.4-3Z" opacity=".78"/>
+<path d="M5.4 33.8c7.6-7.6 17.4-12.2 26.4-10.4 3.2.7 5.6 2.4 6.6 5-2-1.8-4.6-2.8-7.6-2.9-8.4-.3-17.2 3.8-25.4 8.3Z"/></g>
+<defs><linearGradient id="vang" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d4a85c"/><stop offset=".5" stop-color="#a8742c"/><stop offset="1" stop-color="#7d5320"/></linearGradient></defs></svg><div class="word"><b>LUNAR LUCKY</b><small>LUXURY GIFTS &amp; HAMPERS</small></div></div>
+  <div class="td"><h1>BẢNG BÁO GIÁ</h1><div class="en"><%= phuDe %></div><table><tr><td>Số báo giá</td><td><%= b.code %></td></tr><tr><td>Ngày lập</td><td><%= fmt.ymd(b.ngay) %></td></tr><tr><td>Hiệu lực đến</td><td><%= fmt.ymd(b.den) %></td></tr></table></div></header>
+<section class="ben"><div><div class="nhan">Bên báo giá</div><div class="ten"><%= ct.ten %></div><p>MST: <b><%= ct.mst %></b> · <%= ct.dia_chi %><br>Hotline/Zalo: <b><%= ct.sdt %></b> · <%= ct.email %></p></div>
+  <div><div class="nhan">Kính gửi</div><% if (b.khach) { %><div class="ten"><%= b.khach %></div><% } else { %><div class="dien"><b>Quý công ty:</b><span></span></div><% } %>
+  <p><% if (b.phone || b.address) { %><%- b.phone ? 'Điện thoại: <b>' : '' %><%= b.phone || '' %><%- b.phone ? '</b>' : '' %><%= b.phone && b.address ? ' · ' : '' %><%= b.address ? `Địa chỉ: ${b.address}, ${b.province}` : '' %><br><% } %>V/v: Báo giá <%= phuDe[0].toLowerCase() + phuDe.slice(1) %><% if (b.sl && gop) { %> · <b><%= dot(b.sl) %> <%= dvt %></b><% } %><br>Sản phẩm: <b><%= nhieu ? `${n} mẫu ${dvt} quà` : b.hang[0].ten %></b><%= gop || !nhieu ? '' : ' (chọn 1)' %></p></div></section>
+<% if (anhTren) { %><div class="anhs" style="--cot:<%= coAnh.length %>;--cao:<%= coAnh.length === 1 ? 84 : coAnh.length === 2 ? 76 : 56 %>mm"><% coAnh.forEach((l, i) => { %><figure><div class="khung"><img src="/media/<%= l.anh %>" alt=""></div><figcaption><% if (nhieu) { %><span><%= String(i + 1).padStart(2, '0') %></span><% } %><%= l.ten %></figcaption></figure><% }) %></div><% } %>
+<div class="tong <%= nhieu ? 'nhieu' : '' %>"><table><thead><tr><% if (anhNho) { %><th></th><% } %><th>Sản phẩm</th><th class="c">Đơn vị</th><% if (b.coSl) { %><th class="c">Số lượng</th><% } %><th class="r">Đơn giá<%= b.gom_vat ? ' (gồm VAT)' : '' %></th><% if (b.coSl) { %><th class="r">Thành tiền</th><% } %></tr></thead><tbody>
+<% b.hang.forEach((l) => { %><tr><% if (anhNho) { %><td class="anh"><% if (l.anh) { %><img src="/media/<%= l.anh %>" alt=""><% } %></td><% } %><td><div class="sp"><%= l.ten %><% if (nhieu && l.tp) { %><small><%= l.tp.split('\n').join(', ') %></small><% } %></div></td><td class="c"><%= b.don_vi %></td><% if (b.coSl) { %><td class="c"><b><%= dot(l.sl) %></b></td><% } %><td class="r <%= b.coSl ? 'gia' : 'tt' %>"><%= dot(l.gia) %>đ</td><% if (b.coSl) { %><td class="r tt"><%= dot(l.sl * l.gia) %>đ</td><% } %></tr><% }) %>
+<% const so = 3 + (anhNho ? 1 : 0) + (b.coSl ? 2 : 0); if (nhieu && b.tong != null) { %><tr class="cong"><td colspan="<%= so - 3 %>">Tổng cộng</td><td class="c"><%= dot(b.sl) %></td><td colspan="2" class="r tt"><%= dot(b.tong) %>đ</td></tr><% } %>
+<% if (b.tong != null) { %><tr><td colspan="<%= so %>" class="chu">Bằng chữ: <i><%= bangChu(b.tong) %>.</i></td></tr><% } %></tbody></table></div>
+<% if (b.kem_theo) { %><div class="kem"><b>Miễn phí kèm theo:</b> <%= b.kem_theo %></div><% } %>
+<% if (canh) { %><div class="hang"><div><h3>Thành phần trong <%= dvt %></h3><table class="ds"><tbody><% tp.forEach((t, i) => { %><tr><td class="stt"><%= String(i + 1).padStart(2, '0') %></td><td><%= t %></td></tr><% }) %></tbody></table></div><div><% if (qc.length) oQC(); else oDK('mot'); %></div></div><% if (qc.length) oDK(''); %><% } else { %><% if (qc.length) oQC(); %><% oDK(''); %><% } %>
+<div class="ky"><div><div class="t">XÁC NHẬN CỦA KHÁCH HÀNG</div><i>(Ký, ghi rõ họ tên, đóng dấu)</i></div><div><div class="t">ĐẠI DIỆN BÁO GIÁ</div><i>Hà Nội, ngày <%= fmt.ymd(b.ngay) %></i><div class="n">Lunar Lucky<small><%= ct.sdt %></small></div></div></div>
+</div><footer><span>LUNAR LUCKY · LUXURY GIFTS &amp; HAMPERS</span><span><%= ct.web %> · <%= ct.sdt %> · <%= ct.email %></span></footer></div></td></tr></tbody></table>
+</body></html>

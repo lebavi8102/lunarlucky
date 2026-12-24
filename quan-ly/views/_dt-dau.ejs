@@ -1,0 +1,3 @@
+<%# Thanh đầu trên điện thoại (theo app KiotViet): tên màn, nút tìm, nút thao tác khác %>
+<div class="dt dt-dau"><% if (lui) { %><a class="dt-nut" href="<%= G + lui %>" aria-label="Quay lại"><svg class="ic"><use href="#i-lui"/></svg></a><% } %><b><%= ten %></b>
+  <button class="dt-nut" type="button" data-bat="mo-tim" aria-expanded="<%= !!q %>" aria-label="Tìm"><svg class="ic"><use href="#i-search"/></svg></button><button class="dt-nut" type="button" data-bat="mo-them" aria-expanded="false" aria-label="Thao tác khác"><svg class="ic"><use href="#i-cham"/></svg></button></div>

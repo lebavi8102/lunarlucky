@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title><%= ma %></title>
+<style>body{font:13px/1.4 Arial,sans-serif;max-width:190mm;margin:0 auto;padding:12px;color:#000}h1{font-size:20px;text-align:center;margin:8px 0 2px}.g{text-align:center;margin:0 0 10px}.dau{display:flex;flex-wrap:wrap;gap:4px 28px;margin-bottom:10px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #444;padding:6px 6px;text-align:left;vertical-align:middle}th{background:#eee;font-size:12px;white-space:nowrap}thead{display:table-header-group}tr{break-inside:avoid}.r{text-align:right}.o{min-width:62px}.ma{white-space:nowrap}.trong td{height:22px}.ky{display:flex;justify-content:space-around;text-align:center;margin:22px 0 70px;break-inside:avoid}.nut{display:flex;gap:10px;margin-bottom:12px}.nut a{font-size:15px;padding:10px 0}@page{size:A4;margin:10mm}@media print{body{padding:0;max-width:none}.nut{display:none}th{-webkit-print-color-adjust:exact;print-color-adjust:exact}}<% if (locals.congTy) { %>@page { margin: 0; } @media print { body { padding: 12mm; } }<% } %></style>
+<script src="<%= asset('/js/print.js') %>" defer></script></head><body>
+<div class="nut"><a href="<%= ve %>">← Quay lại phiếu</a></div>
+<% if (locals.congTy) { %><div><b><%= congTy.ten %></b><br>MST: <%= congTy.mst %> · <%= congTy.dia_chi %><br>Điện thoại: <%= congTy.sdt %> · <%= congTy.web %></div><% } else { %><div><b><%= s.shop_name || 'Lunar Lucky' %></b> <%= s.shop_phone || '' %></div><% } %>
+<h1><%= tieuDe %></h1><p class="g"><b><%= ma %></b><%= luc ? ` · ${fmt.dateTime(luc)}` : '' %></p>
+<div class="dau"><% dau.filter(([, v]) => v).forEach(([t, v]) => { %><span><%= t %>: <b><%= v %></b></span><% }) %><% if (note) { %><span>Ghi chú: <%= note %></span><% } %></div>
+<table><thead><tr><th>STT</th><% cot.forEach(([t, k, so]) => { %><th<%- so ? ' class="r"' : '' %>><%= t %></th><% }) %></tr></thead><tbody>
+<% dong.forEach((d, i) => { %><tr><td class="r"><%= i + 1 %></td><% cot.forEach(([t, k, so, o]) => { const v = d[k]; %><td class="<%= so ? 'r' : '' %><%= o ? ' o' : '' %><%= k === 'ma' ? ' ma' : '' %>"><%= v == null ? '' : so ? vnd(v) : v %></td><% }) %></tr><% }) %>
+<% for (let i = 0; i < trong; i++) { %><tr class="trong"><td></td><% cot.forEach(() => { %><td></td><% }) %></tr><% } %>
+<% if (locals.tong != null) { %><tr><td colspan="<%= cot.length %>" class="r"><b>Tổng tiền hàng</b></td><td class="r"><b><%= vnd(tong) %></b></td></tr><% } %><% if (locals.tongSl != null) { %><tr><td colspan="3" class="r"><b>Tổng cộng</b></td><td class="r"><b><%= vnd(tongSl) %></b></td><td></td></tr><% } %></tbody></table>
+<% if (locals.duoi) { %><p><%= duoi %></p><% } %>
+<div class="ky"><% ky.forEach((k) => { %><div><b><%= k %></b><br>(Ký, ghi rõ họ tên)</div><% }) %></div>
+</body></html>

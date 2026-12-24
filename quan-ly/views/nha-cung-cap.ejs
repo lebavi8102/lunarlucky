@@ -1,0 +1,11 @@
+<%- include('_dau') %>
+<form id="loc" method="get" data-tu-gui></form>
+<div class="trang"><h1>Nhà cung cấp</h1>
+<div class="thanh"><div class="o-tim"><svg class="ic"><use href="#i-search"/></svg><input form="loc" type="search" name="q" value="<%= q %>" placeholder="Theo mã, tên, số điện thoại" aria-label="Tìm nhà cung cấp"></div><div><button class="nut vien" type="button" data-mo="ncc-moi">+ Nhà cung cấp</button><a class="nut xam" href="<%= xuat() %>">Xuất file</a></div></div>
+<aside class="loc"><h2>Nợ hiện tại</h2><div class="vien-chon"><% [['', 'Tất cả'], ['no', 'Còn nợ']].forEach(([k, t]) => { %><label><input form="loc" type="radio" name="loc" value="<%= k %>" <%= loc === k ? 'checked' : '' %>><span><%= t %></span></label><% }) %></div></aside>
+<div class="bang"><table data-xo><thead><tr><th class="an">Mã nhà cung cấp</th><th>Tên nhà cung cấp</th><th class="an">Điện thoại</th><th class="r">Nợ cần trả hiện tại</th><th class="r">Tổng mua</th></tr></thead><tbody>
+<tr class="tong"><td class="an"></td><td></td><td class="an"></td><td class="r"><%= vnd(rows.reduce((t, n) => t + n.no, 0)) %></td><td class="r"><%= vnd(rows.reduce((t, n) => t + n.tongMua, 0)) %></td></tr>
+<% rows.forEach((n) => { const u = `${G}/nha-cung-cap/${n.id}`; %><tr data-href="<%= u %>"><td class="an"><%= n.ma %></td><td><a href="<%= u %>"><%= n.ten %></a></td><td class="an"><%= n.phone || '' %></td><td class="r"><%= vnd(n.no) %></td><td class="r"><%= vnd(n.tongMua) %></td></tr><% }) %>
+</tbody></table><% if (!rows.length) { %><p class="trong"><%= q || loc ? 'Không tìm thấy nhà cung cấp nào khớp.' : 'Chưa có nhà cung cấp nào.' %></p><% } %></div></div>
+<%- include('_ncc-form', { id: 'ncc-moi', n: null }) %>
+<%- include('_cuoi') %>

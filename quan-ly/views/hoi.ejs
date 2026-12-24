@@ -1,0 +1,14 @@
+<%- include('_dau') %>
+<% const csrf = `<input type="hidden" name="_csrf" value="${csrfToken}">`; %>
+<div class="hoi"><h1>Hỏi số liệu</h1>
+<p class="mo">Tra được: <%= traDuoc %>. Chỉ xem, không sửa sổ.</p>
+<form class="hoi-san" action="<%= G %>/hoi" method="post" data-hoi-ai><%- csrf %><% nhanh.forEach((n) => { %><button class="nut xam" type="submit" name="nhanh" value="<%= n.i %>"><%= n.cau %></button><% }) %></form>
+<div data-chuoi aria-live="polite"><% luot.forEach((l) => { %><article class="luot"><p class="cau-hoi"><%= l.hoi %></p>
+<% if (l.loi) { %><div class="flash error"><%= l.loi %></div><% } %>
+<% (l.tra || []).forEach((t) => { %><section class="the"><p class="dap"><%= t.cau %></p><% if (t.ghi) { %><p class="mo"><%= t.ghi %></p><% } %>
+<% if (t.dong) { %><div class="bang con"><table><thead><tr><% t.cot.forEach(([c, r]) => { %><th class="<%= r ? 'r' : '' %>"><%= c %></th><% }) %></tr></thead><tbody><% t.dong.forEach((d) => { %><tr><% d.o.forEach((o, i) => { %><td class="<%= t.cot[i][1] ? 'r' : '' %>"><% if (!i) { %><a href="<%= G + d.href %>"><%= o %></a><% if (d.nho) { %><small><%= d.nho[0] %></small><% } %><% } else { %><%= o %><% } %></td><% }) %></tr><% }) %></tbody></table></div><p class="mo"><% if (t.con) { %>Còn <%= vnd(t.con) %> dòng nữa. <% } %><a href="<%= G + t.link[0] %>"><%= t.link[1] %></a></p><% } %></section><% }) %>
+<% if (l.gui && duoc('chu')) { %><p class="mo gui">Câu đã gửi Google: <%= l.gui %></p><% } %></article><% }) %></div>
+<% if (noi) { %><form class="hoi-o" action="<%= G %>/hoi" method="post" data-hoi-ai><%- csrf %><input name="cau" maxlength="300" placeholder="Ví dụ: chị Hoa còn nợ bao nhiêu?" aria-label="Câu hỏi" autocomplete="off" required><button class="nut" type="submit">Hỏi</button></form>
+<% } else { %><p class="the">Muốn gõ câu hỏi tự do thì cần nối Gemini. <% if (duoc('chu')) { %><a href="<%= G %>/cai-dat#ai">Dán khóa trong Cài đặt</a><% } else { %>Nhờ chủ cửa hàng nối trong Cài đặt.<% } %></p><% } %>
+</div>
+<%- include('_cuoi') %>

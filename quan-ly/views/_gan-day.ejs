@@ -1,0 +1,2 @@
+    <% if (!ganDay.length) { %><p class="trong">Chưa có dữ liệu</p><% } %>
+    <% ganDay.forEach((o) => { %><a class="hd" href="<%= G %>/don-hang/<%= o.id %>"><i><svg class="ic"><use href="#i-bag"/></svg></i><p><em><%= o.customer_name %></em> vừa <em>đặt đơn hàng</em> với giá trị <b><%= vnd(o.total) %></b><small><%= truoc(o.created_at) %></small></p></a><% }) %>

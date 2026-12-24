@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Hóa đơn <%= order.code %></title>
+<style>body{font:13px/1.45 Arial,sans-serif;max-width:302px;margin:0 auto;padding:8px;color:#000}h1{font-size:18px;text-align:center;margin:0}p{margin:3px 0}.g{text-align:center}table{width:100%;border-collapse:collapse;margin:8px 0}td,th{padding:3px 0;border-bottom:1px dashed #777;text-align:left;vertical-align:top}.r{text-align:right}.t td{border:0;padding:2px 0}@page{margin:4mm}</style>
+<script src="<%= asset('/js/print.js') %>" defer></script></head><body>
+<h1><%= s.shop_name || 'Lunar Lucky' %></h1><p class="g"><%= s.shop_phone || '' %></p>
+<p class="g"><b><%= order.status === 'completed' ? 'HÓA ĐƠN BÁN HÀNG' : 'PHIẾU ĐẶT HÀNG' %></b><br><%= order.code %> · <%= fmt.dateTime(order.created_at) %></p>
+<p>Khách: <b><%= order.customer_name %></b> <%= order.phone %></p><% if (order.status !== 'completed') { %><p>Giao <%= fmt.deliveryWhen(order) %>: <%= order.address %>, <%= order.province %></p><% } %>
+<table><tr><th>Hàng</th><th class="r">SL</th><th class="r">Tiền</th></tr><% items.forEach((i) => { %><tr><td><%= i.name %><br><%= money(i.price) %></td><td class="r"><%= i.qty %></td><td class="r"><%= money(i.line_total) %></td></tr><% }) %></table>
+<table class="t"><tr><td>Tiền hàng</td><td class="r"><%= money(order.subtotal) %></td></tr><% if (order.discount) { %><tr><td>Giảm giá</td><td class="r">−<%= money(order.discount) %></td></tr><% } %><% if (Number(order.adjustment)) { %><tr><td>Điều chỉnh</td><td class="r"><%= money(order.adjustment) %></td></tr><% } %><% if (order.shipping_fee) { %><tr><td>Phí giao</td><td class="r"><%= money(order.shipping_fee) %></td></tr><% } %><% if (order.vat_fee) { %><tr><td>Phí VAT</td><td class="r"><%= money(order.vat_fee) %></td></tr><% } %><tr><td><b>Tổng cộng</b></td><td class="r"><b><%= money(order.total) %></b></td></tr><tr><td>Đã trả</td><td class="r"><%= money(daThu) %></td></tr><tr><td><b>Còn lại</b></td><td class="r"><b><%= money(conNo) %></b></td></tr></table>
+<p class="g">Cảm ơn quý khách!</p></body></html>

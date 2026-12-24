@@ -1,0 +1,42 @@
+<%- include('_dau', { bodyClass: 'pos' }) %>
+<% if (xong) { %><div class="flash success" role="status">Đã lưu đơn <%= xong.code %>. <a href="<%= G %>/hoa-don/<%= xong.id %>/in" target="_blank" rel="noopener">In hóa đơn</a> · <a href="<%= G %>/don-hang/<%= xong.id %>">Xem đơn</a></div><% } %>
+<form class="quay" action="<%= G %>/ban-hang" method="post" data-ban data-xong="<%= xong ? tab : '' %>" novalidate>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="data">
+  <header class="quay-top">
+    <div class="tim o-tim"><svg class="ic"><use href="#i-search"/></svg><input type="search" data-tim placeholder="Tìm hàng hóa (F3)" aria-label="Tìm hàng hóa" autocomplete="off"><div class="goi" data-goi hidden></div></div>
+    <div class="tabs" data-tabs></div>
+    <a href="<%= G %>/don-hang" aria-label="Xem hóa đơn"><svg class="ic"><use href="#i-file"/></svg></a><a href="<%= G %>/" aria-label="Về trang quản lý"><svg class="ic"><use href="#i-menu"/></svg></a>
+  </header>
+  <section class="gio">
+    <div class="ds" data-dong></div>
+    <div class="duoi"><label class="ghi-chu"><svg class="ic"><use href="#i-pen"/></svg><textarea rows="1" data-f="ghiChu" placeholder="Ghi chú đơn hàng" aria-label="Ghi chú đơn hàng" maxlength="500"></textarea></label>
+      <label class="bg">Bảng giá<select data-banggia><option value="si">Tự theo số lượng</option><option value="le">Giá lẻ</option></select></label><button type="button" class="nut xam" data-khac>+ Hàng khác</button>
+      <div class="tong-duoi">Tổng tiền hàng <span data-sl>0</span><b data-hang-tien>0</b></div></div>
+  </section>
+  <section class="chon-hang the-pos"><div data-cho="thuong"></div><div class="luoi" data-luoi></div>
+    <div class="cuoi"><div class="lat"><button type="button" data-lat="-1" aria-label="Trang trước">‹</button><span data-trang>1/1</span><button type="button" data-lat="1" aria-label="Trang sau">›</button></div><button type="button" class="nut to" data-mo>THANH TOÁN</button></div></section>
+  <section class="giao the-pos"><div data-cho="giao"></div>
+    <div class="gach"><svg class="ic la"><use href="#i-pin"/></svg><textarea rows="2" data-f="dc" placeholder="Địa chỉ chi tiết (Số nhà, ngõ, đường)" aria-label="Địa chỉ giao" maxlength="300"></textarea></div>
+    <div class="gach"><svg class="ic"><use href="#i-building"/></svg><select data-f="tinh" aria-label="Khu vực"><% provinces.forEach((p) => { %><option><%= p %></option><% }) %></select></div>
+    <div class="gach"><svg class="ic"><use href="#i-calendar"/></svg><label>Ngày giao<input type="date" data-f="ngay"></label></div></section>
+  <button type="button" class="man" data-dong-tra aria-label="Đóng thanh toán"></button>
+  <aside class="tra the-pos"><button type="button" class="xoa dong-x" data-dong-tra>← Quay lại</button><div data-cho="nhanh"></div>
+    <div class="khach" data-khach><p class="nguoi"><span><%= user.ten %></span><time data-gio></time></p>
+      <div class="tim o-tim xam"><svg class="ic"><use href="#i-search"/></svg><input data-f="ten" placeholder="Tìm khách hàng (F4)" aria-label="Tìm hoặc nhập tên khách hàng" maxlength="120" autocomplete="off"><div class="goi" data-goi-khach hidden></div></div>
+      <input class="gach-duoi" data-f="dt" placeholder="Số điện thoại" aria-label="Số điện thoại" inputmode="tel"><p class="do" data-no hidden></p></div>
+    <div class="dong"><span>Tổng tiền hàng <i data-sl>0</i></span><span data-hang-tien>0</span></div>
+    <label class="dong"><span>Giảm giá</span><input class="so" data-f="giam" data-tien-o inputmode="numeric" placeholder="0"></label>
+    <label class="dong"><span>Phí giao hàng</span><input class="so" data-f="ship" data-tien-o inputmode="numeric" placeholder="0"></label>
+    <div class="dong can"><b>Khách cần trả</b><b class="xanh" data-can>0</b></div>
+    <label class="dong"><b data-tra-ten>Khách thanh toán</b><input class="so" data-f="tra" data-tien-o inputmode="numeric" placeholder="0"></label>
+    <div class="cach"><label><input type="radio" name="_cach" value="cash" data-cach>Tiền mặt</label><label><input type="radio" name="_cach" value="bank" data-cach>Chuyển khoản</label></div>
+    <div class="nhanh"><button type="button" data-tra="0">Chưa trả</button><button type="button" data-tra="50">Cọc 50%</button><button type="button" data-tra="100">Trả đủ</button></div>
+    <div class="dong"><span>Tính vào công nợ</span><span data-con>0</span></div>
+    <p class="flash error" data-loi role="alert" hidden></p>
+    <button class="nut to thanh-toan" type="submit" data-luu>THANH TOÁN</button>
+  </aside>
+  <footer class="che" role="group" aria-label="Chế độ bán"><button type="button" data-che="nhanh"><i><svg class="ic"><use href="#i-sparkle"/></svg></i>Bán nhanh</button><button type="button" data-che="thuong"><i><svg class="ic"><use href="#i-clock"/></svg></i>Bán thường</button><button type="button" data-che="giao"><i><svg class="ic"><use href="#i-truck"/></svg></i>Bán giao hàng</button></footer>
+</form>
+<script type="application/json" id="du-lieu"><%- nhung(du) %></script>
+<script src="<%= asset('/js/quan-ly.js') %>" defer></script>
+</body></html>

@@ -1,0 +1,4 @@
+<%- include('_dau') %>
+<div class="cd"><h1>Tài khoản</h1><section class="the"><dl class="tt"><div><dt>Tên</dt><dd><%= user.ten %></dd></div><div><dt>Tên đăng nhập</dt><dd><%= user.dang_nhap %></dd></div><div><dt>Vai trò</dt><dd><%= VAI[user.vai] %></dd></div></dl><button class="nut" type="button" data-mo="doi-mk">Đổi mật khẩu</button></section></div>
+<%- include('_doi-mk') %>
+<%- include('_cuoi') %>

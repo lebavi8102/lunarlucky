@@ -1,0 +1,22 @@
+<%- include('_dau') %>
+<% const csrf = `<input type="hidden" name="_csrf" value="${csrfToken}">`; const ban = duoc('ban'); const mo = b.trang_thai === 'mo'; const lai = b.trang_thai === 'chot' && (!o || o.status === 'cancelled'); %>
+<a class="lui" href="<%= G %>/bao-gia">← Báo giá</a>
+<section class="the" data-chi-tiet>
+  <div class="tab"><b>Thông tin</b></div>
+  <h1><%= b.khach || 'Chưa ghi tên khách' %> <small><%= b.code %></small> <span class="nhan <%= b.quaHan ? 'do' : { chot: 'completed', huy: 'cancelled' }[b.trang_thai] || '' %>"><%= tenTT %></span></h1>
+  <dl class="tt"><div><dt>Điện thoại</dt><dd><%= b.phone || '--' %></dd></div><div><dt>Địa chỉ</dt><dd><%= b.address ? `${b.address}, ${b.province}` : '--' %></dd></div><div><dt>Ngày lập</dt><dd><%= fmt.ymd(b.ngay) %></dd></div><div><dt>Hiệu lực đến</dt><dd><%= fmt.ymd(b.den) %></dd></div><% if (o) { %><div><dt>Đơn hàng</dt><dd><a href="<%= G %>/don-hang/<%= o.id %>"><%= o.code %></a><%= o.status === 'cancelled' ? ' (đã hủy)' : '' %></dd></div><% } %></dl>
+  <div class="bang con"><table><thead><tr><th>Mẫu</th><th class="r">Số lượng</th><th class="r">Đơn giá</th><th class="r an">Thành tiền</th></tr></thead><tbody><% b.hang.forEach((l) => { %><tr><td><%= l.ten %><% if (l.tp) { %><small><%= l.tp.split('\n').join(', ') %></small><% } %></td><td class="r"><%= l.sl ? vnd(l.sl) : '--' %></td><td class="r"><%= vnd(l.gia) %></td><td class="r an"><%= l.sl ? vnd(l.sl * l.gia) : '--' %></td></tr><% }) %></tbody></table></div>
+  <div class="tk"><div class="ghi"><%= b.note || 'Không có ghi chú' %></div><div><% if (b.tong != null) { %><div class="dong"><span>Tổng tiền</span><b><%= vnd(b.tong) %></b></div><% } else { %><p class="mo"><%= b.kieu === 'chon' ? 'Khách chọn một trong các mẫu' : 'Chưa có số lượng' %></p><% } %></div></div>
+  <div class="viec">
+    <% if (ban && mo) { %><form action="<%= G %>/bao-gia/<%= b.id %>/huy" method="post" data-hoi="Hủy báo giá này?"><%- csrf %><button class="nut xam" type="submit">Hủy</button></form><a class="nut xam" href="<%= G %>/bao-gia/<%= b.id %>/sua">Sửa</a><% } %>
+    <% if (ban && b.trang_thai === 'huy') { %><form action="<%= G %>/bao-gia/<%= b.id %>/mo-lai" method="post" data-mot-lan><%- csrf %><button class="nut xam" type="submit">Mở lại</button></form><% } %>
+    <% if (ban) { %><a class="nut xam" href="<%= G %>/bao-gia/tao?chep=<%= b.id %>">Chép thành báo giá mới</a><% } %>
+    <a class="nut vien" href="<%= G %>/bao-gia/<%= b.id %>/in" target="_blank" rel="noopener">Xem bản in</a>
+    <% if (ban && (mo || lai)) { %><button class="nut" type="button" data-mo="chot-<%= b.id %>">Khách đồng ý, tạo đơn</button><% } %>
+  </div>
+  <% if (ban && (mo || lai)) { %><dialog id="chot-<%= b.id %>" class="hop"><form action="<%= G %>/bao-gia/<%= b.id %>/chot" method="post" data-mot-lan><%- csrf %><h2>Tạo đơn từ <%= b.code %></h2>
+    <% b.hang.forEach((l, i) => { %><label class="ca">Số lượng: <%= l.ten %> · <%= vnd(l.gia) %><input type="number" name="sl_<%= i %>" min="0" max="10000" value="<%= l.sl && (b.kieu === 'gop' || b.hang.length === 1) ? l.sl : '' %>" placeholder="<%= b.kieu === 'chon' ? 'Bỏ trống nếu khách không lấy' : '0' %>"></label><% }) %>
+    <label>Tên khách<input name="ten" maxlength="120" value="<%= b.khach || '' %>" required></label><label>Điện thoại<input name="dt" inputmode="tel" maxlength="30" value="<%= b.phone || '' %>" required></label><label class="ca">Địa chỉ giao<input name="dc" maxlength="300" value="<%= b.address || '' %>"></label><label>Khu vực<select name="tinh"><% TINH.forEach((t) => { %><option <%= t === b.province ? 'selected' : '' %>><%= t %></option><% }) %></select></label><label>Ngày giao<input type="date" name="ngay" required></label><label>Khách đặt cọc<input name="tra" inputmode="numeric" data-tien-o placeholder="0"></label><label>Phương thức<select name="cach"><option value="bank">Chuyển khoản</option><option value="cash">Tiền mặt</option></select></label>
+    <div class="nut-duoi"><button class="nut xam" type="button" data-dong-hop>Bỏ qua</button><button class="nut" type="submit">Tạo đơn</button></div></form></dialog><% } %>
+</section>
+<%- include('_cuoi') %>

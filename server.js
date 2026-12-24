@@ -18,7 +18,9 @@ async function start() {
   // và nạp dữ liệu mẫu nếu SEED_DEMO=true (chỉ khi chưa có sản phẩm nào)
   await require('./scripts/seed')({ demo: process.env.SEED_DEMO === 'true' });
 
-  const server = app.listen(config.port, () => {
+  const quanLy = require('./src/lib/cong-quan-ly');
+  const server = require('http').createServer(quanLy.chia(app)).listen(config.port, () => {
+    quanLy.batDau();
     console.log(`Lunar Lucky đang chạy tại ${config.siteUrl} (port ${config.port}, ${config.env})`);
     require('./src/lib/telegram-orders')
       .ensureWebhook()

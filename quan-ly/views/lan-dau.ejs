@@ -1,0 +1,5 @@
+<%- include('_dau') %>
+<section class="the cong"><h1>Tạo tài khoản đầu tiên</h1><% if (loi) { %><div class="flash error" role="alert"><%= loi %></div><% } %>
+<form action="<%= G %>/lan-dau" method="post" data-mot-lan><input type="hidden" name="_csrf" value="<%= csrfToken %>">
+<% if (canMa) { %><label>Mã cài đặt<input type="password" name="ma" autocomplete="off" required></label><% } %><label>Tên của bạn<input name="ten" maxlength="80" value="<%= b.ten || '' %>" required></label><label>Tên đăng nhập<input name="dang_nhap" value="<%= b.dang_nhap || '' %>" autocomplete="username" autocapitalize="none" maxlength="60" required></label><label>Mật khẩu (ít nhất 8 ký tự)<input type="password" name="mat_khau" autocomplete="new-password" minlength="8" required></label><label>Gõ lại mật khẩu<input type="password" name="nhap_lai" autocomplete="new-password" minlength="8" required></label><button class="nut to" type="submit">Tạo tài khoản</button></form></section>
+<%- include('_cuoi') %>
