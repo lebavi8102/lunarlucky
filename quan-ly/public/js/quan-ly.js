@@ -103,16 +103,34 @@
       td.querySelectorAll('form[data-mot-lan]').forEach((f) => f.addEventListener('submit', () => { $('[type=submit]', f).disabled = true; }));
     } catch (_) { location.href = tr.dataset.href; }
   }));
-  // Ảnh mẫu hàng: thu nhỏ ngay trên máy rồi mới gửi
+  // Ảnh mẫu hàng: chọn file hoặc dán, thu nhỏ ngay trên máy rồi mới gửi
   const oAnh = $('[data-anh]');
-  if (oAnh) oAnh.addEventListener('change', async () => {
-    const t = oAnh.files[0]; if (!t) return;
-    try {
+  if (oAnh) {
+    const nhan = async (t) => {
       const b = await createImageBitmap(t); const k = Math.min(1, 640 / Math.max(b.width, b.height)); const c = el('canvas', { width: Math.round(b.width * k), height: Math.round(b.height * k) });
       const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(b, 0, 0, c.width, c.height);
       const u = c.toDataURL('image/jpeg', 0.85); oAnh.form.elements.anh.value = u; $('[data-xem-anh]').src = u; $('[data-xem-anh]').hidden = false;
-    } catch (_) { oAnh.value = ''; alert('Không đọc được ảnh này. Chọn ảnh JPG hoặc PNG.'); }
-  });
+    };
+    const loiAnh = $('[data-loi-anh]'); const noi = (s) => { loiAnh.textContent = s; loiAnh.hidden = !s; };
+    const dan = async (t) => { try { await nhan(t); oAnh.value = ''; noi(''); } catch (_) { noi('Không đọc được ảnh vừa dán. Thử chép lại ảnh.'); } };
+    oAnh.addEventListener('change', async () => {
+      const t = oAnh.files[0]; if (!t) return;
+      try { await nhan(t); noi(''); } catch (_) { oAnh.value = ''; noi('Không đọc được ảnh này. Chọn ảnh JPG hoặc PNG.'); }
+    });
+    // Ctrl+V ở bất cứ đâu trên trang; đang gõ trong ô mà thứ chép có chữ thì để dán chữ như thường
+    document.addEventListener('paste', (e) => {
+      const d = e.clipboardData; const t = d && [...d.files].find((f) => f.type.startsWith('image/')); if (!t) return;
+      if (e.target.closest?.('input:not([type=file]), textarea') && d.getData('text/plain').trim()) return;
+      e.preventDefault(); dan(t);
+    });
+    const nutDan = $('[data-dan-anh]');
+    if (!navigator.clipboard?.read) nutDan.hidden = true;
+    nutDan.addEventListener('click', async () => {
+      let muc; try { muc = await navigator.clipboard.read(); } catch (e) { noi(matchMedia('(pointer: coarse)').matches ? 'Điện thoại chưa cho dán. Bấm lại và chọn Dán, hoặc dùng Chọn tệp.' : 'Trình duyệt chưa cho dán bằng nút. Bấm Ctrl+V là được.'); return; }
+      const m = muc.find((x) => x.types.some((k) => k.startsWith('image/'))); if (!m) { noi('Chưa có ảnh nào được chép. Chép ảnh rồi dán lại.'); return; }
+      dan(await m.getType(m.types.find((k) => k.startsWith('image/'))));
+    });
+  }
   // Bấm Quay lại sau khi gửi: trình duyệt giữ nút đang khóa → mở lại
   addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
 
