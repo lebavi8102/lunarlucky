@@ -1,10 +1,10 @@
-/** Bản sao toàn bộ số liệu để chuyển sang máy khác (máy này → trên mạng, SQLite ↔ MySQL). Không kèm khóa bí mật và phiên đăng nhập. */
+/** Bản sao toàn bộ số liệu để chuyển sang máy khác (máy này → trên mạng, SQLite ↔ MySQL). Không kèm khóa bí mật, phiên đăng nhập và máy nhận thông báo (may_nhan). */
 const zlib = require('zlib');
 const db = require('../db');
 
 const LOAI = 'lunar-quan-ly';
 // Thứ tự ghi vào: bảng cha trước, bảng con sau
-const BANG = ['users', 'settings', 'media', 'nha_cung_cap', 'khach_hang', 'products', 'orders', 'order_items', 'phieu_nhap', 'hoa_don_vat', 'thu_vat', 'phieu_dong', 'phieu_kiem', 'kho_so', 'thu_tien', 'tra_hang', 'tra_hang_dong', 'expenses', 'cong_thuc', 'cong_thuc_don', 'bao_gia', 'giao_dot', 'giao_dot_dong'];
+const BANG = ['users', 'settings', 'media', 'nha_cung_cap', 'khach_hang', 'products', 'orders', 'order_items', 'phieu_nhap', 'hoa_don_vat', 'thu_vat', 'phieu_dong', 'phieu_kiem', 'kho_so', 'thu_tien', 'tra_hang', 'tra_hang_dong', 'expenses', 'cong_thuc', 'cong_thuc_don', 'bao_gia', 'giao_dot', 'giao_dot_dong', 'thong_bao', 'da_nhac'];
 const SO_SACH = ['orders', 'kho_so', 'thu_tien', 'expenses', 'phieu_kiem', 'bao_gia', 'nha_cung_cap', 'khach_hang', 'cong_thuc', 'hoa_don_vat', 'thu_vat'];
 const phienBan = async (q = db) => (await q('knex_migrations').orderBy('id').pluck('name')).join();
 const laLuc = (kieu) => /timestamp|datetime/i.test(kieu);
@@ -38,7 +38,7 @@ async function nap(file) {
       if (t === 'media') for (const r of rows) await trx(t).insert(r); // ảnh nặng, ghi từng cái
       else for (let i = 0; i < rows.length; i += 50) await trx(t).insert(rows.slice(i, i + 50));
     }
-    await trx('sessions').del(); // mọi người đăng nhập lại bằng tài khoản trong bản sao
+    await trx('may_nhan').del(); await trx('sessions').del(); // mọi người đăng nhập lại bằng tài khoản trong bản sao
     return { don: d.bang.orders.length, hang: d.bang.products.length };
   });
 }

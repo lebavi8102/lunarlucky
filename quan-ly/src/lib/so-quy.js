@@ -12,6 +12,7 @@ const settings = require('./settings');
 const { todayVN } = require('./format');
 const { ngayVN } = require('./ncc');
 const nc = require('./nguoi-chi');
+const tb = require('./thong-bao');
 
 const THU = { thu_khac: 'Thu khác', gop_von: 'Góp vốn' };
 const CHI = { chi_phi: 'Chi phí', nhap_hang: 'Chi tiền trả NCC', nop_thue: 'Nộp thuế', rut_tien: 'Rút tiền', hoan_ung: 'Trả lại tiền ứng' };
@@ -89,7 +90,7 @@ async function lap({ loai, category, amount, ngay, method, nguoi, note, ai, moi 
     spent_on: day, loai, category: String(category || THU[loai] || CHI[loai]).slice(0, 60), amount, nguoi: String(nguoi || '').trim().slice(0, 120) || null,
     note: String(note || '').trim().slice(0, 300) || null, created_by: String(by || '').slice(0, 80) || null,
   });
-  const id = typeof x === 'object' ? x.id : x;
+  const id = typeof x === 'object' ? x.id : x; const muc = String(category || THU[loai] || CHI[loai]); await tb.ghi('quy', { ten: `${THU[loai] ? 'Thu' : 'Chi'} tiền: ${muc}`, chu: [tb.so(amount), String(note || '').trim()].filter(Boolean).join(' · '), href: `/so-quy/${id}`, by });
   return { id, ma: `${THU[loai] ? 'PT' : 'PC'}${so6(id)}` };
 }
 
@@ -111,6 +112,7 @@ async function traUng({ ten, amount, ngay, method, note }, by) {
   if (amount > n.con) return { error: `Công ty chỉ còn nợ ${n.ten} ${Math.max(0, n.con).toLocaleString('en-US')}.` };
   const day = /^\d{4}-\d{2}-\d{2}$/.test(String(ngay || '')) ? ngay : todayVN(); if (day > todayVN()) return { error: 'Ngày không được ở tương lai.' };
   await db('expenses').insert({ spent_on: day, loai: 'hoan_ung', category: CHI.hoan_ung, amount, nguoi: ten, nguoi_ung: ten, method: method === 'cash' ? 'cash' : 'bank', note: String(note || '').trim().slice(0, 300) || null, created_by: String(by || '').slice(0, 80) || null });
+  await tb.ghi('quy', { ten: `Trả lại tiền ứng: ${ten}`, chu: `${tb.so(amount)}, ${n.con > amount ? `còn nợ ${tb.so(n.con - amount)}` : 'hết nợ'}`, href: '/so-quy/tien-ung', by });
   return { ten, con: n.con - amount };
 }
 

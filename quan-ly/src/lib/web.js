@@ -6,6 +6,7 @@ const crypto = require('crypto');
 const db = require('../db');
 const config = require('../config');
 const settings = require('./settings');
+const tb = require('./thong-bao');
 const { todayVN } = require('./format');
 const { ORDER_STATUS, PAYMENT_STATUS, themLog } = require('./orders');
 const { loaiAnh } = require('./anh');
@@ -106,7 +107,7 @@ async function lam(dayDu) {
     await themMau(hang);
     const r = { moi: 0, sua: 0, loi: [] };
     for (const w of don) {
-      try { const k = await nhanMot(w, tu); if (k) r[k]++; } catch (e) { console.error('[web] đơn', w.code, e.code || e.name); /* không ghi nguyên câu lỗi vì có thông tin khách */ r.loi.push(w.code); }
+      try { const k = await nhanMot(w, tu); if (k) r[k]++; if (k === 'moi' && Date.now() - ngayGio(w.created_at) < 2 * 86400000) await tb.ghi('don', { ten: `Đơn mới từ web: ${w.customer_name}`, chu: `${tb.so(w.items.reduce((t, i) => t + i.qty, 0))} hộp, ${tb.so(w.total)}`, href: `/don-hang/${(await db('orders').where({ web_id: w.id }).first('id')).id}` }); } catch (e) { console.error('[web] đơn', w.code, e.code || e.name); /* không ghi nguyên câu lỗi vì có thông tin khách */ r.loi.push(w.code); }
     }
     // Có đơn lỗi thì giữ mốc cũ để lần sau lấy lại; mốc lùi 5 phút phòng đồng hồ lệch
     await settings.save({ web_lan_cuoi: Date.now(), web_loi: r.loi.length ? `Chưa nhận được đơn ${r.loi.slice(0, 5).join(', ')}.` : '', ...(r.loi.length ? {} : { web_moc: luc - 300000, ...(het ? { web_day_du: Date.now() } : {}) }) });

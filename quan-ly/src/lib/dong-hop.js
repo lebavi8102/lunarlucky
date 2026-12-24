@@ -129,9 +129,9 @@ async function nhuCau() {
   const hop = new Map(); const mon = new Map();
   const loCua = new Map(); for (const l of lots) { const y = loCua.get(l.id); if (y) y.push(l); else loCua.set(l.id, [l]); } // tìm lô theo món, khỏi dò cả kho cho từng đơn
   for (const x of can) {
-    const hanTu = lo.congNgay(ngayGiao(x.ngay), them);
+    x.thieuMon = []; const hanTu = lo.congNgay(ngayGiao(x.ngay), them);
     hop.set(x.product_id, (hop.get(x.product_id) || 0) + x.can);
-    for (const m of x.ct.ds) { const y = mon.get(m.id) || { can: 0, thieu: 0 }; y.can += m.sl * x.can; y.thieu += lo.chia(loCua.get(m.id) || [], m.id, m.sl * x.can, hanTu).thieu; mon.set(m.id, y); }
+    for (const m of x.ct.ds) { const y = mon.get(m.id) || { can: 0, thieu: 0 }; const { thieu } = lo.chia(loCua.get(m.id) || [], m.id, m.sl * x.can, hanTu); y.can += m.sl * x.can; y.thieu += thieu; if (thieu) x.thieuMon.push({ id: m.id, sl: thieu }); mon.set(m.id, y); }
   }
   return { can, hop, mon, coCT: new Set(ct.keys()), con: lots }; // con: lô còn lại sau khi dành cho các đơn
 }

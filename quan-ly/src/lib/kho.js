@@ -9,6 +9,7 @@ const { todayVN, ymd } = require('./format');
 const { laNgay } = require('./ky');
 const lo = require('./lo');
 const giao = require('./giao');
+const tb = require('./thong-bao');
 
 const LOAI = { nhap: 'Nhập kho', xuat: 'Xuất khác', kiem: 'Kiểm kho', don: 'Đơn hàng', tra: 'Khách trả hàng', dong: 'Đóng hộp' };
 const DA_DI = ['shipping', 'completed'];
@@ -138,6 +139,11 @@ async function ghiPhieu({ loai, lines, note, by, nccId = null, layHd = false, gi
   } catch (err) {
     if (err.nguoiDung) return { error: err.message };
     throw err;
+  }
+  if (loai === 'nhap' && !san) {
+    const n = nccId ? await db('nha_cung_cap').where({ id: nccId }).first('ten') : null; const can = tienHang - giam;
+    await tb.ghi(n ? 'nhap' : 'nhap_le', { ten: `Nhập hàng${n ? `: ${n.ten}` : ''}`, chu: `${lines.length} mặt hàng, số lượng ${tb.so(lines.reduce((t, l) => t + l.qty, 0))}`, href: `/nhap-hang/${phieu}`, by,
+      tien: !can ? 'Chưa ghi giá' : `${tb.so(can)}, ${!n ? 'chưa chọn nhà cung cấp nên chưa trừ Sổ quỹ' : tra >= can ? 'đã trả đủ' : tra ? `đã trả ${tb.so(tra)}, còn nợ ${tb.so(can - tra)}` : 'chưa trả tiền'}` });
   }
   return { phieu, truoc: truocKhi };
 }

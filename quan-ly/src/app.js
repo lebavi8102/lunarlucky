@@ -36,6 +36,7 @@ app.use((req, res, next) => { res.set('X-Robots-Tag', 'noindex, nofollow'); next
 app.get('/robots.txt', (req, res) => res.type('text/plain').send('User-agent: *\nDisallow: /\n'));
 app.get('/favicon.ico', (req, res) => res.redirect(301, '/img/favicon.svg')); // trình duyệt tự xin: trả trước phần phiên, kẻo cookie mới đè lên phiên vừa đăng nhập
 app.get('/healthz', async (req, res) => { try { await db.raw('select 1'); res.type('text/plain').send('ok'); } catch { res.status(503).type('text/plain').send('db'); } });
+app.get('/sw.js', (req, res) => res.set('Cache-Control', 'no-cache').sendFile(path.join(__dirname, 'sw.js'))); // không để máy chủ trung gian giữ bản cũ
 app.use(express.static(tinh, { maxAge: config.isProd ? '30d' : 0 }));
 app.use(express.urlencoded({ extended: false, limit: '2mb' })); // ảnh mẫu hàng gửi kèm trong form
 app.use(session({
@@ -46,6 +47,8 @@ app.use(session({
 app.use(async (req, res, next) => {
   const u = req.session.uid ? await db('users').where({ id: req.session.uid }).first() : null;
   req.user = u && u.phien === req.session.phien ? u : null;
+  res.locals.chuaXem = req.user && req.method === 'GET' ? await require('./lib/thong-bao').dem(req.user) : 0;
+  res.locals.coMay = req.session.may ? 1 : '';
   Object.assign(res.locals, {
     G: '', user: req.user, duoc: (viec) => duoc(req.user, viec), path: req.path, s: await require('./lib/settings').all(), fmt, money: fmt.money, ORDER_STATUS, PAYMENT_STATUS,
     asset: (p) => `${p}?v=${MA}`, vnd: (n) => new Intl.NumberFormat('en-US').format(Number(n) || 0),
@@ -62,6 +65,7 @@ app.use(csrfProtection);
 app.use(require('./routes/dang-nhap'));
 app.use(gac); // từ đây trở xuống: đã đăng nhập và đúng quyền
 app.use(require('./routes/cai-dat'));
+app.use(require('./routes/thong-bao'));
 app.use(require('./routes/hoi'));
 app.use(require('./routes/kiem-hang'));
 app.use(require('./routes/dong-hop'));

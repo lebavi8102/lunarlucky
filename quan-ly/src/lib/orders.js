@@ -1,6 +1,7 @@
 /** Đơn hàng: đọc, đổi trạng thái, sửa thông tin giao, điều chỉnh tiền. Sửa ở đây rồi thì đơn thôi cập nhật theo web. */
 const db = require('../db');
 const { money, ymd } = require('./format');
+const tb = require('./thong-bao');
 
 const ORDER_STATUS = { new: 'Mới', confirmed: 'Đã xác nhận', packing: 'Đang đóng gói', shipping: 'Đang giao', completed: 'Hoàn thành', cancelled: 'Đã hủy' };
 const PAYMENT_STATUS = { pending: 'Chưa thanh toán', deposit: 'Đã cọc', paid: 'Đã thanh toán', refunded: 'Đã hoàn tiền' };
@@ -27,8 +28,18 @@ const suaDon = (id, f) => db.transaction(async (trx) => {
   return r;
 });
 
+const soHop = async (id) => Number((await db('order_items').where({ order_id: id }).sum({ n: 'qty' }).first()).n) || 0;
+const baoXong = async (o, by) => { const no = require('./thu-tien').conNo(o); await tb.ghi('don', { ten: `Giao xong: ${o.customer_name}`, chu: `${tb.so(await soHop(o.id))} hộp, ${no ? `còn nợ ${tb.so(no)}` : 'đã trả đủ'}`, href: `/don-hang/${o.id}`, by }); };
+const baoDoiNgay = (o, tu, den, by, dot) => tb.ghi('don', { ten: `Đổi ngày giao: ${o.customer_name}${dot ? ` (đợt ${dot})` : ''}`, chu: `${tu ? `Từ ${ymd(tu)} ` : ''}sang ${den ? ymd(den) : 'chưa có ngày'}`.replace(/^s/, 'S'), href: `/don-hang/${o.id}`, by });
+
 /** hoan: hủy đơn và đã đưa lại tiền cho khách. */
-const doiTrangThai = (id, status, { by, hoan = false } = {}) => suaDon(id, async (trx, o) => {
+async function doiTrangThai(id, status, o = {}) {
+  const r = await doiTT(id, status, o); if (r.error) return r;
+  if (status === 'completed') await baoXong(r.don, o.by);
+  if (status === 'cancelled') { const daThu = require('./thu-tien').daThu(r.don); await tb.ghi('don', { ten: `Hủy đơn: ${r.don.customer_name}`, chu: [`${tb.so(await soHop(id))} hộp${r.don.delivery_date ? `, hẹn giao ${ymd(r.don.delivery_date)}` : ''}`, daThu && (o.hoan ? `đã trả lại khách ${tb.so(daThu)}` : `khách đã trả ${tb.so(daThu)}, chưa trả lại`)].filter(Boolean).join(' · '), href: `/don-hang/${id}`, by: o.by }); }
+  return r;
+}
+const doiTT = (id, status, { by, hoan = false } = {}) => suaDon(id, async (trx, o) => {
   if (!DOI[status] || !DOI[status].includes(o.status)) return { error: `Đơn đang "${ORDER_STATUS[o.status]}", không chuyển sang "${ORDER_STATUS[status] || status}" được.` };
   if (o.payment_status === 'refunded') return { error: 'Đơn đã hoàn tiền, không đổi trạng thái được.' };
   if (['shipping', 'completed'].includes(status)) {
@@ -39,7 +50,7 @@ const doiTrangThai = (id, status, { by, hoan = false } = {}) => suaDon(id, async
   if (o.status === 'completed' && status === 'shipping' && await require('./tra-hang').coPhieu(id, trx)) return { error: 'Đơn có phiếu trả hàng, hủy phiếu trả trước.' };
   const daThu = require('./thu-tien').daThu(o);
   const tra = status === 'cancelled' && hoan && daThu > 0;
-  return { sua: { status, completed_at: status === 'completed' ? new Date() : null, ...(tra ? { payment_status: 'refunded' } : {}), handled_log: themLog(o, `${ORDER_STATUS[status]}${tra ? `, đã trả lại khách ${money(daThu)}` : ''}`, by) } };
+  return { don: o, sua: { status, completed_at: status === 'completed' ? new Date() : null, ...(tra ? { payment_status: 'refunded' } : {}), handled_log: themLog(o, `${ORDER_STATUS[status]}${tra ? `, đã trả lại khách ${money(daThu)}` : ''}`, by) } };
 });
 
 const hoanTien = (id, by) => suaDon(id, async (trx, o) => {
@@ -49,13 +60,14 @@ const hoanTien = (id, by) => suaDon(id, async (trx, o) => {
 });
 
 const TRUONG = { customer_name: 'tên khách', phone: 'số điện thoại', address: 'địa chỉ', province: 'khu vực', delivery_date: 'ngày giao', note: 'ghi chú' };
-const suaThongTin = (id, moi, by) => suaDon(id, async (trx, o) => {
+async function suaThongTin(id, moi, by) { const r = await suaTT(id, moi, by); if (r.tuNgay !== undefined) await baoDoiNgay(r.don, r.tuNgay, r.sua.delivery_date, by); return r; }
+const suaTT = (id, moi, by) => suaDon(id, async (trx, o) => {
   if (!moi.customer_name) return { error: 'Ghi tên khách.' };
   if (!moi.phone && require('./thu-tien').conNo(o)) return { error: 'Khách còn nợ thì phải có số điện thoại.' };
   if (await trx('giao_dot').where({ order_id: id, da_giao: false }).first('id')) moi = { ...moi, delivery_date: o.delivery_date }; // ngày giao theo đợt sắp tới
   const doi = Object.keys(TRUONG).filter((k) => String(o[k] || '') !== String(moi[k] || ''));
   if (!doi.length) return {};
-  return { sua: { ...Object.fromEntries(doi.map((k) => [k, moi[k] || null])), handled_log: themLog(o, `Sửa ${doi.map((k) => (k === 'delivery_date' ? `ngày giao ${ymd(o[k])} → ${ymd(moi[k])}` : TRUONG[k])).join(', ')}`, by) } };
+  return { ...(doi.includes('delivery_date') ? { don: { ...o, customer_name: moi.customer_name }, tuNgay: o.delivery_date || '' } : {}), sua: { ...Object.fromEntries(doi.map((k) => [k, moi[k] || null])), handled_log: themLog(o, `Sửa ${doi.map((k) => (k === 'delivery_date' ? `ngày giao ${ymd(o[k])} → ${ymd(moi[k])}` : TRUONG[k])).join(', ')}`, by) } };
 });
 
 /** Cộng thêm / bớt tiền của đơn sau khi đã đặt (khách đổi món, thương lượng lại). */
@@ -72,4 +84,4 @@ const dieuChinh = (id, { soTien, lyDo }, by) => suaDon(id, async (trx, o) => {
   return { total, sua: { adjustment: soTien, adjustment_note: soTien ? lyDo : null, vat_fee, ...require('./tra-hang').tienDon(o, total, daThu), handled_log: themLog(o, `Điều chỉnh tiền (${lyDo || 'bỏ điều chỉnh'}): ${money(o.total)} → ${money(total)}`, by) } };
 });
 
-module.exports = { ORDER_STATUS, PAYMENT_STATUS, awaitingMoney, loadOrder, themLog, suaDon, doiTrangThai, hoanTien, suaThongTin, dieuChinh };
+module.exports = { ORDER_STATUS, PAYMENT_STATUS, awaitingMoney, loadOrder, themLog, suaDon, baoXong, baoDoiNgay, doiTrangThai, hoanTien, suaThongTin, dieuChinh };

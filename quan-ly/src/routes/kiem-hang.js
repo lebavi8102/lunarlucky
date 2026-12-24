@@ -7,7 +7,7 @@ const { todayVN } = require('../lib/format');
 const router = express.Router();
 const so = (v) => { const s = String(v ?? '').replace(/[.,\s₫]/g, ''); return s === '' ? null : /^\d+$/.test(s) ? Number(s) : NaN; };
 const doc = (b) => {
-  const x = {}; if (b.anh) x.anh = b.anh; if (b.gia !== undefined) x.gia = so(b.gia); if (b.gia_nhap !== undefined) x.giaNhap = so(b.gia_nhap);
+  const x = {}; if (b.anh) x.anh = b.anh; if (b.ten !== undefined) x.ten = b.ten; if (b.gia !== undefined) x.gia = so(b.gia); if (b.gia_nhap !== undefined) x.giaNhap = so(b.gia_nhap);
   if (b.ds !== undefined) { try { x.ds = JSON.parse(b.ds).map((l) => ({ han: String(l?.han || '') || null, sl: so(l?.sl) })); } catch { x.ds = []; } } return x;
 };
 const tra = async (req, res, r) => { if (r.error) return res.status(422).json(r); return res.json({ mon: (await kh.danhSach(duoc(req.user, 'von'))).find((h) => h.id === r.id) || null }); };

@@ -3,7 +3,7 @@
  * Người chi, nhóm chọn ở đây thì gửi lại cho bot để hai bên khớp nhau (không gửi gì khác, không đổi số tiền). Bot nhận xong thì khoản đó lại theo bot, ai sửa sau thì theo người đó.
  * Mỗi lần lấy cả danh sách nên khoản sửa hoặc xóa bên bot thì ở đây đổi theo. Mã nối do bot cấp (/noiphanmem), nằm ở settings mat_bot_chi.
  */
-const db = require('../db'); const config = require('../config'); const settings = require('./settings'); const { laNgay } = require('./ky'); const nc = require('./nguoi-chi');
+const db = require('../db'); const config = require('../config'); const settings = require('./settings'); const { laNgay } = require('./ky'); const nc = require('./nguoi-chi'); const tb = require('./thong-bao');
 
 const KHOA = 'mat_bot_chi'; const CHU_KY = 5 * 60000;
 const LOI = {
@@ -48,19 +48,20 @@ async function lam(tay) {
     const cuaBot = new Map(ds.map((x) => [x?.id, x]));
     const gui = (await db('expenses').whereNotNull('web_id').where({ sua_tay: true })).filter((x) => { const d = cuaBot.has(x.web_id) && doi(cuaBot.get(x.web_id), ten); return d && !khop(x, d); });
     if (gui.length) try { ds = await goi(ma, gui.slice(0, 200).map(baoBot)); } catch (e) { console.error('[bot chi] chưa gửi được người chi cho bot:', e.message); } // lần sau gửi lại, ở đây vẫn giữ điều đã chọn
-    const r = { moi: 0, sua: 0, xoa: 0 }; let hong = 0; let giu = 0;
+    const r = { moi: 0, sua: 0, xoa: 0 }; let hong = 0; let giu = 0; const khoan = [];
     await db.transaction(async (trx) => {
       const co = new Map((await trx('expenses').whereNotNull('web_id')).map((x) => [x.web_id, x])); const con = new Set();
       for (const x of ds) {
         if (Number.isInteger(x?.id)) con.add(x.id); const d = doi(x, ten); if (!d) { hong++; continue; }
         const cu = co.get(d.web_id); if (cu?.sua_tay) { if (khop(cu, d)) d.sua_tay = false; else for (const k of CHON) delete d[k]; } // đã chọn ở đây thì giữ tới khi bot nhận
-        if (!cu) { await trx('expenses').insert(d); r.moi++; } else if (Object.keys(d).some((k) => chu(cu[k]) !== chu(d[k]))) { await trx('expenses').where({ id: cu.id }).update(d); r.sua++; }
+        if (!cu) { await trx('expenses').insert(d); khoan.push(d); r.moi++; } else if (Object.keys(d).some((k) => chu(cu[k]) !== chu(d[k]))) { await trx('expenses').where({ id: cu.id }).update(d); r.sua++; }
       }
       const mat = [...co.values()].filter((x) => !con.has(x.web_id));
       // Mất quá nửa sổ cùng lúc thường là web gặp sự cố, không phải người xóa → chờ người dùng bấm mới xóa theo
       if (!tay && mat.length > 2 && mat.length * 2 > co.size) giu = mat.length;
       else if (mat.length) r.xoa = await trx('expenses').whereIn('id', mat.map((x) => x.id)).del();
     });
+    if (khoan.length) await tb.ghi('quy', { ten: khoan.length === 1 ? `Bot Telegram ghi: ${khoan[0].category}` : `Bot Telegram ghi ${khoan.length} khoản mới`, chu: khoan.length === 1 ? [tb.so(khoan[0].amount), khoan[0].note].filter(Boolean).join(' · ') : '', href: '/so-quy', by: 'Bot' });
     const nhac = [giu && `Sổ của bot vừa mất ${giu} khoản, ở đây vẫn giữ. Nếu đúng là đã xóa bên đó thì bấm Lấy ngay.`, hong && `Có ${hong} khoản của bot không đọc được.`].filter(Boolean).join(' ');
     await settings.save({ bot_lan_cuoi: Date.now(), bot_loi: nhac, bot_dung: 0 }); return r;
   } catch (e) {

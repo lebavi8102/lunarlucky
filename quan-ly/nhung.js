@@ -7,5 +7,5 @@ module.exports = async () => {
     try { await k.query('CREATE DATABASE IF NOT EXISTS ?? CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci', [database]); } finally { await k.end(); }
   }
   const [, moi] = await require('./src/db').migrate.latest(); if (moi.length) console.log('[quan-ly] đã nâng cấp:', moi.join(', '));
-  const app = require('./src/app'); require('./src/lib/web').batDau(); require('./src/lib/doc-thu').batDau(); require('./src/lib/bot-chi').batDau(); return app;
+  const app = require('./src/app'); require('./src/lib/web').batDau(); require('./src/lib/doc-thu').batDau(); require('./src/lib/bot-chi').batDau(); require('./src/lib/nhac').batDau(); return app;
 };

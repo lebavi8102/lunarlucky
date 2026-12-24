@@ -3,6 +3,7 @@
  * Một phiếu có thể có nhiều hóa đơn (cộng lại); một hóa đơn chỉ thuộc một phiếu.
  */
 const db = require('../db');
+const tb = require('./thong-bao');
 const { todayVN, slugify, ymd } = require('./format');
 const { ngayVN } = require('./ncc');
 const { CONG_TY } = require('./cong-ty');
@@ -84,7 +85,7 @@ async function gan(trx, h, phieu) {
 /** Lưu các hóa đơn vừa đọc. phieu: người dùng chọn thẳng phiếu. → { moi, trung, hd: [...] } */
 async function luu(ds, { phieu = null, nguon = 'tay', by = null } = {}) {
   return db.transaction(async (trx) => {
-    const ra = { moi: 0, trung: 0, hd: [] };
+    const ra = { moi: 0, trung: 0, hd: [], ve: [] };
     for (const d of ds) {
       let h = await trx('hoa_don_vat').where({ khoa: d.khoa }).first(COT);
       if (h) {
@@ -93,7 +94,7 @@ async function luu(ds, { phieu = null, nguon = 'tay', by = null } = {}) {
         if (nguon === 'tay' && h.trang_thai === 'bo') await trx('hoa_don_vat').where({ id: h.id }).update({ trang_thai: '' });
       } else {
         const biThay = await trx('hoa_don_vat').where({ lq_loai: 'thay', lq_khoa: d.khoa }).first('id');
-        const [id] = await trx('hoa_don_vat').insert({ ...d, nguon, created_by: by, trang_thai: biThay ? 'thay' : '' }); h = { ...d, id, trang_thai: biThay ? 'thay' : '' }; ra.moi++;
+        const [id] = await trx('hoa_don_vat').insert({ ...d, nguon, created_by: by, trang_thai: biThay ? 'thay' : '' }); h = { ...d, id, trang_thai: biThay ? 'thay' : '' }; ra.moi++; ra.ve.push(d);
         // Hóa đơn thay thế: hóa đơn cũ hết giá trị, cái mới đứng vào đúng phiếu đó
         if (d.lq_loai === 'thay') { const cu = await trx('hoa_don_vat').where({ khoa: d.lq_khoa }).first('id', 'phieu'); if (cu) { await trx('hoa_don_vat').where({ id: cu.id }).update({ trang_thai: 'thay', phieu: null }); if (cu.phieu) { await trx('hoa_don_vat').where({ id }).update({ phieu: cu.phieu }); h.phieu = cu.phieu; } } }
       }
@@ -105,7 +106,10 @@ async function luu(ds, { phieu = null, nguon = 'tay', by = null } = {}) {
     await soat(trx); return ra;
   });
 }
-const them = (ds, o) => lanLuot(() => luu(ds, o));
+async function them(ds, o) {
+  const { ve, ...r } = await lanLuot(() => luu(ds, o));
+  if (o?.nguon && o.nguon !== 'tay') for (const d of ve) await tb.ghi('vat', { ten: `Hóa đơn VAT mới: ${d.ten_ban}`, chu: `Số ${d.so}, ${tb.so(d.tong)}`, href: '/hoa-don-vat' }); return r;
+}
 
 /* ---------- Việc người dùng bấm; mỗi việc trả về phần để Hoàn tác ---------- */
 const HD = ['phieu', 'trang_thai', 'khong_phai'];

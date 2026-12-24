@@ -4,7 +4,8 @@
  *   orders.delivery_date luôn là ngày của đợt sắp tới. Đơn không chia đợt chạy như cũ.
  */
 const db = require('../db');
-const { suaDon, themLog } = require('./orders');
+const { suaDon, themLog, baoXong, baoDoiNgay } = require('./orders');
+const tb = require('./thong-bao');
 const { ymd } = require('./format');
 const { laNgay } = require('./ky');
 
@@ -43,7 +44,8 @@ const ngayToi = async (trx, o) => (await trx('giao_dot').where({ order_id: o.id,
 const khongDuoc = (o) => (o.payment_status === 'refunded' ? 'Đơn đã hoàn tiền.' : !CHUA_DI.includes(o.status) ? `Đơn đang ở trạng thái đã đi giao, hoàn thành hoặc hủy nên không chia đợt được.` : null);
 
 /** Thêm (dotId null) hoặc sửa một đợt chưa giao. dong: [{ id: dòng hàng, sl }] */
-const luu = (orderId, dotId, { ngay, diaChi, nguoiNhan, dt, note, dong }, by) => suaDon(orderId, async (trx, o) => {
+async function luu(orderId, dotId, d, by) { const r = await luuDot(orderId, dotId, d, by); if (r.tuNgay) await baoDoiNgay(r.don, r.tuNgay, d.ngay, by, r.stt); return r; }
+const luuDot = (orderId, dotId, { ngay, diaChi, nguoiNhan, dt, note, dong }, by) => suaDon(orderId, async (trx, o) => {
   const loi = khongDuoc(o); if (loi) return { error: loi };
   if (!laNgay(ngay)) return { error: 'Chọn ngày giao của đợt.' };
   if (dt && !require('./don-moi').laSoDt(dt)) return { error: 'Số điện thoại người nhận chưa đúng (VD: 0912 345 678).' };
@@ -60,7 +62,7 @@ const luu = (orderId, dotId, { ngay, diaChi, nguoiNhan, dt, note, dong }, by) =>
   if (cu) { await trx('giao_dot').where({ id }).update(row); await trx('giao_dot_dong').where({ giao_dot_id: id }).del(); } else [id] = await trx('giao_dot').insert({ ...row, order_id: orderId, stt, created_by: by || null });
   await trx('giao_dot_dong').insert(ds.map((l) => ({ giao_dot_id: id, order_item_id: l.id, qty: l.sl })));
   const sl = ds.reduce((t, l) => t + l.sl, 0);
-  return { id, stt, sl, sua: { delivery_date: await ngayToi(trx, o), handled_log: themLog(o, `${cu ? 'Sửa' : 'Thêm'} đợt giao ${stt}: ${sl} hộp ngày ${ymd(ngay)}`, by) } };
+  return { id, stt, sl, don: o, tuNgay: cu && cu.ngay !== ngay ? cu.ngay : null, sua: { delivery_date: await ngayToi(trx, o), handled_log: themLog(o, `${cu ? 'Sửa' : 'Thêm'} đợt giao ${stt}: ${sl} hộp ngày ${ymd(ngay)}`, by) } };
 });
 
 const xoa = (orderId, dotId, by) => suaDon(orderId, async (trx, o) => {
@@ -70,13 +72,17 @@ const xoa = (orderId, dotId, by) => suaDon(orderId, async (trx, o) => {
   return { stt: d.stt, sua: { delivery_date: await ngayToi(trx, o), handled_log: themLog(o, `Xóa đợt giao ${d.stt}`, by) } };
 });
 
-const xong = (orderId, dotId, by) => suaDon(orderId, async (trx, o) => {
+async function xong(orderId, dotId, by) {
+  const r = await xongDot(orderId, dotId, by); if (r.error) return r;
+  if (r.het) await baoXong(r.don, by); else await tb.ghi('don', { ten: `Đã giao đợt ${r.stt}: ${r.don.customer_name}`, chu: `Đã giao ${tb.so(r.da)}/${tb.so(r.tong)} hộp`, href: `/don-hang/${orderId}`, by }); return r;
+}
+const xongDot = (orderId, dotId, by) => suaDon(orderId, async (trx, o) => {
   const loi = khongDuoc(o); if (loi) return { error: loi };
   const d = await trx('giao_dot').where({ id: dotId, order_id: orderId }).first(); if (!d) return { error: 'Không tìm thấy đợt giao này.' };
   if (d.da_giao) return { error: `Đợt ${d.stt} đã ghi giao rồi.` };
   const luc = new Date(); await trx('giao_dot').where({ id: dotId }).update({ da_giao: true, giao_luc: luc, giao_by: by || null });
   const x = await xem(orderId, trx); const het = x.hang.every((h) => h.da === h.qty);
-  return { stt: d.stt, da: x.da, tong: x.tong, het, sua: { ...(het ? { status: 'completed', completed_at: luc } : o.status === 'new' ? { status: 'confirmed' } : {}), delivery_date: await ngayToi(trx, o), handled_log: themLog(o, `Đã giao đợt ${d.stt}, tổng ${x.da}/${x.tong} hộp${het ? ', đơn hoàn thành' : ''}`, by) } };
+  return { stt: d.stt, da: x.da, tong: x.tong, het, don: o, sua: { ...(het ? { status: 'completed', completed_at: luc } : o.status === 'new' ? { status: 'confirmed' } : {}), delivery_date: await ngayToi(trx, o), handled_log: themLog(o, `Đã giao đợt ${d.stt}, tổng ${x.da}/${x.tong} hộp${het ? ', đơn hoàn thành' : ''}`, by) } };
 });
 
 /** Bấm nhầm "Đã giao": hàng quay lại kho, đơn đang hoàn thành thì mở lại. */

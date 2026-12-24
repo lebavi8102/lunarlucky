@@ -35,7 +35,7 @@ router.post('/lan-dau', gioiHan, async (req, res) => {
   await vao(req, r.user);
   res.redirect('/');
 });
-router.post('/dang-xuat', (req, res) => req.session.destroy(() => res.clearCookie('quanly.sid').redirect('/dang-nhap')));
+router.post('/dang-xuat', async (req, res) => { await require('../lib/thong-bao').boMay(req.session.may); req.session.destroy(() => res.clearCookie('quanly.sid').redirect('/dang-nhap')); }); // đăng xuất thì máy này thôi nhận thông báo
 
 router.use((req, res, next) => (req.user ? next() : req.method === 'GET' ? res.redirect(`/dang-nhap${req.originalUrl === '/' ? '' : `?den=${encodeURIComponent(req.originalUrl)}`}`) : res.redirect('/dang-nhap')));
 module.exports = router;

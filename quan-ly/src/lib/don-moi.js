@@ -4,6 +4,7 @@ const { todayVN, normalizePhone } = require('./format');
 const { laNgay } = require('./ky');
 const { themLog } = require('./orders');
 const { ganGiaVon } = require('./gia-von');
+const tb = require('./thong-bao');
 
 const TINH = ['Hà Nội', 'TP. Hồ Chí Minh', 'Đà Nẵng', 'Hải Phòng', 'Cần Thơ', 'Huế', 'An Giang', 'Bắc Ninh', 'Cà Mau', 'Cao Bằng', 'Đắk Lắk', 'Điện Biên', 'Đồng Nai', 'Đồng Tháp', 'Gia Lai', 'Hà Tĩnh', 'Hưng Yên', 'Khánh Hòa', 'Lai Châu', 'Lâm Đồng', 'Lạng Sơn', 'Lào Cai', 'Nghệ An', 'Ninh Bình', 'Phú Thọ', 'Quảng Ngãi', 'Quảng Ninh', 'Quảng Trị', 'Sơn La', 'Tây Ninh', 'Thái Nguyên', 'Thanh Hóa', 'Tuyên Quang', 'Vĩnh Long'];
 const laSoDt = (p) => /^(0|\+84)([35789]\d{8}|2\d{8,9})$/.test(p); // số bàn của công ty có 11 số
@@ -44,7 +45,7 @@ async function taoDon({ hang, banNgay, ten, dt, tinh, dc, ngay, ghiChu, giam, sh
     paid_at: payment_status === 'paid' ? luc : null, deposit_paid_at: payment_status === 'deposit' ? luc : null, completed_at: banNgay ? luc : null,
     handled_log: themLog({}, 'Tạo đơn', by), created_by: by || null, created_at: luc, updated_at: luc,
   };
-  try { return await db.transaction(async (trx) => {
+  let r; try { r = await db.transaction(async (trx) => {
     const [id] = await trx('orders').insert(don);
     const code = `HD${String(id).padStart(6, '0')}`;
     await trx('orders').where({ id }).update({ code });
@@ -53,6 +54,7 @@ async function taoDon({ hang, banNgay, ten, dt, tinh, dc, ngay, ghiChu, giam, sh
     const loi = kem && await kem(trx, id); if (loi) throw Object.assign(new Error(loi), { nguoiDung: true });
     return { order: { ...don, id, code } };
   }); } catch (e) { if (e.nguoiDung) return { error: e.message }; throw e; }
+  await tb.ghi('don', { ten: `Đơn mới: ${customer_name}`, chu: `${tb.so(dong.reduce((t, l) => t + l.qty, 0))} hộp, ${tb.so(total)}, ${tra >= total ? 'đã trả đủ' : `còn nợ ${tb.so(total - tra)}`}`, href: `/don-hang/${r.order.id}`, by }); if (!banNgay) require('./nhac').thieuCho(r.order); return r;
 }
 
 module.exports = { taoDon, TINH, laSoDt, chu };

@@ -4,6 +4,7 @@
  */
 const db = require('../db');
 const { todayVN, slugify, toDate } = require('./format');
+const tb = require('./thong-bao');
 
 const ngayVN = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(toDate(d));
 const maNcc = (id) => `NCC${String(id).padStart(6, '0')}`;
@@ -66,7 +67,8 @@ async function tra(id, { amount, paidOn, method, note }, by) {
   const n = await db('nha_cung_cap').where({ id }).first();
   if (!n) return { error: 'Không tìm thấy nhà cung cấp.' };
   await db('expenses').insert(dongTra(n, { amount, paidOn: day, method, note }, by));
-  return { ten: n.ten, no: (await danhSach()).find((x) => x.id === id).no };
+  const no = (await danhSach()).find((x) => x.id === id).no; await tb.ghi('ncc', { ten: `Trả nhà cung cấp: ${n.ten}`, chu: `${tb.so(amount)}, ${no > 0 ? `còn nợ ${tb.so(no)}` : 'hết nợ'}`, href: `/nha-cung-cap/${id}`, by });
+  return { ten: n.ten, no };
 }
 
 module.exports = { docMst, danhSach, luu, xoa, tra, dongTra, maNcc, ngayVN };

@@ -1,0 +1,11 @@
+{
+  "name": "Quản lý Lunar Lucky",
+  "short_name": "Lunar Lucky",
+  "lang": "vi",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0b1a3a",
+  "theme_color": "#0b1a3a",
+  "icons": [{ "src": "/img/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }, { "src": "/img/favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

@@ -1,0 +1,11 @@
+<%- include('_dau') %>
+<div class="dt dt-dau dt-tron"><a class="dt-nut" href="<%= G %>/" aria-label="Quay lại"><svg class="ic"><use href="#i-lui"/></svg></a><b>Thông báo</b></div>
+<div class="tb"><h1 class="an-dt">Thông báo</h1>
+<section class="the tb-bat" data-bat-tb data-khoa="<%= khoaDay %>"><i aria-hidden="true"><svg class="ic"><use href="#i-chuong"/></svg></i><div><b>Thông báo trên máy này</b><p data-chu>Đang xem máy này…</p>
+  <ol data-ip hidden><li>Mở trang này bằng Safari, bấm nút Chia sẻ.</li><li>Chọn "Thêm vào MH chính". Có biểu tượng cũ thì xóa đi trước.</li><li>Mở phần mềm từ biểu tượng vừa thêm, vào lại đây và bấm Bật thông báo.</li></ol>
+  <p class="loi" role="alert" data-loi></p></div><span><button class="nut" type="button" data-bat hidden>Bật thông báo</button><button class="nut vien" type="button" data-thu hidden>Gửi thử</button><button class="nut xam" type="button" data-tat hidden>Tắt</button></span></section>
+<details class="the tb-chon"><summary>Chọn việc cần báo<small data-dem-nhom><%= nhom.filter((n) => n.bat).length %>/<%= nhom.length %> bật</small><svg class="ic" aria-hidden="true"><use href="#i-toi"/></svg></summary><% nhom.forEach((n) => { %><button class="gat" type="button" role="switch" data-nhom="<%= n.ma %>" aria-checked="<%= n.bat %>"><span><%= n.ten %><small><%= n.chu %></small></span><i></i></button><% }) %><p class="loi" role="alert" data-loi-nhom></p><p class="mo">Tắt thì điện thoại của bạn thôi báo việc đó, trong trang này vẫn thấy.</p></details>
+<% if (!ngay.length) { %><p class="the trong">Chưa có thông báo nào. Nhập hàng, có đơn mới hay thu chi tiền thì sẽ hiện ở đây.</p><% } %>
+<% ngay.forEach(([ten, ds]) => { %><section><h2><%= ten %></h2><div class="the tb-ds"><% ds.forEach((x) => { const t = x.href ? 'a' : 'div'; %><<%= t %><% if (x.href) { %> href="<%= G + x.href %>"<% } %> class="<%= x.moi ? 'moi' : '' %>"><i aria-hidden="true"><svg class="ic"><use href="#i-<%= x.hinh %>"/></svg></i><span><b><%= x.ten %></b><% if (x.tien) { %><span class="dam"><%= x.tien %></span><% } if (x.chu) { %><span><%= x.chu %></span><% } %><small><%= [x.gio, x.nguoi].filter(Boolean).join(' · ') %></small></span><% if (x.moi) { %><em><span class="an-chu">Chưa xem</span></em><% } %></<%= t %>><% }) %></div></section><% }) %>
+</div>
+<%- include('_cuoi') %>

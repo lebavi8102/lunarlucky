@@ -41,6 +41,7 @@ function soatDem(ds, mon) {
 }
 function soat(b, mon, coVon) {
   const x = {}; if ('ds' in b) x.ds = soatDem(b.ds, mon);
+  if ('ten' in b) { x.ten = String(b.ten ?? '').normalize('NFC').replace(/\s+/g, ' ').trim().slice(0, 200); if (!slugify(x.ten)) nem('Ghi tên hàng.'); }
   if ('gia' in b) { if (b.gia !== null && !laGia(b.gia)) nem('Giá lẻ chỉ ghi số.'); if (!mon && !b.gia) nem('Ghi giá lẻ.'); x.gia = b.gia || 0; }
   if ('giaNhap' in b && coVon) { if (b.giaNhap !== null && !laGia(b.giaNhap)) nem('Giá nhập chỉ ghi số.'); x.giaNhap = b.giaNhap || null; }
   if (b.anh) { const data = Buffer.from(String(b.anh).replace(/^data:[^,]*,/, ''), 'base64'); const mime = loaiAnh(data); if (!mime || data.length > 1024 * 1024) nem('Ảnh không đọc được, chụp lại ảnh khác.'); x.anh = { mime, data }; }
@@ -68,12 +69,14 @@ async function ghiDem(trx, p, ds, k, dsPhieu, by) {
   if (mon) await trx('products').where({ id: p.id }).update({ co_han: ds.some((l) => l.han) });
 }
 
-/** b: chỉ gồm phần vừa sửa { ds: [{ han, sl }], gia, giaNhap, anh }. */
+const trungTen = async (trx, ten, id = 0) => { const khoa = slugify(ten); return (await trx('products').select('id', 'name')).find((p) => p.id !== id && slugify(p.name) === khoa); };
+/** b: chỉ gồm phần vừa sửa { ds: [{ han, sl }], ten, gia, giaNhap, anh }. Đổi tên thì mã hàng giữ nguyên. */
 const luuMon = (id, b, by, coVon) => bay(async () => {
   const p0 = await db('products').where({ id: Number(id) || 0 }).first(); if (!p0) nem('Không tìm thấy món này.'); const x = soat(b, p0.loai === 'mon', coVon);
   let k = null; if (x.ds) { await kho.dongBoDon(); k = await phieuNgay(by); }
   await db.transaction(async (trx) => {
     const dsPhieu = k && await khoaPhieu(trx, k); const p = await khoaDong(trx('products').where({ id: p0.id })).first(); if (!p) nem('Không tìm thấy món này.'); const sua = {};
+    if (x.ten && x.ten !== p.name) { const co = slugify(x.ten) !== slugify(p.name) && await trungTen(trx, x.ten, p.id); if (co) nem(`Đã có "${co.name}" trong danh sách. Ghi tên khác.`); sua.name = x.ten; }
     if ('gia' in x) sua.price = x.gia; if ('giaNhap' in x) sua.cost_price = x.giaNhap; if (x.anh) [sua.image_id] = await trx('media').insert(x.anh);
     if (Object.keys(sua).length) await trx('products').where({ id: p.id }).update(sua); if (x.anh && p.image_id) await trx('media').where({ id: p.image_id }).del();
     if (k) await ghiDem(trx, p, x.ds, k, dsPhieu, by);
@@ -83,9 +86,9 @@ const luuMon = (id, b, by, coVon) => bay(async () => {
 
 /** Món chưa có tên trong phần mềm: thêm và ghi luôn một lần, mã tự đặt. */
 const themMon = (b, by, coVon) => bay(async () => {
-  const khoa = slugify(b.ten); if (!khoa) nem('Ghi tên món.'); const x = soat(b, true, coVon); let k = null; if (x.ds) { await kho.dongBoDon(); k = await phieuNgay(by); }
+  if (!slugify(b.ten)) nem('Ghi tên món.'); const x = soat(b, true, coVon); let k = null; if (x.ds) { await kho.dongBoDon(); k = await phieuNgay(by); }
   return db.transaction(async (trx) => {
-    const dsPhieu = k && await khoaPhieu(trx, k); const co = (await trx('products').select('name')).find((p) => slugify(p.name) === khoa); if (co) nem(`Đã có "${co.name}" trong danh sách. Tìm tên đó rồi ghi vào.`);
+    const dsPhieu = k && await khoaPhieu(trx, k); const co = await trungTen(trx, b.ten); if (co) nem(`Đã có "${co.name}" trong danh sách. Tìm tên đó rồi ghi vào.`);
     const r = await hang.luu(null, { name: b.ten, loai: 'mon', don_vi: b.dvt, nhom: b.nhom, price: x.gia, cost_price: x.giaNhap }, trx); if (r.error) nem(r.error);
     if (x.anh) { const [a] = await trx('media').insert(x.anh); await trx('products').where({ id: r.id }).update({ image_id: a }); }
     if (k) await ghiDem(trx, await trx('products').where({ id: r.id }).first(), x.ds, k, dsPhieu, by);

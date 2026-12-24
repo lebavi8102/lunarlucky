@@ -5,6 +5,7 @@
  * Ghi thẳng vào orders.adjustment/total → doanh thu, công nợ tự khớp. Hàng tốt thì nhập lại kho và giảm giá vốn.
  */
 const db = require('../db');
+const { so } = require('./thong-bao');
 const { money, todayVN } = require('./format');
 const { themLog } = require('./orders');
 
@@ -92,8 +93,9 @@ async function tao(orderId, { lines, phi = 0, ngay, method, nhapKho = true, note
       adjustment_note: [o.adjustment_note, 'trả hàng'].filter((s, i) => s && !(i && /trả hàng$/.test(o.adjustment_note || ''))).join(', ').slice(0, 200),
       handled_log: themLog(o, `Khách trả ${ds.reduce((s, l) => s + l.sl, 0)} hộp (${ma}): trừ ${money(tra)}${hoan ? `, trả lại khách ${money(hoan)}` : ''}`, by), theo_web: false, updated_at: new Date(),
     });
-    return { id, ma, tra, hoan };
+    return { id, ma, tra, hoan, ten: o.customer_name, sl: ds.reduce((s, l) => s + l.sl, 0) };
   });
+  if (!r.error) await require('./thong-bao').ghi('don', { ten: `Khách trả hàng: ${r.ten}`, chu: `${so(r.sl)} hộp, trừ ${so(r.tra)}${r.hoan ? `, trả lại khách ${so(r.hoan)}` : ''}`, href: `/tra-hang/${r.id}`, by });
   return r;
 }
 

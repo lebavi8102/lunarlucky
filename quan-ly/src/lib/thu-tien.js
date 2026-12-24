@@ -6,6 +6,7 @@
 const db = require('../db');
 const { money, todayVN, ymd } = require('./format');
 const { themLog, awaitingMoney } = require('./orders');
+const tb = require('./thong-bao');
 
 /** Tiền đã thực thu. Lưu ý: đơn COD "pending" có deposit_amount là số CẦN cọc, chưa phải đã thu. */
 function daThu(o) {
@@ -15,8 +16,9 @@ function daThu(o) {
 const conNo = (o) => (o.status === 'cancelled' || o.payment_status === 'refunded' ? 0 : Math.max(0, Number(o.total) - daThu(o)));
 
 
-/** Ghi khách trả thêm 1 khoản. */
-async function thu(orderId, { amount, paidOn, method, note }, by) {
+const baoThu = (o, tien, no, href, by) => tb.ghi('thu', { ten: `Khách trả tiền: ${o.customer_name}`, chu: `${tb.so(tien)}, ${no ? `còn nợ ${tb.so(no)}` : 'hết nợ'}`, href, by });
+/** Ghi khách trả thêm 1 khoản. im: khoản trong lần thu gộp nhiều đơn, báo chung một lần. */
+async function thu(orderId, { amount, paidOn, method, note, im = false }, by) {
   if (!Number.isInteger(amount) || amount <= 0) return { error: 'Ghi số tiền khách trả.' };
   const day = /^\d{4}-\d{2}-\d{2}$/.test(String(paidOn || '')) ? paidOn : todayVN();
   if (day > todayVN()) return { error: 'Ngày thu không được ở tương lai.' };
@@ -36,7 +38,7 @@ async function thu(orderId, { amount, paidOn, method, note }, by) {
       handled_log: themLog(o, text, by), updated_at: new Date() });
     return { order: o, du, conLai: no - amount };
   });
-  if (r.error) return r;
+  if (r.error) return r; if (!im) await baoThu(r.order, amount, r.conLai, `/don-hang/${r.order.id}`, by);
   return { conLai: r.conLai, code: r.order.code };
 }
 
@@ -138,11 +140,13 @@ async function thuNo(key, { amount, paidOn, method, note }, by) {
   for (const o of ds) {
     if (!con) break;
     const x = Math.min(con, o.no);
-    const r = await thu(o.id, { amount: x, paidOn, method, note }, by);
+    const r = await thu(o.id, { amount: x, paidOn, method, note, im: true }, by);
+    if (r.error && chia.length) await baoThu(o, amount - con, tong - amount + con, `/khach-hang/${encodeURIComponent(key)}`, by);
     if (r.error) return { error: `${chia.length ? `Mới ghi được ${money(amount - con)} (${chia.join(', ')}). ` : ''}Đơn ${o.code}: ${r.error}` };
     con -= x;
     chia.push(`${o.code} ${money(x)}`);
   }
+  await baoThu(ds[0], amount, tong - amount, `/khach-hang/${encodeURIComponent(key)}`, by);
   return { chia, conNo: tong - amount };
 }
 

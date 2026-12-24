@@ -8,6 +8,7 @@
   <meta name="robots" content="noindex, nofollow">
   <title><%= title %> · Quản lý Lunar Lucky</title>
   <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
@@ -31,6 +32,7 @@ const nhom = [
 <header class="top<%= user ? '' : ' chua-vao' %>">
   <div class="brand"><a class="logo" href="<%= G %>/" aria-label="<%= s.shop_name %>, về trang đầu"><%- include('_logo') %></a><% if (user) { %><div class="nho">
     <button type="button" data-doi-nen aria-label="Đổi nền sáng, tối" title="Đổi nền sáng, tối"><svg class="ic khi-toi" aria-hidden="true"><use href="#i-nang"/></svg><svg class="ic khi-sang" aria-hidden="true"><use href="#i-trang"/></svg></button>
+    <a class="chuong" href="<%= G %>/thong-bao" title="Thông báo" aria-label="Thông báo<%= chuaXem ? `, ${chuaXem} chưa xem` : '' %>" data-chuong data-csrf="<%= csrfToken %>" data-may="<%= coMay %>" <%- path === `${G}/thong-bao` ? 'aria-current="page"' : '' %>><svg class="ic" aria-hidden="true"><use href="#i-chuong"/></svg><b aria-hidden="true" <%= chuaXem ? '' : 'hidden' %>><%= chuaXem > 99 ? '99+' : chuaXem %></b></a>
     <details class="an tk-menu" data-tu-dong><summary><span class="chu-dau" aria-hidden="true"><%= String(user.ten).trim().split(/\s+/).at(-1).slice(0, 1).toUpperCase() %></span><%= user.ten %><svg class="ic" aria-hidden="true"><use href="#i-xuong"/></svg></summary><div class="tk-o"><%- include('_chon-nen') %>
       <a href="<%= G %>/cai-dat" <%- o('/cai-dat') %>><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg><%= duoc('chu') ? 'Cài đặt' : 'Tài khoản' %></a>
       <form action="<%= G %>/dang-xuat" method="post"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button type="submit"><svg class="ic" aria-hidden="true"><use href="#i-logout"/></svg>Đăng xuất</button></form></div></details><span class="chi-dt"><%= user.ten %></span></div><% } %></div>
