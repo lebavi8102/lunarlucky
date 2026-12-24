@@ -573,7 +573,7 @@ async function aiSwitchMarkup() {
     : { text: '🟢 Bật AI Fanpage', callback_data: 'ai:set:1' }], row] } };
 }
 
-const KE_TOAN_CMDS = ['ketoan', 'baocao', 'vat', 'congno', 'xuatketoan', 'phapnhan', 'ketnoisheet', 'dongbosheet', 'noiphanmem', 'congtyno', 'nguoichi', 'soatchi'];
+const KE_TOAN_CMDS = ['ketoan', 'baocao', 'vat', 'congno', 'xuatketoan', 'phapnhan', 'ketnoisheet', 'dongbosheet', 'noiphanmem', 'congtyno', 'nguoichi', 'soatchi', 'stk'];
 
 /** Nhóm làm kế toán: nhóm TÀI CHÍNH riêng (/chonketoan gõ ở nhóm khác) hoặc nhóm đơn hàng. */
 async function keToanChatId() {
@@ -999,7 +999,8 @@ async function ensureWebhook() {
       { command: 'phapnhan', description: 'Đơn của Thành Anh Gift / công ty Lunar: /phapnhan MÃĐƠN lunar' },
       { command: 'dongbosheet', description: 'Gửi lại các khoản chưa sang Google Sheet thu chi' },
       { command: 'congtyno', description: 'Công ty còn nợ lại ai (tiền riêng đã bỏ ra)' },
-      { command: 'soatchi', description: 'Soát khoản cũ: ai bỏ tiền, loại đúng chưa' },
+      { command: 'soatchi', description: 'Đọc lại biên lai cũ, tự ghi tên người chi' },
+      { command: 'stk', description: 'Tài khoản nào của ai (bot dùng để tự ghi tên người chi)' },
       { command: 'nguoichi', description: 'Họ tên người hay chi: /nguoichi Tên A, Tên B' },
       { command: 'noiphanmem', description: 'Lấy mã để phần mềm quản lý nhận chi phí từ bot' },
     ],

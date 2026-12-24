@@ -2,6 +2,7 @@
  * Ai bỏ tiền ra (24/12/2026): nhận tên người chuyển trên chứng từ và cộng xem công ty còn nợ lại ai bao nhiêu.
  *  - Khoản chi có account = 'TK cá nhân' → paid_by là người bỏ tiền riêng, công ty nợ lại.
  *  - loai = 'hoan_ung' → công ty trả lại, paid_by là người nhận.
+ *  - Biên lai không ghi tên thì nhận theo tài khoản: số tài khoản nguồn, hoặc app ngân hàng nếu app đó chỉ 1 người dùng.
  * Danh sách tên do chủ shop đặt bằng /nguoichi (cài đặt ke_toan_nguoi), không ghi tên thật vào code.
  */
 const db = require('../db');
@@ -23,7 +24,16 @@ function chuan(ten, ds = []) {
   return duoi.length === 1 ? duoi[0] : vietTen(ten);
 }
 const tach = (s) => [...new Map(String(s || '').split(/[,;\n]/).map((x) => x.replace(/\s+/g, ' ').trim()).filter((x) => gon(x)).map((x) => [gon(x), x])).values()];
-const danhSach = async () => tach((await settings.all()).ke_toan_nguoi);
+const tenDat = async () => tach((await settings.all()).ke_toan_nguoi);
+/** Tên đầy đủ để gộp các cách viết ("Mẫu", "LE THI MAU"...). Chưa đặt /nguoichi thì lấy họ tên đã có trong sổ, ưu tiên bản có dấu. */
+async function danhSach() {
+  const dat = await tenDat(); if (dat.length) return dat;
+  const m = new Map();
+  for (const x of await db('expenses').whereNotNull('paid_by').orderBy('id').select('paid_by')) for (const t of tach(x.paid_by)) {
+    const k = gon(t); if (k.includes(' ') && (!m.has(k) || (m.get(k).toLowerCase() === k && t.toLowerCase() !== k))) m.set(k, t);
+  }
+  return [...m.values()];
+}
 
 /** Công ty còn nợ từng người: [{ ten, ung, tra, con, ds }], nợ nhiều đứng trước. */
 async function congTyNo() {
@@ -41,4 +51,29 @@ async function congTyNo() {
 }
 const noCua = async (ten) => { const ds = await danhSach(); const k = gon(chuan(ten, ds)); return (await congTyNo()).find((n) => gon(n.ten) === k)?.con || 0; };
 
-module.exports = { UNG, gon, laLunar, chuan, tach, danhSach, congTyNo, noCua };
+// ------------------------------------------------------------------ tài khoản của ai
+const NH = [['MB doanh nghiệp', /\bmb.*(doanh nghiep|biz)|\bbiz.*mb|quan doi.*doanh nghiep/], ['VPBank', /\bvp ?b|viet nam thinh vuong/], ['Techcombank', /techcom|\btcb\b|ky thuong/], ['Vietcombank', /vietcom|\bvcb\b|ngoai thuong/], ['VietinBank', /vietin|\bctg\b|cong thuong/],
+  ['TPBank', /\btp ?b|tien phong/], ['MB', /\bmb\b|mb ?bank|quan doi/], ['BIDV', /bidv|dau tu va phat trien/], ['Agribank', /agri|nong nghiep/], ['ACB', /\bacb\b|a chau/], ['VIB', /\bvib\b|quoc te/], ['Sacombank', /sacom/], ['LPBank', /\blp ?b|loc phat|lien viet/], ['SHB', /\bshb\b/], ['HDBank', /\bhd ?b/], ['MSB', /\bmsb\b|hang hai/], ['OCB', /\bocb\b|phuong dong/], ['MoMo', /momo/], ['ZaloPay', /zalo ?pay/]];
+/** Tên ngân hàng AI đọc được → 1 cách viết. */
+const nganHang = (s) => { const k = gon(s); return k ? (NH.find(([, r]) => r.test(k)) || [String(s).trim().slice(0, 30)])[0] : ''; };
+const soTK = (s) => { const k = String(s || '').replace(/\D/g, ''); return k.length >= 4 ? k.slice(0, 24) : ''; };
+const cungSo = (a, b) => { const n = Math.min(a.length, b.length); return a.slice(-n) === b.slice(-n); }; // app hay che, chỉ hiện mấy số cuối
+async function dsTK() { try { const v = JSON.parse((await settings.all()).ke_toan_stk || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } }
+/** Tài khoản này của ai: tên, 'cong_ty', hoặc '' khi chưa biết hay có từ 2 người trở lên. */
+function cuaAi({ nh, stk }, tk) {
+  const mot = (l) => (new Set(l.map((x) => gon(x.ten))).size === 1 ? l[0].ten : '');
+  const cung = tk.filter((x) => !nh || !x.nh || x.nh === nh);
+  if (stk) { const a = mot(cung.filter((x) => x.stk && cungSo(x.stk, stk))); if (a || cung.some((x) => x.stk)) return a; } // số khác số đã biết → tài khoản khác, không đoán theo app
+  return nh ? mot(tk.filter((x) => x.nh === nh)) : '';
+}
+/** Nhớ tài khoản của ai (gọi khi khoản đã được ghi sổ). */
+async function hocTK({ nh, stk }, ten) {
+  if (!ten || (!nh && !stk)) return;
+  const tk = await dsTK();
+  const co = tk.find((x) => (stk && x.stk ? cungSo(x.stk, stk) && (!nh || !x.nh || x.nh === nh) : x.nh === nh && gon(x.ten) === gon(ten)));
+  if (co) { if (gon(co.ten) === gon(ten) && (stk || '').length <= (co.stk || '').length) return; co.ten = ten; if ((stk || '').length > (co.stk || '').length) co.stk = stk; if (nh) co.nh = nh; } else tk.push({ nh: nh || '', stk: stk || '', ten });
+  await settings.save({ ke_toan_stk: JSON.stringify(tk.slice(-60)) });
+}
+const tenTK = ({ nh, stk }) => [nh, stk && `…${stk.slice(-4)}`].filter(Boolean).join(' ');
+
+module.exports = { nganHang, soTK, dsTK, cuaAi, hocTK, tenTK, UNG, gon, laLunar, chuan, tach, tenDat, danhSach, congTyNo, noCua };

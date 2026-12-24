@@ -195,7 +195,9 @@ const TOOLS = [
         tien_vat: { type: 'integer', description: 'Tiền thuế GTGT ghi trên hóa đơn (nếu đọc được).' },
         so_hoa_don: { type: 'string', description: 'Số hóa đơn (nếu có).' },
         nguoi: { type: 'string', description: 'Họ tên đầy đủ của người BỎ TIỀN RA (người chuyển), chép đúng như trên ảnh. Tìm ở: mục người chuyển / tài khoản nguồn; NỘI DUNG chuyển khoản, VD "NGUYEN VAN A chuyen khoan", "TRAN THI B chuyen tien" → người chuyển là NGUYEN VAN A, TRAN THI B; hoặc lời người nhắn, VD "Huyền trả", "Vĩ chi". KHÔNG lấy tên người nhận. Tài khoản nguồn là công ty Lunar Lucky thì để trống. Với hoan_ung, rut_tien: tên người nhận tiền; gop_von: tên người góp. Không thấy thì để trống, không đoán.' },
-        nguon: { type: 'string', enum: [...Object.keys(NGUON), 'chua_ro'], description: 'Tiền lấy từ đâu. cong_ty: tài khoản nguồn hoặc nội dung ghi tên công ty Lunar Lucky, hoặc người dùng nói công ty trả. quy_tien_mat: người dùng nói rõ là quỹ tiền mặt của công ty. tien_rieng: người chuyển là một cá nhân, hoặc người dùng nói ai đó trả / ứng. Còn lại: chua_ro.' },
+        ngan_hang_nguon: { type: 'string', description: 'Ngân hàng của NGƯỜI CHUYỂN: nhìn logo, tên app của màn hình (VPBank, Techcombank, TPBank, VCB Digibank...) hoặc mục tài khoản nguồn. KHÔNG phải "ngân hàng nhận / thụ hưởng". App doanh nghiệp của MB (có dòng "Phê duyệt giao dịch khác") → "MB doanh nghiệp". Không phải ảnh chuyển khoản thì để trống.' },
+        stk_nguon: { type: 'string', description: 'Số tài khoản NGUỒN (của người chuyển) nếu ảnh có ghi, ở mục "Tài khoản nguồn" / "Từ tài khoản". Bị che thì chép các số còn thấy. KHÔNG lấy số tài khoản người nhận. Không có thì để trống.' },
+        nguon: { type: 'string', enum: [...Object.keys(NGUON), 'chua_ro'], description: 'Tiền lấy từ đâu. cong_ty: tài khoản nguồn hoặc nội dung ghi tên công ty Lunar Lucky ("CTY TNHH..." là bên chuyển), app MB doanh nghiệp, hoặc người dùng nói công ty trả. quy_tien_mat: người dùng nói rõ là quỹ tiền mặt của công ty. tien_rieng: người chuyển là một cá nhân, hoặc người dùng nói ai đó trả / ứng. Còn lại: chua_ro.' },
         thieu: { type: 'string', description: 'Nếu thiếu thông tin quan trọng (chưa rõ số tiền) → ghi câu hỏi lại ngắn gọn, KHÔNG đoán số tiền.' },
       },
       required: ['loai', 'so_tien', 'ngay', 'noi_dung', 'nguon'],
@@ -222,7 +224,7 @@ Nhiệm vụ: đọc tin nhắn hoặc ảnh chứng từ trong nhóm Telegram n
 - Xăng xe, taxi, gửi xe, đi lại (kể cả đi cơ quan thuế) = "Đi lại, xăng xe". Sim, hotline, cước mạng = "Điện thoại, internet". Máy tính, linh kiện, đồ dùng = "Thiết bị, đồ dùng". Thiết kế logo, chụp ảnh = "Thiết kế, hình ảnh". Chỉ dùng "Khác" khi không nhóm nào hợp.
 - Lương nhân viên/giám đốc = chi_phi nhóm "Lương, thưởng". Công ty đưa tiền cho thành viên (Huyền, Vĩ) tạm ứng / chia lãi = rut_tien. Thành viên tự bỏ tiền trả cho NGƯỜI KHÁC vì việc công ty thì vẫn là chi_phi / nhap_hang, KHÔNG phải rut_tien.
 - Công ty trả lại tiền cho người đã ứng ("công ty trả Vĩ 5tr", "hoàn ứng Huyền 2tr") = hoan_ung.
-- LUÔN đọc kỹ người chuyển và nội dung chuyển khoản để biết ai bỏ tiền (nguoi, nguon). Không thấy thì nguon = chua_ro, không mặc định là công ty.
+- LUÔN đọc kỹ người chuyển, app ngân hàng, tài khoản nguồn và nội dung chuyển khoản để biết ai bỏ tiền (nguoi, nguon, ngan_hang_nguon, stk_nguon). Không thấy thì nguon = chua_ro, không mặc định là công ty.
 - Hỏi số liệu → hoi. Không chắc số tiền → điền "thieu", không bịa.`;
 }
 
@@ -261,23 +263,28 @@ async function readMessage({ text, image }) {
 }
 
 /** Ai bỏ tiền: { account, paid_by, nguon, chuaRo }. Thiếu hoặc mâu thuẫn → chuaRo để hỏi lại. */
-function aiChi(x, loai, ds) {
+function aiChi(x, loai, ds, tk = []) {
+  const nh = nc.nganHang(x.ngan_hang_nguon); const stk = nc.soTK(x.stk_nguon); const kem = { nh, stk, theoTK: false };
   let ten = nc.laLunar(x.nguoi) ? '' : nc.chuan(x.nguoi, ds);
   let nguon = NGUON[x.nguon] ? x.nguon : 'chua_ro';
   if (nc.laLunar(x.nguoi) && nguon !== 'quy_tien_mat') nguon = 'cong_ty';
   if (!nc.UNG.includes(loai)) {
     // tiền giữa công ty và 1 người: cần tên người đó khi trả lại tiền ứng
     if (loai === 'hoan_ung' && !ten && x.nha_cung_cap && !nc.laLunar(x.nha_cung_cap)) ten = nc.chuan(x.nha_cung_cap, ds);
-    return { account: nguon === 'quy_tien_mat' ? NGUON.quy_tien_mat : NGUON.cong_ty, paid_by: ten || null, nguon, chuaRo: loai === 'hoan_ung' && !ten };
+    return { account: nguon === 'quy_tien_mat' ? NGUON.quy_tien_mat : NGUON.cong_ty, paid_by: ten || null, nguon, chuaRo: loai === 'hoan_ung' && !ten, ...kem };
   }
   if (ten && nc.gon(ten) === nc.gon(x.nha_cung_cap)) { ten = ''; if (nguon === 'tien_rieng') nguon = 'chua_ro'; } // AI chép nhầm người nhận
   if (ten && nguon === 'chua_ro') nguon = 'tien_rieng';
+  if (nguon === 'chua_ro' || (nguon === 'tien_rieng' && !ten)) { // không ghi tên → nhận theo tài khoản đã biết
+    const cua = nc.cuaAi({ nh, stk }, tk);
+    if (cua === 'cong_ty') { nguon = 'cong_ty'; kem.theoTK = true; } else if (cua) { ten = nc.chuan(cua, ds); nguon = 'tien_rieng'; kem.theoTK = true; }
+  }
   const chuaRo = nguon === 'chua_ro' || (nguon === 'tien_rieng' && !ten);
-  return { account: NGUON[nguon] || null, paid_by: ten || null, nguon, chuaRo };
+  return { account: NGUON[nguon] || null, paid_by: ten || null, nguon, chuaRo, ...kem };
 }
 
-/** Chuẩn hóa khoản AI đọc được → dữ liệu lưu sổ. ds: danh sách tên ở /nguoichi. */
-function normalize(x, ds = []) {
+/** Chuẩn hóa khoản AI đọc được → dữ liệu lưu sổ. ds: danh sách tên ở /nguoichi, tk: tài khoản đã biết của ai. */
+function normalize(x, ds = [], tk = []) {
   const loai = LOAI[x.loai] ? x.loai : 'chi_phi';
   let category = LOAI[loai];
   if (loai === 'chi_phi') category = profit.EXPENSE_CATEGORIES.includes(x.nhom) ? x.nhom : 'Khác';
@@ -293,7 +300,7 @@ function normalize(x, ds = []) {
     supplier: x.nha_cung_cap ? String(x.nha_cung_cap).slice(0, 120) : null,
     has_invoice: hasInv, vat_rate: hasInv ? rate : null, vat_amount: vat,
     invoice_no: x.so_hoa_don ? String(x.so_hoa_don).slice(0, 60) : null,
-    ...aiChi(x, loai, ds),
+    ...aiChi(x, loai, ds, tk),
     thieu: x.thieu ? String(x.thieu).slice(0, 200) : '',
   };
 }
@@ -301,11 +308,13 @@ function normalize(x, ds = []) {
 /** Khoản nháp chưa chắc ai bỏ tiền. Nháp tạo trước 24/12 không có nguon → phải hỏi lại, vì hồi đó bot tự điền là công ty. */
 const canHoi = (d) => !!d.chuaRo || (!d.nguon && nc.UNG.includes(d.loai));
 function dongNguoi(d) {
-  if (canHoi(d)) return d.loai === 'hoan_ung' ? '❓ <b>Trả lại cho ai?</b> Bấm chọn bên dưới.' : '❓ <b>Ai bỏ tiền khoản này?</b> Bấm chọn bên dưới.';
+  const t = nc.tenTK({ nh: d.nh, stk: d.stk }); const tu = t ? ` · từ ${e(t)}` : '';
+  if (d.hoiLoai) return `❓ <b>${e(d.paid_by)} trả cho ${e(d.supplier)}, không phải công ty đưa tiền cho người nhà.</b> Bấm Đổi loại chọn đúng loại.`;
+  if (canHoi(d)) return d.loai === 'hoan_ung' ? '❓ <b>Trả lại cho ai?</b> Bấm chọn bên dưới.' : t ? `❓ <b>Tài khoản ${e(t)} của ai?</b> Bấm chọn 1 lần, sau bot tự nhớ.` : '❓ <b>Ai bỏ tiền khoản này?</b> Bấm chọn bên dưới.';
   if (d.loai === 'hoan_ung') return `↩️ Công ty trả lại cho <b>${e(d.paid_by)}</b> (${d.account === 'Tiền mặt' ? 'tiền mặt' : 'chuyển khoản'})`;
   if (!nc.UNG.includes(d.loai)) return `🏦 ${e(d.account)}${d.paid_by ? ` · người: ${e(d.paid_by)}` : ''}`;
-  if (d.account === 'TK cá nhân') return `👤 <b>${e(d.paid_by)}</b> bỏ tiền riêng, công ty nợ lại`;
-  return `🏢 Công ty trả (${d.account === 'Tiền mặt' ? 'quỹ tiền mặt' : 'tài khoản công ty'})${d.paid_by ? ` · người chi: ${e(d.paid_by)}` : ''}`;
+  if (d.account === 'TK cá nhân') return `👤 <b>${e(d.paid_by)}</b> bỏ tiền riêng, công ty nợ lại${tu}`;
+  return `🏢 Công ty trả (${d.account === 'Tiền mặt' ? 'quỹ tiền mặt' : 'tài khoản công ty'})${d.paid_by ? ` · người chi: ${e(d.paid_by)}` : ''}${tu}`;
 }
 
 function cardText(d, { id, saved, dropped, by, warn, them } = {}) {
@@ -327,10 +336,10 @@ function cardText(d, { id, saved, dropped, by, warn, them } = {}) {
 
 /** Nút chọn ai bỏ tiền. Chưa đặt /nguoichi thì lấy tên đã từng ghi. */
 async function tenNut() {
+  const dat = await nc.tenDat(); if (dat.length) return dat.slice(0, 8);
   const ds = await nc.danhSach();
-  if (ds.length) return ds.slice(0, 8);
   const cu = await db('expenses').whereNotNull('paid_by').orderBy('id', 'desc').limit(200).select('paid_by');
-  return nc.tach(cu.map((x) => x.paid_by).join(',')).filter((t) => nc.gon(t).length > 1).slice(0, 6);
+  return nc.tach(cu.flatMap((x) => nc.tach(x.paid_by)).map((t) => nc.chuan(t, ds)).join(',')).filter((t) => nc.gon(t).length > 1).slice(0, 6);
 }
 const khoaTen = (t) => nc.gon(t).replace(/ /g, '_'); // nút nhớ TÊN chứ không nhớ thứ tự: danh sách đổi thì không ghi nhầm người
 async function nutNguoi(id, d) {
@@ -344,7 +353,7 @@ async function nutThe(id, d, mode = 'main') {
   if (mode === 'nguoi') return { inline_keyboard: [...await nutNguoi(id, d), [{ text: '⬅️ Quay lại', callback_data: `kt:b:${id}` }]] };
   const k = cardKeyboard(id, mode);
   if (mode !== 'main') return k;
-  if (canHoi(d)) return { inline_keyboard: [...await nutNguoi(id, d), [{ text: '🔁 Đổi loại', callback_data: `kt:L:${id}` }, { text: d.sua ? '⏭ Giữ như cũ' : '❌ Bỏ', callback_data: `kt:x:${id}` }]] };
+  if (canHoi(d)) return { inline_keyboard: [...(d.hoiLoai ? [] : await nutNguoi(id, d)), [{ text: '🔁 Đổi loại', callback_data: `kt:L:${id}` }, { text: d.sua ? '⏭ Giữ như cũ' : '❌ Bỏ', callback_data: `kt:x:${id}` }]] };
   if (d.sua) k.inline_keyboard[0] = [{ text: '✅ Đúng, lưu lại', callback_data: `kt:ok:${id}` }, { text: '⏭ Giữ như cũ', callback_data: `kt:x:${id}` }];
   k.inline_keyboard.push([{ text: d.loai === 'hoan_ung' ? '👤 Đổi người nhận' : '👤 Đổi người bỏ tiền', callback_data: `kt:P:${id}` }]);
   return k;
@@ -424,7 +433,7 @@ async function onMessage(msg) {
   }
   if (r.tool === 'hoi') return reply(msg, await answerQuestion(r.input.cau_hoi || text));
   if (r.tool !== 'ghi_so') return reply(msg, e(r.input.tra_loi || 'Em chưa hiểu, anh/chị nhắn lại giúp em nhé.'));
-  const d = normalize(r.input, await nc.danhSach());
+  const d = normalize(r.input, await nc.danhSach(), await nc.dsTK());
   if (!d.amount) return reply(msg, `❓ ${e(d.thieu || 'Chưa rõ số tiền, anh/chị nhắn lại kèm số tiền nhé (VD: chi 3tr quảng cáo).')}`);
   let receiptId = null;
   if (image) [receiptId] = await db('ke_toan_chung_tu').insert({ mime: image.mime, data: image.data }).then((x) => x.map((v) => (typeof v === 'object' ? v.id : v)));
@@ -442,26 +451,74 @@ async function chuaSoat() {
   return (await db('expenses').where({ source: 'telegram' }).whereIn('loai', [...nc.UNG, 'rut_tien']).orderBy('spent_on').orderBy('id')).filter((x) => !xong.has(x.id));
 }
 
-/** Gửi thẻ soát khoản kế tiếp: AI đọc lại ảnh để tìm tên người chuyển; số tiền, ngày, hóa đơn giữ nguyên. */
-async function soatTiep(msg) {
-  const ds = await chuaSoat();
-  if (!ds.length) return reply(msg, `✅ Đã soát hết các khoản.${(await settings.all()).ke_toan_sheet_url ? ' Google Sheet vẫn giữ dòng cũ, khoản nào đổi loại thì sửa tay bên đó.' : ''}\n\n${await congTyNoText()}`);
-  const x = ds[0]; const ten = await nc.danhSach();
-  const goc = { loai: x.loai, nhom: x.category, so_tien: x.amount, ngay: x.spent_on, noi_dung: x.note, nha_cung_cap: x.supplier, so_hoa_don: x.invoice_no, nguoi: x.paid_by, nguon: 'chua_ro' };
+/** Khoản vừa ghi sổ → nhớ tài khoản đó của ai. Của công ty thì phải thấy số tài khoản hoặc app doanh nghiệp, kẻo app cá nhân cùng ngân hàng bị nhận nhầm. */
+const hoc = (d) => {
+  if (!nc.UNG.includes(d.loai)) return null;
+  if (d.nguon === 'tien_rieng') return nc.hocTK(d, d.paid_by);
+  return d.nguon === 'cong_ty' && (d.stk || d.nh === 'MB doanh nghiệp') ? nc.hocTK(d, 'cong_ty') : null;
+};
+
+/** Đọc lại 1 khoản cũ → nháp soát. AI chỉ đọc 1 lần, kết quả giữ trong nháp (doc). Khoản không có ảnh thì không gọi AI. */
+async function docLai(x, by) {
+  const cu = (await db('ke_toan_nhap').where({ status: 'cho' })).find((n) => { const d = JSON.parse(n.data); return d.sua === x.id && d.doc; });
+  if (cu) return { id: cu.id, doc: JSON.parse(cu.data).doc };
+  const a = x.receipt_id ? await db('ke_toan_chung_tu').where({ id: x.receipt_id }).first() : null;
   let doc = {};
-  try {
-    const a = x.receipt_id ? await db('ke_toan_chung_tu').where({ id: x.receipt_id }).first() : null;
-    const r = await readMessage({ image: a ? { data: Buffer.from(a.data), mime: a.mime } : null,
-      text: `Đọc lại khoản đã ghi sổ (gọi ghi_so) để biết ai bỏ tiền và loại nào đúng. ${x.note || ''}. Bên nhận: ${x.supplier || 'không ghi'}. Số tiền ${x.amount}.` });
+  if (a) {
+    const r = await readMessage({ image: { data: Buffer.from(a.data), mime: a.mime },
+      text: `Đọc lại khoản đã ghi sổ (gọi ghi_so) để biết ai bỏ tiền và nhóm nào đúng. ${x.note || ''}. Bên nhận: ${x.supplier || 'không ghi'}. Số tiền ${x.amount}.` });
     if (r.tool === 'ghi_so') doc = r.input;
-  } catch (err) { console.error('[kế toán] đọc lại khoản cũ lỗi:', err.message); }
-  const d = normalize({ ...goc, loai: doc.loai || goc.loai, nhom: doc.nhom || goc.nhom, nguoi: doc.nguoi || goc.nguoi, nguon: doc.nguon || goc.nguon }, ten);
-  Object.assign(d, { has_invoice: !!x.has_invoice, vat_rate: x.vat_rate, vat_amount: x.vat_amount, invoice_no: x.invoice_no, thieu: '', sua: x.id,
-    cu: `${LOAI[x.loai] || x.loai}${['chi_phi', 'nop_thue'].includes(x.loai) ? `, nhóm ${x.category}` : ''} · ${x.account || 'không ghi nguồn tiền'}` });
-  // thẻ soát cũ của khoản này còn treo → bỏ, tránh bấm 2 nơi
+  }
   for (const n of await db('ke_toan_nhap').where({ status: 'cho' }).select('id', 'data')) if (JSON.parse(n.data).sua === x.id) await db('ke_toan_nhap').where({ id: n.id }).update({ status: 'cu' });
-  const [id] = await db('ke_toan_nhap').insert({ data: JSON.stringify(d), created_by: personName(msg.from) }).then((v) => v.map((k) => (typeof k === 'object' ? k.id : k)));
-  return reply(msg, cardText(d, { id, them: `<i>Còn ${ds.length} khoản cần soát.</i>` }), { reply_markup: await nutThe(id, d) });
+  const [id] = await db('ke_toan_nhap').insert({ data: JSON.stringify({ sua: x.id, doc }), created_by: by }).then((v) => v.map((k) => (typeof k === 'object' ? k.id : k)));
+  return { id, doc };
+}
+/** Khoản cũ + điều AI đọc được + tài khoản đã biết → nháp. Số tiền, ngày, hóa đơn, loại khoản giữ nguyên; chỉ nhóm "Khác" mới được đổi. */
+function nhapSoat(x, doc, ten, tk) {
+  const nhom = x.loai === 'chi_phi' && x.category === 'Khác' && doc.loai === 'chi_phi' && doc.nhom ? doc.nhom : x.category;
+  const d = normalize({ loai: x.loai, nhom, so_tien: x.amount, ngay: x.spent_on, noi_dung: x.note, nha_cung_cap: x.supplier, so_hoa_don: x.invoice_no,
+    nguoi: doc.nguoi || x.paid_by, nguon: doc.nguon, ngan_hang_nguon: doc.ngan_hang_nguon, stk_nguon: doc.stk_nguon }, ten, tk);
+  if (x.loai === 'rut_tien' && d.paid_by && x.supplier && nc.gon(d.paid_by) !== nc.gon(x.supplier)) Object.assign(d, { chuaRo: true, hoiLoai: true }); // người nhà trả cho người khác, không phải rút tiền → hỏi loại
+  return Object.assign(d, { has_invoice: !!x.has_invoice, vat_rate: x.vat_rate, vat_amount: x.vat_amount, invoice_no: x.invoice_no, thieu: '', sua: x.id, doc,
+    cu: `${LOAI[x.loai] || x.loai}${['chi_phi', 'nop_thue'].includes(x.loai) ? `, nhóm ${x.category}` : ''} · ${x.account || 'không ghi nguồn tiền'}` });
+}
+
+let dangSoat = false;
+/** /soatchi: đọc lại các biên lai cũ, khoản nào biết người chi thì ghi luôn, còn lại mới hỏi từng khoản. */
+async function soatTiep(msg) {
+  if (dangSoat) return reply(msg, 'Bot đang đọc các biên lai, chờ em chút.');
+  dangSoat = true;
+  try {
+    const ds = await chuaSoat(); const by = personName(msg.from); const doc = new Map();
+    const cho = new Set((await db('ke_toan_nhap').where({ status: 'cho' })).map((n) => JSON.parse(n.data)).filter((d) => d.doc).map((d) => d.sua));
+    const moi = ds.filter((x) => x.receipt_id && !cho.has(x.id)).length;
+    if (moi) await reply(msg, `🔎 Đang đọc lại ${moi} biên lai…`);
+    try { for (let i = 0; i < ds.length; i += 3) await Promise.all(ds.slice(i, i + 3).map(async (x) => doc.set(x.id, await docLai(x, by)))); }
+    catch (err) { console.error('[kế toán] đọc lại khoản cũ lỗi:', err.message); return reply(msg, `⚠️ AI chưa đọc được (${e(aiWhy(err))}). Gõ lại /soatchi sau ít phút, khoản đã đọc rồi không đọc lại.`); }
+    const ten = await nc.danhSach(); const xong = []; let con = ds;
+    // Khoản ghi rõ tên trước, để biết tài khoản nào của ai; rồi tới khoản chỉ thấy tài khoản. Lặp tới khi không ghi thêm được.
+    for (let them = true; them;) {
+      them = false; const lai = [];
+      for (const x of con) {
+        const { id } = doc.get(x.id); const d = nhapSoat(x, doc.get(x.id).doc, ten, await nc.dsTK());
+        if (canHoi(d)) { lai.push(x); continue; }
+        await db.transaction(async (trx) => {
+          if (!(await trx('ke_toan_nhap').where({ id, status: 'cho' }).update({ status: 'luu', expense_id: x.id, data: JSON.stringify(d) }))) return;
+          await trx('expenses').where({ id: x.id }).update({ category: d.category, account: d.account, paid_by: d.paid_by, updated_at: new Date() });
+        });
+        await hoc(d); xong.push(d); them = true;
+      }
+      con = lai;
+    }
+    if (xong.length) {
+      const dong = xong.map((d) => `• #${d.sua} ${dmy(d.spent_on).slice(0, 5)} ${money(d.amount)}: <b>${d.account === 'TK cá nhân' ? e(d.paid_by) : 'Công ty'}</b>${d.theoTK ? ` (theo TK ${e(nc.tenTK(d))})` : ''}`);
+      for (let i = 0; i < dong.length; i += 30) await reply(msg, `${i ? '' : `✅ <b>Đã ghi người chi cho ${xong.length} khoản</b>\n`}${dong.slice(i, i + 30).join('\n')}`);
+    }
+    if (!con.length) return reply(msg, `✅ Đã soát hết các khoản.${(await settings.all()).ke_toan_sheet_url ? ' Google Sheet vẫn giữ dòng cũ, khoản nào đổi loại thì sửa tay bên đó.' : ''}\n\n${await congTyNoText()}`);
+    const x = con[0]; const { id } = doc.get(x.id); const d = nhapSoat(x, doc.get(x.id).doc, ten, await nc.dsTK());
+    await db('ke_toan_nhap').where({ id }).update({ data: JSON.stringify(d) });
+    return reply(msg, cardText(d, { id, them: `<i>Còn ${con.length} khoản biên lai không cho biết ai chuyển.</i>` }), { reply_markup: await nutThe(id, d) });
+  } finally { dangSoat = false; }
 }
 
 async function congTyNoText() {
@@ -492,7 +549,7 @@ async function onCallback(cb) {
   const by = personName(cb.from);
   if (act === 'ok') {
     if (canHoi(d)) { await edit(cardText(d, { id }), await nutThe(id, d)); return d.loai === 'hoan_ung' ? 'Chọn trả lại cho ai trước đã.' : 'Chọn ai bỏ tiền trước đã.'; }
-    const { thieu, nguon, chuaRo, sua, cu, ...rec } = d;
+    const { thieu, nguon, chuaRo, sua, cu, nh, stk, theoTK, doc, hoiLoai, ...rec } = d;
     const eid = await db.transaction(async (trx) => {
       // Giữ chỗ trước: 2 người cùng bấm Lưu thì chỉ ghi 1 lần
       if (!(await trx('ke_toan_nhap').where({ id, status: 'cho' }).update({ status: 'luu' }))) return 0;
@@ -503,6 +560,7 @@ async function onCallback(cb) {
       return x;
     });
     if (!eid) return 'Khoản này vừa được ghi sổ.';
+    await hoc(d);
     console.log(`[kế toán] ${sua ? 'sửa' : 'ghi'} #${sua || eid} ${d.loai} ${d.amount} · ${by}`);
     const no = d.paid_by && (d.account === 'TK cá nhân' || d.loai === 'hoan_ung') ? `Công ty đang nợ ${e(d.paid_by)}: <b>${money(Math.max(0, await nc.noCua(d.paid_by)))}</b>` : '';
     await edit(cardText(d, { saved: eid, by, them: no }));
@@ -526,7 +584,7 @@ async function onCallback(cb) {
   if (act === 'b') { await edit(cardText(d, { id }), await nutThe(id, d)); return ''; }
   if (act === 'P') { await edit(cardText(d, { id }), await nutThe(id, d, 'nguoi')); return 'Chọn ai bỏ tiền.'; }
   if (act === 'p') {
-    const nd = { ...d, chuaRo: false };
+    const nd = { ...d, chuaRo: false, theoTK: false };
     if (arg === 'c' || arg === 'm') { if (!nc.UNG.includes(d.loai)) return 'Chọn tên người.'; nd.nguon = arg === 'c' ? 'cong_ty' : 'quy_tien_mat'; nd.account = NGUON[nd.nguon]; nd.paid_by = null; }
     else {
       const ten = (await tenNut()).find((t) => khoaTen(t) === arg);
@@ -535,13 +593,14 @@ async function onCallback(cb) {
       if (nc.UNG.includes(d.loai)) { nd.nguon = 'tien_rieng'; nd.account = NGUON.tien_rieng; }
     }
     await db('ke_toan_nhap').where({ id }).update({ data: JSON.stringify(nd) });
+    if (d.sua && canHoi(d)) return onCallback({ ...cb, data: `kt:ok:${id}` }); // khoản cũ: bấm tên là lưu luôn
     await edit(cardText(nd, { id, warn: nd.sua ? '' : await duplicateWarn(nd) }), await nutThe(id, nd));
     return nd.paid_by || nd.account;
   }
   if (act === 'l' && LOAI[arg]) {
     const nd = normalize({ loai: arg, nhom: d.category, so_tien: d.amount, ngay: d.spent_on, noi_dung: d.note, nha_cung_cap: d.supplier,
-      co_hoa_don: d.has_invoice, thue_suat: d.vat_rate, tien_vat: d.vat_amount, so_hoa_don: d.invoice_no, nguoi: d.paid_by, nguon: d.nguon }, await nc.danhSach());
-    if (d.sua) Object.assign(nd, { sua: d.sua, cu: d.cu });
+      co_hoa_don: d.has_invoice, thue_suat: d.vat_rate, tien_vat: d.vat_amount, so_hoa_don: d.invoice_no, nguoi: d.paid_by, nguon: d.nguon, ngan_hang_nguon: d.nh, stk_nguon: d.stk }, await nc.danhSach(), await nc.dsTK());
+    if (d.sua) Object.assign(nd, { sua: d.sua, cu: d.cu, doc: d.doc });
     await db('ke_toan_nhap').where({ id }).update({ data: JSON.stringify(nd) });
     await edit(cardText(nd, { id }), await nutThe(id, nd));
     return `Đã đổi sang ${LOAI[arg]}.`;
@@ -550,7 +609,7 @@ async function onCallback(cb) {
     const c = profit.EXPENSE_CATEGORIES[Number(arg)];
     if (!c) return 'Nhóm không hợp lệ.';
     // khoản đang là loại khác (rút tiền, góp vốn...) thì tính lại ai bỏ tiền
-    const nd = nc.UNG.includes(d.loai) ? { ...d, loai: 'chi_phi', category: c } : { ...d, loai: 'chi_phi', category: c, ...aiChi({ nguoi: d.paid_by, nguon: d.nguon, nha_cung_cap: d.supplier }, 'chi_phi', await nc.danhSach()) };
+    const nd = nc.UNG.includes(d.loai) ? { ...d, loai: 'chi_phi', category: c } : { ...d, loai: 'chi_phi', category: c, ...aiChi({ nguoi: d.paid_by, nguon: d.nguon, nha_cung_cap: d.supplier, ngan_hang_nguon: d.nh, stk_nguon: d.stk }, 'chi_phi', await nc.danhSach(), await nc.dsTK()) };
     await db('ke_toan_nhap').where({ id }).update({ data: JSON.stringify(nd) });
     await edit(cardText(nd, { id }), await nutThe(id, nd));
     return `Nhóm: ${c}.`;
@@ -674,7 +733,8 @@ const HELP = [
   '<b>Lệnh</b>:',
   '<code>/baocao</code> tháng này · <code>/baocao tuan</code> · <code>/baocao thangtruoc</code> · <code>/baocao quy</code> · <code>/baocao nam</code>',
   '<code>/vat</code> VAT quý này + hạn nộp · <code>/congno</code> khách còn nợ',
-  '<code>/congtyno</code> công ty còn nợ lại ai · <code>/soatchi</code> soát khoản cũ xem ai bỏ tiền',
+  '<code>/congtyno</code> công ty còn nợ lại ai · <code>/soatchi</code> đọc lại biên lai cũ, tự ghi người chi',
+  '<code>/stk</code> tài khoản nào của ai: bot tự nhớ, biên lai không ghi tên vẫn biết người chi',
   '<code>/nguoichi Họ tên A, Họ tên B</code> đặt họ tên người hay chi',
   '<code>/xuatketoan</code> tháng này · <code>/xuatketoan quytruoc</code> → file Excel + ảnh chứng từ gửi kế toán',
   '<code>/phapnhan</code> đơn nào của Thành Anh Gift / công ty Lunar · <code>/phapnhan MÃĐƠN lunar</code> · <code>/phapnhan tu 15/12</code>',
@@ -782,7 +842,20 @@ async function command(cmd, args, msg) {
     return reply(msg, `🔑 Mã nối phần mềm quản lý (bấm vào để chép):\n<code>${ma}</code>\n\nMở phần mềm → <b>Cài đặt</b> → <b>Chi phí từ bot Telegram</b> → dán vào. Dán xong thì xóa tin này.\nGõ lại lệnh là mã cũ hết dùng được. Ngắt hẳn: <code>/noiphanmem tat</code>`);
   }
   if (cmd === 'congtyno') return reply(msg, await congTyNoText());
-  if (cmd === 'soatchi') { if (!process.env.ANTHROPIC_API_KEY) return reply(msg, '⚠️ Chưa cài khóa Claude nên bot chưa đọc lại được ảnh.'); return soatTiep(msg); }
+  if (cmd === 'soatchi') { if (!process.env.ANTHROPIC_API_KEY) return reply(msg, '⚠️ Chưa cài khóa Claude nên bot chưa đọc lại được ảnh.'); soatTiep(msg).catch((err) => console.error('[kế toán] soát lỗi:', err.message)); return null; }
+  if (cmd === 'stk') {
+    const a = String(args || '').trim(); const tk = await nc.dsTK();
+    const xoa = /^x[oó]a\s+(\d+)$/i.exec(a);
+    if (xoa) { if (!tk[xoa[1] - 1]) return reply(msg, 'Không có số thứ tự này.'); tk.splice(xoa[1] - 1, 1); await settings.save({ ke_toan_stk: JSON.stringify(tk) }); }
+    else if (a) {
+      const m = /^(\D*?)\s*(\d[\d .]{3,}\d)?\s*=\s*(.{2,40})$/.exec(a);
+      const nh = m && nc.nganHang(m[1]); const stk = m && nc.soTK(m[2]);
+      if (!m || (!nh && !stk)) return reply(msg, 'Ví dụ: <code>/stk VPBank 0123456789 = Nguyễn Văn A</code>. Của công ty thì ghi <code>= công ty</code>.');
+      await nc.hocTK({ nh, stk }, /^(cong ty|cty)$/.test(nc.gon(m[3])) || nc.laLunar(m[3]) ? 'cong_ty' : nc.chuan(m[3], await nc.danhSach()));
+    }
+    const ds = await nc.dsTK();
+    return reply(msg, `${ds.length ? `🏧 <b>Tài khoản đã biết</b>\n${ds.map((x, i) => `${i + 1}. ${e(nc.tenTK(x))}: <b>${x.ten === 'cong_ty' ? 'Công ty' : e(x.ten)}</b>`).join('\n')}` : 'Chưa biết tài khoản nào.'}\n\nThêm: <code>/stk VPBank 0123456789 = Nguyễn Văn A</code>\nXóa: <code>/stk xóa 1</code>`);
+  }
   if (cmd === 'nguoichi') {
     const moi = nc.tach(args);
     if (moi.length > 8 || moi.some((x) => x.length < 2 || x.length > 40)) return reply(msg, 'Mỗi tên từ 2 đến 40 chữ, nhiều nhất 8 người. Ví dụ: <code>/nguoichi Nguyễn Văn A, Trần Thị B</code>');

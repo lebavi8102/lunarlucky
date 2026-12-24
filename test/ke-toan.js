@@ -349,20 +349,94 @@ const draftId = (m) => Number((/kt:ok:(\d+)/.exec(JSON.stringify(m.reply_markup)
     for (const eid of [e1.id, e2.id]) await db('ke_toan_nhap').where({ expense_id: eid }).update({ data: '{}' });
     ok((await kt.chuaSoat()).map((v) => v.id).sort().join() === [e1.id, e2.id].sort().join(), 'Chỉ soát khoản cũ chưa ai xác nhận');
     const goc2 = await db('expenses').where({ id: e2.id }).first();
+    // Theo các kiểu biên lai thật: có tên + số tài khoản, chỉ có lời nhắn, chỉ thấy app ngân hàng, app doanh nghiệp, không có ảnh
+    {
+    const settings2 = require('../src/lib/settings');
+    await settings2.save({ ke_toan_stk: '' });
     await db('expenses').where({ id: e1.id }).update({ spent_on: todayVN(-20) });
-    tra = khoan({ nguoi: 'LE THI MAU', nguon: 'tien_rieng', nhom: 'Đi lại, xăng xe', so_tien: 999 });
-    await tg.handleUpdate(msg('/soatchi'));
-    ok(new RegExp(`Soát khoản #${e1.id}`).test(lastSend().text) && /3\.000\.000/.test(lastSend().text) && /Đang ghi trong sổ: Chi phí, nhóm Quảng cáo/.test(lastSend().text) && /Còn 2 khoản/.test(lastSend().text), '/soatchi → hiện khoản cũ, số tiền giữ theo sổ chứ không theo AI');
-    const ds1 = await idNhap(); await tg.handleUpdate(msg('/soatchi')); const ds2 = await idNhap();
-    ok((await db('ke_toan_nhap').where({ id: ds1 }).first()).status === 'cu', 'Gõ lại /soatchi → thẻ trước hết hiệu lực');
+    const doc = new Map(); const khoanCu = {};
+    const themCu = async (k, o, d) => {
+      let rid = null;
+      if (d) { [rid] = await db('ke_toan_chung_tu').insert({ mime: 'image/jpeg', data: Buffer.from(`anh-${k}`) }); doc.set(Buffer.from(`anh-${k}`).toString('base64'), d); }
+      [khoanCu[k]] = await db('expenses').insert({ loai: 'chi_phi', category: 'Khác', amount: 100000, spent_on: todayVN(-10), note: `khoản ${k}`, account: 'TK công ty', source: 'telegram', receipt_id: rid, ...o });
+    };
+    await themCu('chiApp', { spent_on: todayVN(-19), amount: 1234000, category: 'Kế toán, dịch vụ, pháp lý' }, khoan({ ngan_hang_nguon: 'VPBank', nhom: 'Khác' })); // cũ hơn khoản có tên
+    await themCu('coStk', { spent_on: todayVN(-3) }, khoan({ nguoi: 'LE THI MAU', nguon: 'tien_rieng', ngan_hang_nguon: 'VPBank', stk_nguon: '1234 5678 9012 3', nhom: 'Đi lại, xăng xe', so_tien: 999 }));
+    await themCu('loiNhan', {}, khoan({ nguoi: 'LE THI MAU', nguon: 'tien_rieng', ngan_hang_nguon: 'TECHCOMBANK' }));
+    await themCu('congTy', {}, khoan({ nguon: 'cong_ty', ngan_hang_nguon: 'MB doanh nghiệp' }));
+    await themCu('congTy2', {}, khoan({ ngan_hang_nguon: 'MB doanh nghiệp' }));
+    await themCu('la1', { spent_on: todayVN(-2) }, khoan({ ngan_hang_nguon: 'VCB Digibank' }));
+    await themCu('la2', { spent_on: todayVN(-1) }, khoan({ ngan_hang_nguon: 'Vietcombank' }));
+    await themCu('stkKhac', { spent_on: todayVN(-1) }, khoan({ ngan_hang_nguon: 'VPBank', stk_nguon: '***5555' }));
+    await themCu('rut', { spent_on: todayVN(-1), loai: 'rut_tien', category: 'Rút tiền', supplier: 'Trần Văn Bán' }, khoan({ nguoi: 'LE THI MAU', nguon: 'tien_rieng', ngan_hang_nguon: 'Techcombank' }));
+    let soLanAI = 0;
+    const docAnh = { messages: { create: async (p) => { soLanAI++; const a = p.messages[0].content.find((c) => c.type === 'image'); return { content: [{ type: 'tool_use', id: 't', name: 'ghi_so', input: doc.get(a.source.data) || khoan({}) }] }; } } };
+    kt._setClient(docAnh);
     const n3 = Number((await db('expenses').count({ n: '*' }).first()).n);
-    tra = khoan({ loai: 'nhap_hang' }); await tg.handleUpdate(cbOf(`kt:ok:${ds2}`)); await cho();
-    const s1 = await db('expenses').where({ id: e1.id }).first();
-    ok(Number((await db('expenses').count({ n: '*' }).first()).n) === n3 && s1.amount === 3000000 && s1.category === 'Đi lại, xăng xe' && s1.paid_by === 'Lê Thị Mẫu' && s1.account === 'TK cá nhân', 'Bấm Đúng → sửa khoản cũ, không thêm dòng mới');
-    ok(new RegExp(`Soát khoản #${e2.id}`).test(lastSend().text) && hoi.messages[0].content.some((c) => c.type === 'image'), 'Tự chuyển sang khoản kế tiếp, đọc lại đúng ảnh hóa đơn');
-    await tg.handleUpdate(cbOf(`kt:x:${await idNhap()}`)); await cho();
-    const s3 = await db('expenses').where({ id: e2.id }).first();
-    ok(s3.account === goc2.account && s3.vat_amount === goc2.vat_amount && s3.invoice_no === goc2.invoice_no && /Đã soát hết/.test(lastSend().text), 'Giữ như cũ → không đổi gì; hết khoản thì báo xong');
+    const tong3 = Number((await db('expenses').sum({ n: 'amount' }).first()).n);
+    const xem = (k) => db('expenses').where({ id: khoanCu[k] || k }).first();
+    const den = async (re) => { for (let i = 0; i < 60 && !re.test(lastSend().text); i++) await cho(50); return re.test(lastSend().text); };
+    await tg.handleUpdate(msg('/soatchi'));
+    await den(/Soát khoản #/);
+    const a1 = await xem('coStk'); const a2 = await xem('chiApp'); const a3 = await xem('loiNhan');
+    ok(a1.paid_by === 'Lê Thị Mẫu' && a1.account === 'TK cá nhân' && a1.category === 'Đi lại, xăng xe' && a1.amount === 100000, 'Biên lai có tên → tự ghi người chi, số tiền giữ theo sổ');
+    ok(a2.paid_by === 'Lê Thị Mẫu' && a2.account === 'TK cá nhân' && a2.category === 'Kế toán, dịch vụ, pháp lý' && a2.amount === 1234000, 'Biên lai không ghi tên → nhận theo tài khoản đã biết, nhóm cũ giữ nguyên');
+    ok(a3.paid_by === 'Lê Thị Mẫu', 'Tên nằm trong lời nhắn → tự ghi');
+    ok((await xem('congTy')).account === 'TK công ty' && !(await xem('congTy2')).paid_by && !(await kt.chuaSoat()).some((v) => [khoanCu.congTy, khoanCu.congTy2].includes(v.id)), 'App doanh nghiệp → công ty trả, không hỏi');
+    ok((await kt.chuaSoat()).some((v) => v.id === khoanCu.stkKhac) && !(await xem('stkKhac')).paid_by, 'Cùng ngân hàng nhưng số tài khoản khác → không đoán');
+    ok(sent.some((x) => /Đã ghi người chi cho 5 khoản/.test(x.text || '') && /theo TK VPBank/.test(x.text)), 'Báo 1 tin gộp, ghi rõ khoản nào nhận theo tài khoản');
+    const hoiThe = () => sent.filter((x) => x.method === 'sendMessage' && /Soát khoản #/.test(x.text)).at(-1);
+    const nutTen = () => hoiThe().reply_markup.inline_keyboard.flat().find((b) => /Lê Thị Mẫu/.test(b.text));
+    const lan1 = soLanAI;
+    // khoản không ảnh hoặc ảnh hóa đơn: hỏi, bấm giữ
+    for (let i = 0; i < 6; i++) {
+      const so = Number(/Soát khoản #(\d+)/.exec(hoiThe().text)[1]);
+      if ([khoanCu.la1, khoanCu.stkKhac, khoanCu.rut].includes(so)) break;
+      const g = await xem(so); const truoc = sent.length;
+      await tg.handleUpdate(cbOf(hoiThe().reply_markup.inline_keyboard.flat().find((b) => /Giữ như cũ/.test(b.text)).callback_data)); while (!sent.slice(truoc).some((x) => /Soát khoản #/.test(x.text || '') && x.method === 'sendMessage')) await cho(30);
+      const g2 = await xem(so); ok(g2.account === g.account && g2.vat_amount === g.vat_amount && g2.invoice_no === g.invoice_no && g2.paid_by === g.paid_by, 'Giữ như cũ → không đổi gì');
+    }
+    ok(/Tài khoản Vietcombank của ai/.test(hoiThe().text), 'Tài khoản chưa biết → hỏi đúng tài khoản đó của ai');
+    await tg.handleUpdate(cbOf(nutTen().callback_data));
+    ok(await den(/VPBank …5555 của ai/), 'Bấm tên là lưu luôn, sang tài khoản lạ kế tiếp');
+    ok((await xem('la1')).paid_by === 'Lê Thị Mẫu' && (await xem('la2')).paid_by === 'Lê Thị Mẫu', 'Trả lời 1 lần → mọi khoản cùng tài khoản tự có tên');
+    ok(soLanAI === lan1, 'Không đọc lại ảnh lần nào nữa (không tốn thêm tiền AI)');
+    await tg.handleUpdate(cbOf(nutTen().callback_data));
+    ok(await den(/trả cho Trần Văn Bán/) && !nutTen(), 'Người nhà trả cho người khác mà đang ghi rút tiền → hỏi loại');
+    const idRut = /kt:L:(\d+)/.exec(JSON.stringify(hoiThe().reply_markup))[1];
+    await tg.handleUpdate(cbOf(`kt:l:${idRut}:chi_phi`)); await tg.handleUpdate(cbOf(`kt:ok:${idRut}`));
+    ok(await den(new RegExp(`Soát khoản #${e2.id}`)), 'Sang khoản kế tiếp');
+    await tg.handleUpdate(cbOf(hoiThe().reply_markup.inline_keyboard.flat().find((b) => /Giữ như cũ/.test(b.text)).callback_data));
+    ok(await den(/Đã soát hết/), 'Hết khoản thì báo xong');
+    const s3 = await xem(e2.id); ok(s3.account === goc2.account && s3.vat_amount === goc2.vat_amount && s3.invoice_no === goc2.invoice_no, 'Hóa đơn VAT của khoản cũ còn nguyên');
+    const r1 = await xem('rut');
+    ok(r1.loai === 'chi_phi' && r1.account === 'TK cá nhân' && r1.paid_by === 'Lê Thị Mẫu', 'Đổi loại xong ghi đúng người bỏ tiền');
+    ok(Number((await db('expenses').count({ n: '*' }).first()).n) === n3 && Number((await db('expenses').sum({ n: 'amount' }).first()).n) === tong3, 'Soát xong: số khoản và tổng tiền không đổi');
+
+    // Biên lai mới: chỉ thấy app / tài khoản
+    kt._setClient({ messages: { create: async () => ({ content: [{ type: 'tool_use', id: 't', name: 'ghi_so', input: tra }] }) } });
+    tra = khoan({ ngan_hang_nguon: 'VPBank', stk_nguon: 'xxxx0123' }); await tg.handleUpdate(msg('gửi xe'));
+    ok(/Lê Thị Mẫu<\/b> bỏ tiền riêng/.test(lastSend().text) && /từ VPBank …0123/.test(lastSend().text) && /kt:ok/.test(JSON.stringify(lastSend().reply_markup)), 'Khoản mới: số tài khoản bị che vẫn nhận ra người chi');
+    await tg.handleUpdate(cbOf(`kt:ok:${await idNhap()}`));
+    const moi = await db('expenses').orderBy('id', 'desc').first();
+    ok(moi.paid_by === 'Lê Thị Mẫu' && moi.account === 'TK cá nhân', 'Khoản mới lưu đúng tên');
+    tra = khoan({ ngan_hang_nguon: 'MB' }); await tg.handleUpdate(msg('mua đồ'));
+    ok(/Tài khoản MB của ai/.test(lastSend().text), 'App MB cá nhân không bị nhận nhầm là công ty');
+    await tg.handleUpdate(msg('/stk MB 0123456789 = Trần Văn Thử')); ok(/MB …6789: <b>Trần Văn Thử/.test(lastSend().text), '/stk thêm tài khoản');
+    tra = khoan({ ngan_hang_nguon: 'Ngân hàng Quân Đội', stk_nguon: '0123456789' }); await tg.handleUpdate(msg('mua đồ 2'));
+    ok(/Trần Văn Thử<\/b> bỏ tiền riêng/.test(lastSend().text), 'Tài khoản đặt bằng /stk được dùng ngay');
+    await settings2.save({ ke_toan_stk: JSON.stringify([{ nh: 'VPBank', stk: '', ten: 'A Một' }, { nh: 'VPBank', stk: '', ten: 'B Hai' }]) });
+    tra = khoan({ ngan_hang_nguon: 'VPBank' }); await tg.handleUpdate(msg('mua đồ 3'));
+    ok(/Tài khoản VPBank của ai/.test(lastSend().text), 'Hai người cùng dùng 1 ngân hàng → hỏi, không đoán');
+    const giu = (await settings2.all()).ke_toan_nguoi; await settings2.save({ ke_toan_nguoi: '' });
+    const themTen = async (paid_by) => (await db('expenses').insert({ loai: 'chi_phi', category: 'Khác', amount: 1, spent_on: todayVN(), note: 'tên', account: 'TK công ty', paid_by }))[0];
+    const tenCu = [await themTen('Hoàng Gộp'), await themTen('PHAM HOANG GOP'), await themTen('Phạm Hoàng Gộp')];
+    const nc2 = require('../src/lib/nguoi-chi'); const dsTen = await nc2.danhSach();
+    ok(['Hoàng Gộp', 'PHAM HOANG GOP', 'Gộp'].slice(1).every((t) => nc2.chuan(t, dsTen.filter((v) => v !== 'Hoàng Gộp')) === 'Phạm Hoàng Gộp') && dsTen.includes('Phạm Hoàng Gộp') && !dsTen.includes('PHAM HOANG GOP'), 'Chưa đặt /nguoichi → gộp các cách viết về họ tên có dấu đã có trong sổ');
+    await db('expenses').whereIn('id', tenCu).del(); await settings2.save({ ke_toan_nguoi: giu });
+    await tg.handleUpdate(msg('/stk xóa 1')); ok(!/A Một/.test(lastSend().text) && /B Hai/.test(lastSend().text), '/stk xóa');
+    await settings2.save({ ke_toan_stk: '' });
+    }
     kt._setClient(claudeCu);
 
     // 16) Haiku lỗi 400 → tự thử lại bằng Sonnet; lỗi khác → báo lý do

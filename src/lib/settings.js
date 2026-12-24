@@ -26,6 +26,7 @@ const DEFAULTS = {
   ke_toan_sheet_url: '', // Apps Script của Google Sheet "Thu chi Lunar Lucky" (/ketnoisheet)
   ke_toan_sheet_key: '',
   ke_toan_nguoi: '', // họ tên người hay bỏ tiền ra chi cho công ty, cách nhau dấu phẩy (/nguoichi)
+  ke_toan_stk: '', // tài khoản nào của ai, bot tự học khi bấm Lưu: JSON [{ nh, stk, ten }], ten = 'cong_ty' là của công ty (/stk)
   ke_toan_phan_mem: '', // bản băm mã nối phần mềm quản lý (/noiphanmem)
   ke_toan_vat: '8', // % VAT tạm tính trên doanh thu (giá đã gồm VAT)
   ke_toan_chi_lon: '5000000', // khoản chi từ mức này → nhắc người còn lại xem lại
