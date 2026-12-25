@@ -1,5 +1,5 @@
 <%- include('_dau') %>
 <div class="cd"><h1>Tài khoản</h1><section class="the"><dl class="tt"><div><dt>Tên</dt><dd><%= user.ten %></dd></div><div><dt>Tên đăng nhập</dt><dd><%= user.dang_nhap %></dd></div><div><dt>Vai trò</dt><dd><%= VAI[user.vai] %></dd></div></dl><button class="nut" type="button" data-mo="doi-mk">Đổi mật khẩu</button></section>
-<% if (!duoc('chung')) { /* không có trang Khác thì chọn nền và đăng xuất ở đây */ %><section class="the dt"><h2>Giao diện</h2><%- include('_chon-nen') %></section><form class="dt" action="<%= G %>/dang-xuat" method="post"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="nut nguy to" type="submit">Đăng xuất</button></form><% } %></div>
+<% if (!duoc('chung')) { /* không có trang Khác thì đăng xuất ở đây */ %><form class="dt" action="<%= G %>/dang-xuat" method="post"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="nut nguy to" type="submit">Đăng xuất</button></form><% } %></div>
 <%- include('_doi-mk') %>
 <%- include('_cuoi') %>

@@ -1,6 +1,6 @@
 <%# Nút trợ lý nổi: bấm mở khung chat (nội dung lấy từ /hoi khi mở lần đầu). Không có JS thì mở trang /hoi. %>
 <a class="tro-ly" href="<%= G %>/hoi" data-tro-ly aria-haspopup="dialog" aria-label="Trợ lý, hỏi số liệu" title="Hỏi trợ lý"><%- include('_robot', { ca: false }) %></a>
-<section class="khung-chat" role="dialog" aria-label="Trợ lý" data-khung-chat="<%= user.id %>" hidden>
+<section class="khung-chat" role="dialog" aria-label="Trợ lý" data-khung-chat="<%= user.id %>" data-ten="<%= user.ten %>" hidden>
   <header><span class="hinh"><%- include('_robot', { ca: true }) %></span><div><b>Trợ lý Lunar</b><p>Bạn cần xem gì?</p></div><button type="button" data-chat-moi>Cuộc mới</button><button type="button" data-chat-dong aria-label="Đóng">×</button></header>
   <div class="chat-than" data-chat-than></div>
 </section>

@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="vi" data-nen="toi" data-cd="bat"<% if (locals.ban) { %> data-so-ban="<%= ban %>"<% } %><% if (locals.theoBan) { %> data-theo-ban="<%= theoBan %>"<% if (coSo) { %> data-co-so<% } %><% } %>>
+<html lang="vi"<% if (locals.ban) { %> data-so-ban="<%= ban %>"<% } %><% if (locals.theoBan) { %> data-theo-ban="<%= theoBan %>"<% if (coSo) { %> data-co-so<% } %><% } %>>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#0b1a3a">
+  <meta name="theme-color" content="#ffffff">
   <script src="<%= asset('/js/nen.js') %>"></script>
   <script src="<%= asset('/js/tim.js') %>" defer></script>
   <meta name="robots" content="noindex, nofollow">
@@ -12,13 +12,14 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lexend:wght@700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap">
   <link rel="stylesheet" href="<%= asset('/css/quan-ly.css') %>">
   <link rel="stylesheet" href="<%= asset('/css/giao-dien.css') %>">
   <link rel="stylesheet" href="<%= asset('/css/dien-thoai.css') %>">
+  <link rel="stylesheet" href="<%= asset('/css/may-tinh.css') %>" media="(min-width: 901px)">
+  <link rel="stylesheet" href="<%= asset('/css/kiot-dt.css') %>" media="(max-width: 900px)">
 </head>
 <body class="<%= typeof bodyClass === 'undefined' ? '' : bodyClass %>">
-<div class="troi" aria-hidden="true"><i class="a"></i><i class="b"></i><i class="c"></i><svg data-sao><g></g><g></g><g></g></svg></div>
 <%- include('_bieu-tuong') %>
 <% if (typeof bodyClass === 'undefined') { const o = (...p) => p.some((x) => x === '' ? path === '/' : path.startsWith(G + x)) ? 'aria-current="page"' : '';
 // Mỗi mục chỉ hiện khi người đang dùng được phép vào: [đường dẫn, tên, quyền, biểu tượng]
@@ -32,9 +33,9 @@ const nhom = [
 ].map(([t, ds]) => [t, loc(ds)]).filter(([, ds]) => ds.length); const cua = (t) => (nhom.find(([x]) => x === t) || [0, []])[1]; const a = ([u, t]) => `<a href="${G}${u}">${t}</a>`; %>
 <header class="top<%= user ? '' : ' chua-vao' %>">
   <div class="brand"><a class="logo" href="<%= G %>/" aria-label="<%= s.shop_name %>, về trang đầu"><%- include('_logo') %></a><% if (user) { %><div class="nho">
-    <button type="button" data-doi-nen aria-label="Đổi nền sáng, tối" title="Đổi nền sáng, tối"><svg class="ic khi-toi" aria-hidden="true"><use href="#i-nang"/></svg><svg class="ic khi-sang" aria-hidden="true"><use href="#i-trang"/></svg></button>
+    <% if (duoc('chung')) { %><a class="nut-tl an-dt" href="<%= G %>/hoi" data-mo-tro-ly><%- include('_robot', { ca: false }) %>Trợ lý AI</a><% } %>
     <% if (chung) { %><a class="chuong" href="<%= G %>/thong-bao" title="Thông báo" aria-label="Thông báo<%= chuaXem ? `, ${chuaXem} chưa xem` : '' %>" data-chuong data-csrf="<%= csrfToken %>" data-may="<%= coMay %>" <%- path === `${G}/thong-bao` ? 'aria-current="page"' : '' %>><svg class="ic" aria-hidden="true"><use href="#i-chuong"/></svg><b aria-hidden="true" <%= chuaXem ? '' : 'hidden' %>><%= chuaXem > 99 ? '99+' : chuaXem %></b></a><% } %>
-    <details class="an tk-menu" data-tu-dong><summary><span class="chu-dau" aria-hidden="true"><%= String(user.ten).trim().split(/\s+/).at(-1).slice(0, 1).toUpperCase() %></span><%= user.ten %><svg class="ic" aria-hidden="true"><use href="#i-xuong"/></svg></summary><div class="tk-o"><%- include('_chon-nen') %>
+    <details class="an tk-menu" data-tu-dong><summary><span class="chu-dau" aria-hidden="true"><%= String(user.ten).trim().split(/\s+/).at(-1).slice(0, 1).toUpperCase() %></span><%= user.ten %><svg class="ic" aria-hidden="true"><use href="#i-xuong"/></svg></summary><div class="tk-o">
       <a href="<%= G %>/cai-dat" <%- o('/cai-dat') %>><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg><%= duoc('chu') ? 'Cài đặt' : 'Tài khoản' %></a>
       <form action="<%= G %>/dang-xuat" method="post"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button type="submit"><svg class="ic" aria-hidden="true"><use href="#i-logout"/></svg>Đăng xuất</button></form></div></details><span class="chi-dt"><%= user.ten %></span></div><% } %></div>
   <% if (user) { %><nav class="menu" aria-label="Menu chính"><div>

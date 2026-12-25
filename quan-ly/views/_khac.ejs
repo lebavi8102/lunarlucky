@@ -1,6 +1,9 @@
-<%# Trang Khác trên điện thoại: mọi mục xếp theo nhóm, 2 cột (như app KiotViet) %>
-<div class="khac"><h1>Khác</h1>
-<a class="khac-toi" href="<%= G %>/cai-dat"><span class="chu-dau" aria-hidden="true"><%= String(user.ten).trim().split(/\s+/).at(-1).slice(0, 1).toUpperCase() %></span><span><b><%= user.ten %></b><small><%= duoc('chu') ? 'Cài đặt, tài khoản' : 'Đổi mật khẩu' %></small></span><svg class="ic" aria-hidden="true"><use href="#i-toi"/></svg></a>
-<% nhom.forEach(([t, ds]) => { %><section class="the"><h2><%= t %></h2><nav class="khac-o" aria-label="<%= t %>"><% ds.forEach(([u, ten, , i]) => { %><a href="<%= G + u %>"><i><%- include('_bt', { ten: i }) %></i><%= ten %></a><% }) %></nav></section><% }) %>
-<section class="the"><h2>Giao diện</h2><%- include('_chon-nen') %></section>
-<form action="<%= G %>/dang-xuat" method="post"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="nut nguy to" type="submit">Đăng xuất</button></form></div>
+<%# Trang Khác trên điện thoại: xếp nhóm như app KiotViet, 2 cột, biểu tượng nhỏ cạnh chữ; mục nào chưa xếp nhóm thì dồn vào nhóm cuối %>
+<% const con = nhom.flatMap(([, ds]) => ds); const TEN = { '/hang-hoa': 'Hàng hóa', '/kiem-kho': 'Kiểm kho', '/hoi': 'Hỏi số liệu' };
+const NHOM = [['Giao dịch', ['/ban-hang', '/don-hang', '/don-hang?loc=chua-giao', '/tra-hang', '/so-quy', '/bao-gia', '/tao-set']], ['Hàng hóa', ['/hang-hoa', '/hang-hoa?loai=mon', '/nhap-hang', '/kiem-hang', '/kiem-kho', '/dong-hop', '/xuat-khac', '/han-dung', '/can-mua']], ['Đối tác', ['/khach-hang', '/nha-cung-cap']], ['Báo cáo và thuế', ['/bao-cao', '/hoa-don-vat']]]
+  .map(([t, us]) => [t, us.map((u) => { const i = con.findIndex(([x]) => x === u); return i < 0 ? null : con.splice(i, 1)[0]; }).filter(Boolean)]);
+NHOM.at(-1)[1].push(...con); const dong = (u, i, t) => { %><a href="<%= G + u %>"><svg class="ic" aria-hidden="true"><use href="#i-<%= i %>"/></svg><span><%= t %></span><svg class="ic toi" aria-hidden="true"><use href="#i-toi"/></svg></a><% }; %>
+<div class="khac"><h1 class="an-chu">Khác</h1>
+<a class="khac-toi" href="<%= G %>/cai-dat"><i class="nguoi-dt" aria-hidden="true"><svg class="ic"><use href="#d-nguoi"/></svg></i><span><b><%= user.ten %></b><small><%= s.shop_name %></small></span><svg class="ic toi" aria-hidden="true"><use href="#i-toi"/></svg></a>
+<% NHOM.filter(([, ds]) => ds.length).forEach(([t, ds]) => { %><section class="the"><h2><%= t %></h2><nav class="khac-o" aria-label="<%= t %>"><% ds.forEach(([u, ten, , i]) => { %><a href="<%= G + u %>"><%- include('_bt', { ten: i }) %><%= TEN[u] || ten %></a><% }) %></nav></section><% }) %>
+<section class="the khac-cd"><h2>Cài đặt chung</h2><% dong('/cai-dat', 'settings', duoc('chu') ? 'Cài đặt' : 'Tài khoản'); dong('/thong-bao', 'chuong', 'Thông báo'); %><form action="<%= G %>/dang-xuat" method="post"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button type="submit"><svg class="ic" aria-hidden="true"><use href="#i-logout"/></svg><span>Đăng xuất</span></button></form></section></div>

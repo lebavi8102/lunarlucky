@@ -1,8 +1,9 @@
 <%- include('_dau', { bodyClass: 'pos' }) %>
 <form class="quay" action="<%= G %>/ban-hang" method="post" data-ban data-xong="<%= xong ? tab : '' %>" novalidate>
   <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="data">
-  <header class="quay-top"><button type="button" class="dt bh-lui" data-buoc-lui><svg class="ic" aria-hidden="true"><use href="#i-lui"/></svg>Chọn thêm hàng</button>
+  <header class="quay-top"><b class="dt bh-ten">Bán hàng</b><button class="dt bh-mo" type="button" data-mo-hd aria-haspopup="dialog" aria-label="Hóa đơn đang mở"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg><i data-so-hd hidden></i></button><button type="button" class="dt bh-lui" data-buoc-lui><svg class="ic" aria-hidden="true"><use href="#i-lui"/></svg>Chọn thêm hàng</button>
     <div class="tim o-tim"><svg class="ic"><use href="#i-search"/></svg><input type="search" data-tim placeholder="Tìm hàng hóa (F3)" aria-label="Tìm hàng hóa" autocomplete="off"><div class="goi" data-goi hidden></div></div>
+    <button class="dt bh-them" type="button" data-khac-dt aria-label="Thêm hàng khác"><svg class="ic"><use href="#i-them"/></svg></button><div class="dt bh-dong"><button type="button" data-toi-khach><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg><span data-ten-khach>Khách lẻ</span></button><button type="button" data-mo-gia aria-haspopup="dialog"><svg class="ic" aria-hidden="true"><use href="#i-gia"/></svg><span data-ten-gia></span></button></div>
     <div class="tabs" data-tabs></div>
     <a class="an-dt" href="<%= G %>/don-hang" aria-label="Xem hóa đơn"><svg class="ic"><use href="#i-file"/></svg></a><a class="an-dt" href="<%= G %>/" aria-label="Về trang quản lý"><svg class="ic"><use href="#i-menu"/></svg></a>
   </header>

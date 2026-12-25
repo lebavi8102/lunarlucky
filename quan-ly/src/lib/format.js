@@ -47,6 +47,12 @@ function ymd(s) {
   return `${d}/${m}/${y}`;
 }
 
+/** Đầu nhóm ngày trong danh sách: "Hôm nay 24/12/2026", "Thứ Hai, 14/12/2026" */
+const thuFmt = new Intl.DateTimeFormat('vi-VN', { weekday: 'long', timeZone: 'Asia/Ho_Chi_Minh' });
+const tenNgay = (v) => { const d = toDate(v); if (!d) return ''; const s = date(d); return s === date(Date.now()) ? `Hôm nay ${s}` : s === date(Date.now() - 86400000) ? `Hôm qua ${s}` : `${thuFmt.format(d)}, ${s}`; };
+/** "24/12/2026 20:15" */
+const ngayGio = (v) => { const d = toDate(v); return d ? `${date(d)} ${new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Ho_Chi_Minh' }).format(d)}` : ''; };
+
 /** Nhãn lô "2027-01-25~Xanh" -> "Xanh, hạn 25/01/2027" */
 const nhanLo = (s) => { const [d, mau] = String(s || '').split('~'); return [mau, d && `${mau ? 'hạn' : 'Hạn'} ${ymd(d)}`].filter(Boolean).join(', '); };
 
@@ -107,7 +113,7 @@ function normalizePhone(p) {
   return String(p || '').replace(/[^\d+]/g, '');
 }
 
-module.exports = { maSo, maTam,
+module.exports = { maSo, maTam, tenNgay, ngayGio,
   SLOTS, slotLabel, deliveryWhen, SOURCES, sourceLabel,
   money, toDate, date, dateTime, longDate, ymd, nhanLo, todayVN, slugify, lines, parseJson, truncate,
   normalizePhone,
