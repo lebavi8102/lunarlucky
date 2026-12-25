@@ -57,6 +57,7 @@ app.use(async (req, res, next) => {
   if (req.path === '/ban') return res.set('Cache-Control', 'no-store').status(ban ? 200 : 401).json({ ban });
   const san = !!req.get('x-san'); const flash = san ? null : req.session.flash || null; // tải sẵn thì không lấy mất câu báo của trang thật
   res.locals.ban = ban && !flash && GIU.test(req.path) && !req.query.xuat && !req.query.xong ? ban : ''; if (res.locals.ban) res.set('X-Ban', ban);
+  res.locals.theoBan = ban && !req.query.xuat && !req.query.xong ? ban : ''; res.locals.coSo = GIU.test(req.path); // để trang đang mở tự biết khi có số mới, bản mới (js/nhanh.js)
   res.locals.chuaXem = req.user && req.method === 'GET' ? await require('./lib/thong-bao').dem(req.user) : 0;
   res.locals.coMay = req.session.may ? 1 : '';
   Object.assign(res.locals, {

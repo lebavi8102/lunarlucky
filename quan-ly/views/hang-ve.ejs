@@ -1,7 +1,7 @@
 <%# Hàng mới về: chỉ ghi món và số lượng, không có giá. Hai lớp .kh dùng chung với trang Kiểm hàng %>
 <%- include('_dau', { dauRieng: 1 }) %>
 <div class="dt dt-dau dt-tron"><% if (coKho) { %><a class="dt-nut" href="<%= G %>/nhap-hang" aria-label="Quay lại"><svg class="ic"><use href="#i-lui"/></svg></a><% } %><b>Hàng mới về</b></div>
-<div class="kh" data-hang-ve data-csrf="<%= csrfToken %>">
+<div class="kh" data-tu-giu data-hang-ve data-csrf="<%= csrfToken %>">
 <div class="kh-dau an-dt"><h1>Hàng mới về</h1><button class="nut xam" type="button" data-mon-moi>+ Món mới</button></div>
 <div class="kh-loc"><div class="o-tim"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><input type="search" data-tim placeholder="Tìm món vừa về" aria-label="Tìm món vừa về" autocomplete="off"></div></div>
 <p class="flash error" role="alert" data-loi-trang hidden></p>
