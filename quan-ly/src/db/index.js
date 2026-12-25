@@ -24,6 +24,6 @@ const db = knex({
 });
 
 db.isMysql = config.db.client === 'mysql2';
-db.nho = process.env.NHO_SO_LIEU === 'tat' ? { ban: () => '', trong: (f) => f() } : require('./nho')(db);
+db.nho = process.env.NHO_SO_LIEU === 'tat' ? { ban: () => '', trong: (f) => f(), doi() {} } : require('./nho')(db);
 
 module.exports = db;

@@ -5,7 +5,7 @@ const THEM = { nha: ['von', 'quy', 'ncc'], ketoan: ['von', 'phieu'] }; // chủ 
 const PHU = Object.keys(VAI).filter((v) => v !== 'chu'); // các vai chủ được cấp cho người khác
 const DAU = { nvkho: '/kiem-hang' }; // vai không có Tổng quan thì mở phần mềm là vào thẳng trang này
 
-// chung: tổng quan, thông báo, hỏi số liệu · dem: đếm số lượng, chụp ảnh hàng · ban: bán, sửa đơn · don: xem đơn, khách · thu: thu tiền khách · kho: hàng hóa, nhập, kiểm, đóng · phieu: xem phiếu nhập · quy: sổ quỹ · ncc: nhà cung cấp · von: giá vốn, lãi, báo cáo
+// chung: tổng quan, thông báo, hỏi số liệu · dem: đếm số lượng, chụp ảnh, thêm món chưa có tên (không thấy giá, không đổi tên) · ban: bán, sửa đơn · don: xem đơn, khách · thu: thu tiền khách · kho: hàng hóa, nhập, kiểm, đóng · phieu: xem phiếu nhập · quy: sổ quỹ · ncc: nhà cung cấp · von: giá vốn, lãi, báo cáo
 const DUONG = [
   ['GET', /^\/$/, 'chung'], ['GET', /^\/media\/\d+$/, 'moi'], ['GET', /^\/khac$/, 'chung'], ['*', /^\/thong-bao(\/(moi|may|tat|thu|loai))?$/, 'chung'], ['GET', /^\/cai-dat$/, 'moi'], ['POST', /^\/cai-dat\/mat-khau$/, 'moi'],
   ['*', /^\/hoi$/, 'chung'], // từng câu xét quyền riêng trong lib/hoi.js
@@ -17,7 +17,7 @@ const DUONG = [
   ['POST', /^\/don-hang\/\d+\/(trang-thai|sua|dieu-chinh)$/, 'ban'], ['POST', /^\/khach-hang(\/[^/]+\/(sua|xoa))?$/, 'ban'],
   ['*', /^\/tra-hang\/tao$/, 'ban'], ['GET', /^\/tra-hang(\/\d+)?$/, 'don'], ['POST', /^\/tra-hang(\/\d+\/huy)?$/, 'ban'],
   ['GET', /^\/nhap-hang\/PN[^/]*$/, 'phieu'],
-  ['*', /^\/kiem-hang(\/(ds|mon\/\d+))?$/, 'dem'], ['POST', /^\/kiem-hang\/mon$/, 'kho'], // thêm món mới thì phải có quyền kho
+  ['*', /^\/kiem-hang(\/(ds|mon(\/\d+)?))?$/, 'dem'],
   ['*', /^\/(hang-hoa|nhap-hang|kiem-kho|xuat-khac|dong-hop)(\/|$)/, 'kho'], ['GET', /^\/(can-mua|han-dung)$/, 'kho'],
   ['*', /^\/nha-cung-cap(\/|$)/, 'ncc'], ['*', /^\/hoa-don-vat(\/|$)/, 'ncc'], ['*', /^\/so-quy(\/|$)/, 'quy'], ['GET', /^\/bao-cao$/, 'von'],
 ];

@@ -24,10 +24,12 @@ async function danhSach(coVon, chiDem = false) {
     coVon ? lo.gia() : null, coVon ? db('kho_so').where({ loai: 'nhap' }).whereNotNull('gia_nhap').distinct('product_id').pluck('product_id') : [], coVon ? dh.congThuc() : new Map(),
   ]);
   const con = new Map(ton.map((r) => [r.product_id, Number(r.n)])); const daHuy = new Set(huy); const roi = new Set(dem.filter((r) => !daHuy.has(r.phieu)).map((r) => r.product_id)); const theoPhieu = new Set(coNhap);
+  const g0 = (p) => (!coVon ? null : p.loai === 'mon' ? gia.moi(p.id) : ct.has(p.id) ? dh.tamTinh(ct.get(p.id), gia) : p.cost_price_si ?? p.cost_price); // giá để nhân ra tiền hàng
   return ds.filter((p) => p.is_active || con.get(p.id)).map((p) => {
     const mon = p.loai === 'mon'; const cuaMon = lots.filter((l) => l.id === p.id); const g = !coVon ? null : mon ? gia.moi(p.id) : p.cost_price;
     const so = !roi.has(p.id) ? null : mon ? (cuaMon.length ? cuaMon.map((l) => ({ han: l.han, sl: l.ton })) : [{ han: null, sl: 0 }]) : [{ han: null, sl: con.get(p.id) || 0 }];
-    return { id: p.id, ma: p.sku || '', ten: p.name, mon, dvt: p.don_vi || (mon ? '' : 'hộp'), nhom: p.nhom || '', anh: p.image_id, ...(chiDem ? { khoaAnh: !mon && !!p.image_id } : { gia: p.price || null }), dem: so, han: cuaMon.filter((l) => l.han).map((l) => l.han), ...(coVon ? { giaNhap: g == null ? null : Math.round(g), khoaVon: mon ? theoPhieu.has(p.id) : ct.has(p.id) } : {}) };
+    const tien = !g0(p) || !so ? null : Math.round(mon ? cuaMon.reduce((t, l) => t + l.ton * (gia.lo(p.id, l.han) || 0), 0) : (con.get(p.id) || 0) * g0(p));
+    return { id: p.id, ma: p.sku || '', ten: p.name, mon, dvt: p.don_vi || (mon ? '' : 'hộp'), nhom: p.nhom || '', anh: p.image_id, ...(chiDem ? { khoaAnh: !mon && !!p.image_id } : { gia: p.price || null }), dem: so, han: cuaMon.filter((l) => l.han).map((l) => l.han), ...(coVon ? { giaNhap: g == null ? null : Math.round(g), khoaVon: mon ? theoPhieu.has(p.id) : ct.has(p.id), tien } : {}) };
   });
 }
 
@@ -85,9 +87,9 @@ const luuMon = (id, b, by, coVon, chiDem = false) => bay(async () => {
   return { id: p0.id };
 });
 
-/** Món chưa có tên trong phần mềm: thêm và ghi luôn một lần, mã tự đặt. */
-const themMon = (b, by, coVon) => bay(async () => {
-  if (!slugify(b.ten)) nem('Ghi tên món.'); const x = soat(b, true, coVon); let k = null; if (x.ds) { await kho.dongBoDon(); k = await phieuNgay(by); }
+/** Món chưa có tên trong phần mềm: thêm và ghi luôn một lần, mã tự đặt. chiDem: không ghi giá, để người có quyền điền sau. */
+const themMon = (b, by, coVon, chiDem = false) => bay(async () => {
+  if (!slugify(b.ten)) nem('Ghi tên món.'); const x = soat(chiDem ? { ...('ds' in b && { ds: b.ds }), anh: b.anh } : b, true, coVon && !chiDem); let k = null; if (x.ds) { await kho.dongBoDon(); k = await phieuNgay(by); }
   return db.transaction(async (trx) => {
     const dsPhieu = k && await khoaPhieu(trx, k); const co = await trungTen(trx, b.ten); if (co) nem(`Đã có "${co.name}" trong danh sách. Tìm tên đó rồi ghi vào.`);
     const r = await hang.luu(null, { name: b.ten, loai: 'mon', don_vi: b.dvt, nhom: b.nhom, price: x.gia, cost_price: x.giaNhap }, trx); if (r.error) nem(r.error);

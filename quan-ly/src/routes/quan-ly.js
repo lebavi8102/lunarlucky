@@ -309,6 +309,11 @@ router.post('/so-quy/lay-bot', async (req, res) => {
   bao(req, r.error ? 'error' : 'success', r.error || (r.moi || r.sua || r.xoa ? `Từ bot Telegram: ${[r.moi && `${r.moi} khoản mới`, r.sua && `${r.sua} khoản sửa`, r.xoa && `${r.xoa} khoản xóa`].filter(Boolean).join(', ')}.` : 'Bot chưa có khoản nào mới.'));
   res.redirect(`${G}/so-quy`);
 });
+router.post('/so-quy/nhap-da-dem', async (req, res) => {
+  const ids = String(req.body.ids || '').split(',').map(Number); const bo = req.body.bo === '1'; const r = await quy.datDaDem(ids, !bo);
+  bao(req, r.error ? 'error' : 'success', r.error || (bo ? 'Khoản này lại chờ lập phiếu nhập.' : `Đã ghi: hàng của ${r.n} khoản này có trong kho rồi, không cần lập phiếu nhập.`));
+  res.redirect(`${G}/so-quy${req.body.ve === '1' && Number.isInteger(ids[0]) ? `/${ids[0]}` : ''}`);
+});
 router.post('/so-quy/so-du', async (req, res) => {
   const cash = so(req.body.cash); const bank = so(req.body.bank); const ngay = req.body.ngay;
   const loi = !Number.isInteger(cash) || !Number.isInteger(bank) ? 'Số dư không hợp lệ.' : !laNgay(ngay) || ngay > todayVN() ? 'Chọn ngày hợp lệ, không ở tương lai.' : '';
@@ -338,8 +343,8 @@ router.post('/so-quy/:id/nguoi-chi', async (req, res) => {
 router.get('/so-quy/:id', async (req, res, next) => {
   const x = Number(req.params.id) ? await db('expenses').where({ id: Number(req.params.id) }).first() : null;
   if (!x) return next();
-  const { loai } = x; const vao = !!quy.THU[loai]; const ma = `${vao ? 'PT' : 'PC'}${quy.so6(x.id)}`;
-  res.render('phieu-thu-chi', { ...(quy.suaDuoc(x) ? { sua: true, homNay: todayVN(), nhomThu: NHOM_THU, nhomChi: NHOM_CHI, tenNguoi: await tenNguoi() } : { sua: false }), nguoiChi: quy.nguoiChi(x), title: `Phiếu ${ma}`, khoa: !!x.web_id && await botChi.daNoi(), taiKhoan: quy.tenQuy({ quy: x.method, ngoai: quy.ngoai(x) }), x, vao, ma, ten: ['chi_phi', 'nop_thue'].includes(loai) || x.web_id ? x.category : quy.THU[loai] || quy.CHI[loai] || x.category });
+  const { loai } = x; const vao = !!quy.THU[loai]; const ma = `${vao ? 'PT' : 'PC'}${quy.so6(x.id)}`; const dem = await quy.daDem();
+  res.render('phieu-thu-chi', { ...(quy.suaDuoc(x) ? { sua: true, homNay: todayVN(), nhomThu: NHOM_THU, nhomChi: NHOM_CHI, tenNguoi: await tenNguoi() } : { sua: false }), nguoiChi: quy.nguoiChi(x), title: `Phiếu ${ma}`, khoa: !!x.web_id && await botChi.daNoi(), taiKhoan: quy.tenQuy({ quy: x.method, ngoai: quy.ngoai(x, dem) }), daDem: dem.has(Number(x.web_id)), x, vao, ma, ten: ['chi_phi', 'nop_thue'].includes(loai) || x.web_id ? x.category : quy.THU[loai] || quy.CHI[loai] || x.category });
 });
 router.post('/so-quy/:id/sua', async (req, res) => {
   const id = Number(req.params.id) || 0; const r = await quy.sua(id, oPhieu(req.body), req.user.ten);

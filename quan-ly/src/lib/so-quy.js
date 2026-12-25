@@ -4,7 +4,7 @@
  *   Chi = expenses (chi phí, trả nhà cung cấp, thuế, rút tiền) + tiền trả lại khách khi trả hàng
  * Đơn đã hoàn tiền: thu rồi trả = 0 nên bỏ qua.
  * Khoản bot Telegram ghi (web_id) có 2 loại chỉ hiện chứ không cộng vào quỹ (ngoai): nhập hàng (tiền hàng tính theo phiếu nhập và lần trả nhà cung cấp ở đây)
- * và chi bằng tiền riêng. Tiền riêng thì công ty nợ lại người đó (nguoi_ung), trả lại bằng khoản hoan_ung: trừ quỹ, không phải chi phí mới.
+ * và chi bằng tiền riêng. Hàng cũ vào kho bằng cách đếm thì không có phiếu nhập: đánh dấu đã đếm (nhap_da_dem) là khoản đó tính vào quỹ như thường. Tiền riêng thì công ty nợ lại người đó (nguoi_ung), trả lại bằng khoản hoan_ung: trừ quỹ, không phải chi phí mới.
  */
 const db = require('../db');
 const tt = require('./thu-tien');
@@ -17,7 +17,15 @@ const tb = require('./thong-bao');
 const THU = { thu_khac: 'Thu khác', gop_von: 'Góp vốn' };
 const CHI = { chi_phi: 'Chi phí', nhap_hang: 'Chi tiền trả NCC', nop_thue: 'Nộp thuế', rut_tien: 'Rút tiền', hoan_ung: 'Trả lại tiền ứng' };
 const TEN_QUY = { cash: 'Tiền mặt', bank: 'Ngân hàng', rieng: 'Tiền riêng, không trừ quỹ' };
-const ngoai = (x) => x.method === 'rieng' || (!!x.web_id && x.loai === 'nhap_hang');
+const daDem = async () => new Set(((await settings.all()).nhap_da_dem || '').split(',').filter(Boolean).map(Number));
+const choPhieu = (x, dem) => !!x.web_id && x.loai === 'nhap_hang' && !dem.has(Number(x.web_id)); // hàng chưa vào kho: còn chờ phiếu nhập
+const ngoai = (x, dem) => x.method === 'rieng' || choPhieu(x, dem);
+/** co: hàng của các khoản này đã đếm vào kho; false: bỏ dấu, lại chờ phiếu nhập. */
+async function datDaDem(ids, co) {
+  const bot = db('expenses').whereNotNull('web_id').where({ loai: 'nhap_hang' }); const chon = await bot.clone().whereIn('id', ids.filter((n) => Number.isInteger(n) && n > 0)).pluck('web_id'); if (!chon.length) return { error: 'Không tìm thấy khoản này.' };
+  const s = await daDem(); for (const w of chon) if (co) s.add(Number(w)); else s.delete(Number(w));
+  const con = new Set((await bot.clone().pluck('web_id')).map(Number)); await settings.save({ nhap_da_dem: [...s].filter((w) => con.has(w)).join(',') }); return { n: chon.length };
+}
 const tenQuy = (x) => (x.ngoai && x.quy !== 'rieng' ? 'Chưa tính vào quỹ' : TEN_QUY[x.quy]);
 const CAN_NGUOI = ['chi_phi', 'nop_thue', 'nhap_hang']; // khoản phải biết ai bỏ tiền
 const doiDuoc = (x) => !THU[x.loai] && x.loai !== 'hoan_ung' && !x.ncc_id; // trả nhà cung cấp: người bỏ tiền ghi ở khoản của bot, ghi 2 nơi là nợ 2 lần
@@ -32,9 +40,9 @@ async function docAi(ai, moi) {
 const so6 = (n) => String(n).padStart(6, '0');
 
 async function tatCa() {
-  const [orders, thu, tra, chi] = await Promise.all([
+  const [orders, thu, tra, chi, dem] = await Promise.all([
     db('orders').select('id', 'code', 'customer_name', 'total', 'status', 'payment_status', 'payment_method', 'deposit_amount', 'paid_at', 'deposit_paid_at', 'created_at'),
-    db('thu_tien'), db('tra_hang').where({ da_huy: false }), db('expenses'),
+    db('thu_tien'), db('tra_hang').where({ da_huy: false }), db('expenses'), daDem(),
   ]);
   const gom = (ds) => { const m = new Map(); for (const x of ds) m.set(x.order_id, [...(m.get(x.order_id) || []), x]); return m; };
   const thuCua = gom(thu); const traCua = gom(tra);
@@ -57,7 +65,7 @@ async function tatCa() {
   }
   for (const x of chi) {
     const { loai } = x; const vao = !!THU[loai];
-    out.push({ ma: `${vao ? 'PT' : 'PC'}${so6(x.id)}`, ngay: x.spent_on, loai: loai === 'chi_phi' || loai === 'nop_thue' ? x.category : x.web_id && loai === 'nhap_hang' ? 'Nhập hàng' : THU[loai] || CHI[loai] || x.category, nguoi: x.nguoi || '', tien: (vao ? 1 : -1) * Number(x.amount), quy: x.method, note: x.note, luc: x.created_at, href: `/so-quy/${x.id}`, bot: !!x.web_id, id: x.id, chi: nguoiChi(x), doi: doiDuoc(x), nhom: ['chi_phi', 'nop_thue'].includes(loai) ? `${loai}|${x.category}` : loai, ngoai: ngoai(x), ung: x.nguoi_ung, nhap: !!x.web_id && loai === 'nhap_hang' });
+    out.push({ ma: `${vao ? 'PT' : 'PC'}${so6(x.id)}`, ngay: x.spent_on, loai: loai === 'chi_phi' || loai === 'nop_thue' ? x.category : x.web_id && loai === 'nhap_hang' ? 'Nhập hàng' : THU[loai] || CHI[loai] || x.category, nguoi: x.nguoi || '', tien: (vao ? 1 : -1) * Number(x.amount), quy: x.method, note: x.note, luc: x.created_at, href: `/so-quy/${x.id}`, bot: !!x.web_id, id: x.id, chi: nguoiChi(x), doi: doiDuoc(x), nhom: ['chi_phi', 'nop_thue'].includes(loai) ? `${loai}|${x.category}` : loai, ngoai: ngoai(x, dem), ung: x.nguoi_ung, nhap: choPhieu(x, dem) });
   }
   return out;
 }
@@ -139,4 +147,4 @@ async function noUng() {
   return [...m.values()].sort((a, b) => b.con - a.con);
 }
 
-module.exports = { suaDuoc, sua, noUng, datNguoi, traUng, nguoiChi, doiDuoc, THU, CHI, tatCa, soQuy, lap, so6, tenQuy, ngoai };
+module.exports = { suaDuoc, sua, noUng, datNguoi, traUng, nguoiChi, doiDuoc, THU, CHI, tatCa, soQuy, lap, so6, tenQuy, ngoai, daDem, datDaDem };

@@ -10,6 +10,7 @@ const DEFAULTS = {
   vat_gmail: '', vat_moc: '', vat_lan_cuoi: '0', vat_loi: '', vat_dung: '0', // Gmail nhận hóa đơn VAT; vat_dung: Gmail từ chối mật khẩu nên thôi tự đọc
   ck_bin: '', ck_so: '', ck_ten: '', // tài khoản nhận tiền, để làm mã QR cho khách chuyển khoản
   nguoi_chi: '', // người hay bỏ tiền chi cho công ty, cách nhau dấu phẩy
+  nhap_da_dem: '', // khoản nhập hàng bot ghi mà hàng đã vào kho bằng cách đếm, không lập phiếu nhập (mã của bot, cách nhau dấu phẩy)
   bot_lan_cuoi: '0', bot_loi: '', bot_dung: '0', // chi phí từ bot Telegram; bot_dung: mã nối bị từ chối nên thôi tự lấy
 };
 let cache = null; let cacheAt = 0;
@@ -26,7 +27,7 @@ async function save(values) {
     if (!(key in DEFAULTS)) throw new Error(`Không có cài đặt ${key}`);
     await db('settings').insert({ key, value: v == null ? '' : String(v) }).onConflict('key').merge();
   }
-  cache = null;
+  cache = null; if (Object.keys(values).some((k) => !/_(lan_cuoi|loi|moc|dung)$/.test(k))) db.nho.doi(); // việc chạy ngầm chỉ ghi giờ và lỗi thì không bắt trang tải lại
 }
 /** Khóa bí mật (mat_...): để riêng, không có trong all(). null = xóa. */
 const mat = async (key) => (await db('settings').where({ key }).first('value'))?.value || '';

@@ -53,6 +53,7 @@ module.exports = (db) => {
     };
     return r;
   };
-  /** Số liệu đã đổi tới lần thứ mấy (không tính các bảng NGOAI): trang mở lại so với số này để biết còn mới không. */
-  return { trong: (f) => dangXem.run(true, f), ban: () => { let n = ghiHet; for (const [b, l] of ghiLuc) if (!NGOAI.has(b) && l > n) n = l; return `${batDau.toString(36)}-${n}`; } };
+  /** ban: số liệu đã đổi tới lần thứ mấy (không tính các bảng NGOAI): trang mở lại so với số này để biết còn mới không.
+   *  doi: người dùng vừa đổi cài đặt (số dư quỹ, mức sắp hết...) thì máy khác cũng phải xem lại, dù bảng settings nằm ngoài. */
+  return { trong: (f) => dangXem.run(true, f), ban: () => { let n = ghiHet; for (const [b, l] of ghiLuc) if (!NGOAI.has(b) && l > n) n = l; return `${batDau.toString(36)}-${n}`; }, doi: () => bo('cai-dat') };
 };

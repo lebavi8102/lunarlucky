@@ -13,8 +13,8 @@ const doc = (b) => {
 const von = (req) => duoc(req.user, 'von'); const chiDem = (req) => !duoc(req.user, 'kho'); const ds = (req) => kh.danhSach(von(req), chiDem(req));
 const tra = async (req, res, r) => { if (r.error) return res.status(422).json(r); return res.json({ mon: (await ds(req)).find((h) => h.id === r.id) || null }); };
 
-router.get('/kiem-hang', async (req, res) => { const hang = await ds(req); res.render('kiem-hang', { title: 'Kiểm hàng', nhom: [...new Set(hang.filter((h) => h.mon && h.nhom).map((h) => h.nhom))].sort((a, b) => a.localeCompare(b, 'vi')), du: { nay: todayVN(), hang } }); });
+router.get('/kiem-hang', async (req, res) => { const hang = await ds(req); res.render('kiem-hang', { title: 'Kiểm hàng', nhom: [...new Set(hang.filter((h) => h.mon && h.nhom).map((h) => h.nhom))].sort((a, b) => a.localeCompare(b, 'vi')), du: { nay: todayVN(), hang, chiDem: chiDem(req) } }); });
 router.get('/kiem-hang/ds', async (req, res) => res.json(await ds(req)));
-router.post('/kiem-hang/mon', async (req, res) => tra(req, res, await kh.themMon({ ...doc(req.body), ten: req.body.ten, dvt: req.body.dvt, nhom: req.body.nhom }, req.user.ten, von(req))));
+router.post('/kiem-hang/mon', async (req, res) => tra(req, res, await kh.themMon({ ...doc(req.body), ten: req.body.ten, dvt: req.body.dvt, nhom: req.body.nhom }, req.user.ten, von(req), chiDem(req))));
 router.post('/kiem-hang/mon/:sp', async (req, res) => tra(req, res, await kh.luuMon(req.params.sp, doc(req.body), req.user.ten, von(req), chiDem(req))));
 module.exports = router;
