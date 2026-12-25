@@ -14,8 +14,8 @@ const db = knex({
   useNullAsDefault: config.db.client !== 'mysql2',
   pool:
     config.db.client === 'mysql2'
-      ? // Trả kết nối rảnh sau 30s, trước khi MySQL tự đóng → không gặp lỗi "connection lost" khi ít khách
-        { min: 0, max: config.nhung ? 5 : 8, idleTimeoutMillis: 30000, acquireTimeoutMillis: 15000 }
+      ? // Giữ kết nối rảnh 10 phút để lần bấm sau khỏi nối lại (có keepAlive); MySQL tự đóng sau nhiều giờ nên không gặp "connection lost"
+        { min: 0, max: config.nhung ? 5 : 8, idleTimeoutMillis: 600000, acquireTimeoutMillis: 15000 }
       : { afterCreate: (conn, done) => { conn.pragma('foreign_keys = ON'); conn.pragma('journal_mode = WAL'); done(); } },
   migrations: {
     directory: path.join(__dirname, 'migrations'),
@@ -24,5 +24,6 @@ const db = knex({
 });
 
 db.isMysql = config.db.client === 'mysql2';
+db.nho = process.env.NHO_SO_LIEU === 'tat' ? { ban: () => '', trong: (f) => f() } : require('./nho')(db);
 
 module.exports = db;

@@ -36,11 +36,15 @@ app.use((req, res, next) => { res.set('X-Robots-Tag', 'noindex, nofollow'); next
 app.get('/robots.txt', (req, res) => res.type('text/plain').send('User-agent: *\nDisallow: /\n'));
 app.get('/favicon.ico', (req, res) => res.redirect(301, '/img/favicon.svg')); // trình duyệt tự xin: trả trước phần phiên, kẻo cookie mới đè lên phiên vừa đăng nhập
 app.get('/healthz', async (req, res) => { try { await db.raw('select 1'); res.type('text/plain').send('ok'); } catch { res.status(503).type('text/plain').send('db'); } });
-app.get('/sw.js', (req, res) => res.set('Cache-Control', 'no-cache').sendFile(path.join(__dirname, 'sw.js'))); // không để máy chủ trung gian giữ bản cũ
+// Trang được mở lại ngay từ máy khách: chỉ trang xem và lập phiếu, không có trang đếm hàng, cài đặt, bản in
+const GIU = /^\/(|khac|hang-hoa(\/\d+)?|ban-hang|tao-set|don-hang(\/\d+)?|khach-hang(\/[^/]+)?|so-quy|bao-cao|bao-gia|tra-hang|nhap-hang(\/tao)?|nha-cung-cap(\/\d+)?|dong-hop|can-mua|han-dung|kiem-kho)$/;
+const SW = fs.readFileSync(path.join(__dirname, 'sw.js'), 'utf8').replace('/*GIU*/', () => String(GIU));
+app.get('/sw.js', (req, res) => res.set('Cache-Control', 'no-cache').type('text/javascript').send(SW)); // không để máy chủ trung gian giữ bản cũ
 // Lúc web đổi bản, bản cũ có thể bị hỏi file của bản mới: đừng để máy khách giữ nhầm file cũ cả tháng
 app.use((req, res, next) => { if (req.query.v && req.query.v !== MA) res.set('Cache-Control', 'no-store'); next(); });
 app.use(express.static(tinh, { maxAge: config.isProd ? '30d' : 0 }));
 app.use(express.urlencoded({ extended: false, limit: '2mb' })); // ảnh mẫu hàng gửi kèm trong form
+app.use((req, res, next) => (req.method === 'GET' ? db.nho.trong(next) : next())); // xem trang thì dùng số đã nhớ, ghi thì luôn đọc thẳng database
 app.use(session({
   name: 'quanly.sid', secret: config.sessionSecret, store: new KnexStore(db), resave: false, saveUninitialized: false, rolling: true,
   cookie: { httpOnly: true, sameSite: 'lax', secure: config.isProd, maxAge: 14 * 86400000 },
@@ -49,17 +53,21 @@ app.use(session({
 app.use(async (req, res, next) => {
   const u = req.session.uid ? await db('users').where({ id: req.session.uid }).first() : null;
   req.user = u && u.phien === req.session.phien ? u : null;
+  const ban = req.user && req.method === 'GET' ? `${MA}-${fmt.todayVN()}-${req.user.id}-${db.nho.ban()}` : ''; // đổi số liệu, sang ngày mới, đổi bản phần mềm thì khác
+  if (req.path === '/ban') return res.set('Cache-Control', 'no-store').status(ban ? 200 : 401).json({ ban });
+  const san = !!req.get('x-san'); const flash = san ? null : req.session.flash || null; // tải sẵn thì không lấy mất câu báo của trang thật
+  res.locals.ban = ban && !flash && GIU.test(req.path) && !req.query.xuat && !req.query.xong ? ban : ''; if (res.locals.ban) res.set('X-Ban', ban);
   res.locals.chuaXem = req.user && req.method === 'GET' ? await require('./lib/thong-bao').dem(req.user) : 0;
   res.locals.coMay = req.session.may ? 1 : '';
   Object.assign(res.locals, {
     G: '', user: req.user, duoc: (viec) => duoc(req.user, viec), path: req.path, s: await require('./lib/settings').all(), fmt, money: fmt.money, ORDER_STATUS, PAYMENT_STATUS,
     asset: (p) => `${p}?v=${MA}`, vnd: (n) => new Intl.NumberFormat('en-US').format(Number(n) || 0),
     nhung: (x) => JSON.stringify(x).replace(/</g, '\\u003c'), // JSON nhúng trong trang: chặn "</script>" trong tên khách/hàng
-    flash: req.session.flash || null,
+    flash,
     voi: (o) => { const q = new URLSearchParams(Object.entries(req.query).filter(([k, v]) => typeof v === 'string' && !['xuat', 'trang', 'in'].includes(k))); for (const [k, v] of Object.entries(o)) if (v) q.set(k, v); else q.delete(k); return `${req.path}?${q}`; }, // đổi 1 mục, giữ các bộ lọc khác
     xuat: (kieu = '1') => { const q = new URLSearchParams(Object.entries(req.query).filter(([k, v]) => typeof v === 'string' && !['xuat', 'trang', 'in'].includes(k))); q.set('xuat', kieu); return `${req.path}?${q}`; }, // link "Xuất file" giữ nguyên bộ lọc
   });
-  delete req.session.flash;
+  if (flash) delete req.session.flash;
   if (req.user) res.set('Cache-Control', 'private, no-store');
   next();
 });

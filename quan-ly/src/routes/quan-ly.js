@@ -36,20 +36,25 @@ const KY_TQ = { 'hom-nay': 'Hôm nay', 'hom-qua': 'Hôm qua', '7-ngay': '7 ngày
 router.get('/khac', (req, res) => res.render('khac', { title: 'Khác' }));
 router.get('/', async (req, res) => {
   const today = todayVN(); const q = (viec) => duoc(req.user, viec); const kyXem = Object.hasOwn(KY_TQ, String(req.query.ky)) ? req.query.ky : 'thang-nay'; const kh = chonKy(kyXem, today);
-  const [nay, qua, thang] = q('von') ? await Promise.all([tt.baoCao(today, today), tt.baoCao(todayVN(-1), todayVN(-1)), tt.baoCao(kh.from, kh.to)]) : [null, null, null]; // thang = kỳ đang xem, mặc định tháng này
-  // So với đúng từng ấy ngày của tháng trước; ảnh cho 5 mẫu bán chạy
-  const [nam, th, ng] = today.split('-').map(Number); const dauTruoc = new Date(Date.UTC(nam, th - 2, 1)).toISOString().slice(0, 8); const cuoiTruoc = new Date(Date.UTC(nam, th - 1, 0)).getUTCDate();
-  const cungKy = q('von') && kyXem === 'thang-nay' ? (await tt.baoCao(`${dauTruoc}01`, `${dauTruoc}${String(Math.min(ng, cuoiTruoc)).padStart(2, '0')}`)).tong.doanhThu : 0;
+  // So với đúng từng ấy ngày của tháng trước
+  const [nam, th, ng] = today.split('-').map(Number); const dauTruoc = new Date(Date.UTC(nam, th - 2, 1)).toISOString().slice(0, 8); const cuoiTruoc = new Date(Date.UTC(nam, th - 1, 0)).getUTCDate(); const von = q('von');
+  // Các phần không dính nhau: hỏi cùng lúc cho nhanh. kho.bang() ghi khớp sổ kho nên xong trước rồi mới xem hạn dùng
+  const [nay, qua, thang, truoc, [mau, sapHet], khach, ncNo, chuaTra, canGiao, ganDay, vat] = await Promise.all([
+    von ? tt.baoCao(today, today) : null, von ? tt.baoCao(todayVN(-1), todayVN(-1)) : null, von ? tt.baoCao(kh.from, kh.to) : null, // thang = kỳ đang xem, mặc định tháng này
+    von && kyXem === 'thang-nay' ? tt.baoCao(`${dauTruoc}01`, `${dauTruoc}${String(Math.min(ng, cuoiTruoc)).padStart(2, '0')}`) : null,
+    q('kho') ? kho.bang().then(async (b) => [b, (await loHan()).filter((l) => l.muc !== 'con')]) : [[], []],
+    q('don') ? tt.khachHang() : [], q('ncc') && !q('kho') ? ncc.danhSach().then((ds) => ds.filter((n) => n.no > 0)) : [],
+    db('orders').modify(chuaTraDu).count({ n: '*' }).first().then((r) => Number(r.n)),
+    // Đơn phải giao tới hôm nay, quá hẹn đứng trước
+    db('orders').whereNotIn('status', ['completed', 'cancelled']).whereNotNull('delivery_date').where('delivery_date', '<=', today).orderBy('delivery_date').orderBy('id'),
+    db('orders').orderBy('id', 'desc').limit(30).then((ds) => ds.filter(tt.tinh).slice(0, 10)),
+    q('ncc') ? hdVat.tinhHinh() : null,
+  ]);
+  const cungKy = truoc ? truoc.tong.doanhThu : 0;
+  // Ảnh cho 5 mẫu bán chạy
   const anh = new Map(thang && thang.hang.length ? (await db('products').whereIn('name', [...thang.hang.slice(0, 5), ...[...thang.hang].sort((x, y) => y.qty - x.qty).slice(0, 5)].map((h) => h.ten)).select('id', 'name', 'image_id')).map((p) => [p.name, p]) : []);
-  const mau = q('kho') ? await kho.bang() : []; const sapHet = q('kho') ? (await loHan()).filter((l) => l.muc !== 'con') : [];
-  const khach = q('don') ? await tt.khachHang() : []; const ncNo = q('ncc') && !q('kho') ? (await ncc.danhSach()).filter((n) => n.no > 0) : [];
-  const chuaTra = Number((await db('orders').modify(chuaTraDu).count({ n: '*' }).first()).n);
-  // Đơn phải giao tới hôm nay, quá hẹn đứng trước
-  const canGiao = await db('orders').whereNotIn('status', ['completed', 'cancelled']).whereNotNull('delivery_date').where('delivery_date', '<=', today).orderBy('delivery_date').orderBy('id');
-  const ganDay = (await db('orders').orderBy('id', 'desc').limit(30)).filter(tt.tinh).slice(0, 10);
   const canDong = mau.filter((h) => h.thieu && h.coCT); const no = khach.reduce((t, k) => t + k.no, 0);
   const soDong = canDong.reduce((t, h) => t + h.thieu, 0);
-  const vat = q('ncc') ? await hdVat.tinhHinh() : null;
   const viec = [
     ['ban', '/ban-hang', 'bag', 'Bán hàng', 'Tạo đơn mới'],
     ['kho', '/nhap-hang/tao', 'truck', 'Nhập hàng', 'Ghi hàng mới về'],

@@ -22,8 +22,8 @@
   let r = 7; const n = () => (r = (r * 16807) % 2147483647) / 2147483647;
   $$('[data-sao] g').forEach((g, i) => { for (let k = 0; k < [46, 34, 12][i]; k++) g.append(SVG('circle', { cx: `${(n() * 100).toFixed(1)}%`, cy: `${(n() * 100).toFixed(1)}%`, r: (0.6 + n() * 1.1).toFixed(1) })); });
 
-  // Số chạy lên lúc mở trang
-  $$('[data-dem]').forEach((e) => {
+  // Số chạy lên lúc mở trang; điện thoại hiện luôn số cho nhanh
+  if (!matchMedia('(max-width: 900px)').matches) $$('[data-dem]').forEach((e) => {
     const chu = e.textContent; const to = Number(chu.replace(/[^\d-]/g, '')); if (!DONG() || !to) return; const t0 = performance.now(); let xong = false;
     const b = (t) => { if (xong) return; const p = Math.min(1, Math.max(0, (t - t0) / 900)); e.textContent = v(Math.round(to * (1 - (1 - p) ** 4))); if (p < 1) requestAnimationFrame(b); else e.textContent = chu; }; b(t0);
     setTimeout(() => { xong = true; e.textContent = chu; }, 1200);

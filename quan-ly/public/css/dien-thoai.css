@@ -36,3 +36,12 @@ dialog:is(.tam, .kh-to):focus { outline: none; }
 }
 @media (max-width: 350px) { .day > * { font-size: 10px; letter-spacing: -.03em; } .khac-o { grid-template-columns: 1fr; } }
 @media (max-width: 900px) { .dt-tron { margin: -12px -12px 12px; } .dt-ds .nhan.da-xong { background: var(--la-n); color: var(--la-c); } }
+
+/* Bấm là ăn ngay, không chờ xem có chạm hai lần để phóng to không */
+:is(a, button, summary, label, input, select, textarea) { touch-action: manipulation; }
+/* Mượt trên điện thoại: hình trang trí đứng yên (màu và hình giữ nguyên) để máy dồn sức cho cuộn và bấm; chỉ còn chuyển động khi người dùng thao tác */
+@media (max-width: 900px) {
+  main, .viec-lon > a, .tq > * > .the, .troi :is(i, g), .bieu *, .bt *, .bd .ve, .be-lon::before, .be-lon .noi, .tl-ai :is(.chop, .tay, .sao-dau), .tro-ly::before { animation: none !important; }
+  .troi i { will-change: auto; } .lg-vet, .vet, .quet, .bd :is(.nhip, .chay) { display: none; } .troi g { opacity: .55; }
+  .day > *, .khac-o a, .khac-toi, .dt-cong, .nut, .viec-lon > a, .tam a { -webkit-tap-highlight-color: transparent; } :is(.day > *, .khac-o a, .khac-toi, .dt-cong, .nut, .viec-lon > a, .tam a):active { opacity: .6; transition: none; }
+}
