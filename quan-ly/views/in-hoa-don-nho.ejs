@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title><%= h.ma %> <%= h.khach %></title>
+<style>body{font:13px/1.45 Arial,sans-serif;max-width:302px;margin:0 auto;padding:8px;color:#000}h1{font-size:18px;text-align:center;margin:0}p{margin:3px 0}.g{text-align:center}table{width:100%;border-collapse:collapse;margin:8px 0}td,th{padding:3px 0;border-bottom:1px dashed #777;text-align:left;vertical-align:top}.r{text-align:right;white-space:nowrap;padding-left:6px}.t td{border:0;padding:2px 0}.to b{font-size:16px}.qr{display:block;width:170px;height:170px;margin:4px auto}@page{margin:4mm}
+.thanh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:-8px -8px 12px;padding:8px;background:#f1f3f7}.thanh a{color:#0059c2;padding:10px 0}.thanh button{font:600 15px Arial,sans-serif;border:0;border-radius:8px;background:#0070f4;color:#fff;padding:11px 18px}@media print{.thanh{display:none}}</style>
+<script src="<%= asset('/js/bao-gia-in.js') %>" defer></script></head><body data-tu-in>
+<div class="thanh"><a href="<%= G %>/hoa-don/<%= h.id %>/in">Khổ A4</a><button type="button" data-in>In</button></div>
+<h1><%= h.shop.ten %></h1><p class="g"><%= h.shop.sdt %></p>
+<p class="g"><b><%= h.tieuDe %><%= h.huy ? ' (ĐÃ HỦY)' : '' %></b><br><%= h.ma %> · <%= h.ngay %></p>
+<p>Khách: <b><%= h.khach %></b> <%= h.dt %></p><% if (h.giao || h.dc) { %><p><%= [h.giao && `Giao ${h.giao}`, h.dc].filter(Boolean).join(': ') %></p><% } %>
+<table><tr><th>Hàng</th><th class="r">SL</th><th class="r">Tiền</th></tr><% h.hang.forEach((i) => { %><tr><td><%= i.ten %><br><%= vnd(i.gia) %></td><td class="r"><%= vnd(i.sl) %></td><td class="r"><%= vnd(i.tien) %></td></tr><% }) %></table>
+<table class="t"><% h.dong.forEach(([t, n]) => { %><tr><td><%= t %></td><td class="r"><%= vnd(n) %></td></tr><% }) %><tr class="to"><td><b>Tổng cộng</b></td><td class="r"><b><%= vnd(h.tong) %></b></td></tr><tr><td>Đã trả</td><td class="r"><%= vnd(h.daThu) %></td></tr><tr class="to"><td><b>Còn lại</b></td><td class="r"><b><%= vnd(h.conNo) %></b></td></tr></table>
+<% if (h.ck) { %><img class="qr" src="<%= G + h.ck.qr %>" alt=""><p class="g"><%= h.ck.nganHang %> <b><%= h.ck.so %></b><br><%= h.ck.ten %></p><% } %>
+<p class="g">Cảm ơn quý khách!</p></body></html>

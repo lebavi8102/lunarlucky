@@ -1,4 +1,4 @@
-const vnd = new Intl.NumberFormat('vi-VN');
+const vnd = new Intl.NumberFormat('en-US'); // cùng kiểu số với các bảng
 
 function money(n) {
   return `${vnd.format(Math.round(Number(n) || 0))}₫`;
@@ -52,6 +52,10 @@ function todayVN(offsetDays = 0) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(d);
 }
 
+/** Mã phiếu ngắn theo số thứ tự: PN000012. maTam: giữ chỗ tới khi có số thứ tự. */
+const maSo = (dau, id) => `${dau}${String(id).padStart(6, '0')}`;
+const maTam = () => `tam-${require('crypto').randomBytes(7).toString('hex')}`;
+
 function slugify(input) {
   return String(input || '')
     .normalize('NFD')
@@ -99,7 +103,7 @@ function normalizePhone(p) {
   return String(p || '').replace(/[^\d+]/g, '');
 }
 
-module.exports = {
+module.exports = { maSo, maTam,
   SLOTS, slotLabel, deliveryWhen, SOURCES, sourceLabel,
   money, toDate, date, dateTime, longDate, ymd, todayVN, slugify, lines, parseJson, truncate,
   normalizePhone,

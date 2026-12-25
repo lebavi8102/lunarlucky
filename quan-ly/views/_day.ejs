@@ -1,6 +1,6 @@
 <%# Thanh dưới trên điện thoại, 6 mục xếp như app KiotViet; ai không được phép mục nào thì không thấy mục đó %>
-<% { const coKho = duoc('kho'); const dang = (u) => (u === '/' ? path === '/' : path.startsWith(G + u)) ? 'aria-current="page"' : '';
+<% { const coKho = duoc('kho'); const o = (u) => (u === '/' ? path === '/' : path === G + u || path.startsWith(`${G}${u}/`)); const dang = (u) => (o(u) ? 'aria-current="page"' : '');
 const muc = [['/', 'Tổng quan', 'moi', 'chart'], ...(coKho ? [['/hang-hoa', 'Hàng hóa', 'kho', 'box']] : []), ['/ban-hang', 'Bán hàng', 'ban', 'bag'], ['/don-hang', 'Hóa đơn', 'don', 'file'], ...(coKho ? [] : [['/khach-hang', 'Khách', 'don', 'users'], ['/so-quy', 'Sổ quỹ', 'quy', 'wallet']])].filter(([, , q]) => duoc(q)); %>
 <nav class="day" aria-label="Menu điện thoại"><% muc.forEach(([u, t, , i]) => { %><a href="<%= G + u %>" <%- dang(u) %>><svg class="ic" aria-hidden="true"><use href="#i-<%= i %>"/></svg><%= t %></a><% }) %>
 <a href="<%= G %>/hoi" data-mo-tro-ly <%- dang('/hoi') %>><span class="day-ai" aria-hidden="true"><%- include('_robot', { ca: false }) %></span>Trợ lý</a>
-<a href="<%= G %>/khac" <%- dang('/khac') %>><svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg>Khác</a></nav><% } %>
+<a href="<%= G %>/khac" <%- muc.some(([u]) => o(u)) || o('/hoi') ? '' : 'aria-current="page"' %>><svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg>Khác</a></nav><% } %>

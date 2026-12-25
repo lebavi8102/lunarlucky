@@ -51,9 +51,9 @@ function docXml(buf) {
 }
 /** File người dùng chọn hoặc file kèm trong thư: .xml, hoặc .zip chứa .xml. */
 function docFile(buf) {
-  if (!Buffer.isBuffer(buf) || buf.length < 20) throw loi('Chưa chọn file.');
+  if (!Buffer.isBuffer(buf) || !buf.length) throw loi('Chưa chọn file.');
   if (buf.subarray(0, 5).toString('latin1') === '%PDF-') throw loi('Đây là file PDF, chỉ để xem. Cần file XML của hóa đơn, thường gửi kèm cùng thư.');
-  if (buf.readUInt32LE(0) !== 0x04034b50) return docXml(buf);
+  if (buf.length < 4 || buf.readUInt32LE(0) !== 0x04034b50) return docXml(buf);
   let zip; try { zip = moZip(buf); } catch { throw loi('File nén bị hỏng.'); }
   const ra = []; let sai = null;
   for (const t of zip.ten.filter((x) => /\.xml$/i.test(x) && !/(^|\/)(__MACOSX|\.)/.test(x)).slice(0, 50)) { try { ra.push(...docXml(zip.goc(t))); } catch (e) { sai = e.nguoiDung ? e : loi('File nén bị hỏng.'); } }

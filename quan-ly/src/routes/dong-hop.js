@@ -42,13 +42,13 @@ router.get('/dong-hop', async (req, res) => {
 });
 router.get('/dong-hop/tao', async (req, res) => {
   await kho.dongBoDon();
-  const [ct, hop, mon, lots, gia, them, nc] = await Promise.all([dh.congThuc(), db('products').where({ loai: 'hop' }).orderBy('name').select('id', 'name'), monMap(), lo.tonLo(), layGia(req), dh.hanToiThieu(), dh.nhuCau()]);
+  const [ct, hop, mon, lots, gia, them, nc] = await Promise.all([dh.congThuc(), db('products').where({ loai: 'hop' }).orderBy('name').select('id', 'name', 'image_id'), monMap(), lo.tonLo(), layGia(req), dh.hanToiThieu(), dh.nhuCau()]);
   const don = Number(req.query.don) ? await db('orders').where({ id: Number(req.query.don) }).first() : null; const sp = Number(req.query.sp) || null;
   const chon = sp && await dh.congThucDon(don && don.id, sp);
   if (req.query.sp && !chon) { bao(req, 'error', 'Mẫu này chưa có công thức.'); return res.redirect('/dong-hop'); }
   const x = sp && nc.can.find((c) => c.product_id === sp && c.order_id === (don ? don.id : null));
   res.render('dong-hop-tao', { title: 'Đóng hộp: tạo phiếu', ngay: x?.ngay || don?.delivery_date, don, sp, chon, sl: x ? x.can : '', hanTu: lo.congNgay(dh.ngayGiao(x ? x.ngay : don && don.delivery_date), them),
-    hop: hop.filter((h) => ct.has(h.id)),
+    hop: hop.filter((h) => ct.has(h.id)).map((h) => ({ ...h, can: nc.can.reduce((t, c) => t + (c.product_id === h.id ? c.can : 0), 0) })).sort((a, b) => b.can - a.can),
     du: { ct: chon ? { cong: duoc(req.user, 'von') ? chon.cong : 0, mon: chon.ds.map((m) => ({ ten: mon.get(m.id).name, dv: mon.get(m.id).don_vi || '', sl: m.sl, gia: gia.moi(m.id), lo: lots.filter((l) => l.id === m.id && l.ton > 0).map((l) => ({ han: l.han, ton: l.ton, gia: gia.lo(m.id, l.han) })) })) } : null } });
 });
 router.post('/dong-hop', async (req, res) => {

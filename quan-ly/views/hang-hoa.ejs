@@ -1,4 +1,4 @@
-<%- include('_dau') %>
+<%- include('_dau', { dauRieng: 1 }) %>
 <form id="loc" method="get" data-tu-gui></form>
 <div class="trang ds-trang hh<%= q ? ' mo-tim' : '' %>"><%- include('_dt-dau', { ten: title, lui: '', xepDt: true, tao: `/hang-hoa/moi${loai === 'mon' ? '?loai=mon' : ''}` }) %><%- include('_tam', { id: 'xep', ten: 'Sắp xếp', ds: [[voi({ xep: '' }), 'Tên A đến Z', !xep], ...Object.entries(XEP_HANG).map(([k, [t]]) => [voi({ xep: k }), t, xep === k])] }) %><% if (xep) { %><input form="loc" type="hidden" name="xep" value="<%= xep %>"><% } %>
 <h1><%= title %></h1>

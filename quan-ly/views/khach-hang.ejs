@@ -1,4 +1,4 @@
-<%- include('_dau') %>
+<%- include('_dau', { dauRieng: 1 }) %>
 <form id="loc" method="get" data-tu-gui></form>
 <div class="trang ds-trang<%= q ? ' mo-tim' : '' %>"><%- include('_dt-dau', { ten: 'Khách hàng', lui: '/', them: duoc('ban') && 'khach-moi' }) %><h1>Khách hàng</h1>
 <div class="thanh"><div class="o-tim"><svg class="ic"><use href="#i-search"/></svg><input form="loc" type="search" name="q" value="<%= q %>" placeholder="Theo tên, số điện thoại" aria-label="Tìm khách"></div><div><% if (duoc('ban')) { %><button class="nut" type="button" data-mo="khach-moi">+ Khách hàng</button><% } %><a class="nut xam" href="<%= xuat() %>">Xuất file</a></div></div>

@@ -1,5 +1,4 @@
 <%- include('_dau', { bodyClass: 'pos' }) %>
-<% if (xong) { %><div class="flash success" role="status">Đã lưu đơn <%= xong.code %>. <a href="<%= G %>/hoa-don/<%= xong.id %>/in" target="_blank" rel="noopener">In hóa đơn</a> · <a href="<%= G %>/don-hang/<%= xong.id %>">Xem đơn</a></div><% } %>
 <form class="quay" action="<%= G %>/ban-hang" method="post" data-ban data-xong="<%= xong ? tab : '' %>" novalidate>
   <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="data">
   <header class="quay-top"><button type="button" class="dt bh-lui" data-buoc-lui><svg class="ic" aria-hidden="true"><use href="#i-lui"/></svg>Chọn thêm hàng</button>
@@ -31,7 +30,7 @@
     <label class="dong"><span>Phí giao hàng</span><input class="so" data-f="ship" data-tien-o inputmode="numeric" placeholder="0"></label>
     <div class="dong can"><b>Khách cần trả</b><b class="xanh" data-can>0</b></div>
     <label class="dong"><b data-tra-ten>Khách thanh toán</b><input class="so" data-f="tra" data-tien-o inputmode="numeric" placeholder="0"></label>
-    <div class="cach"><label><input type="radio" name="_cach" value="cash" data-cach>Tiền mặt</label><label><input type="radio" name="_cach" value="bank" data-cach>Chuyển khoản</label></div>
+    <div class="cach"><label><input type="radio" name="_cach" value="cash" data-cach>Tiền mặt</label><label><input type="radio" name="_cach" value="bank" data-cach>Chuyển khoản</label><button type="button" data-ma-qr hidden aria-label="Hiện mã QR"><svg class="ic" aria-hidden="true"><use href="#i-qr"/></svg>QR</button></div>
     <div class="nhanh"><button type="button" data-tra="0">Chưa trả</button><button type="button" data-tra="50">Cọc 50%</button><button type="button" data-tra="100">Trả đủ</button></div>
     <div class="dong"><span>Tính vào công nợ</span><span data-con>0</span></div>
     <p class="flash error" data-loi role="alert" hidden></p>
@@ -39,6 +38,12 @@
   </aside>
   <footer class="che" role="group" aria-label="Chế độ bán"><button type="button" data-che="nhanh"><i><svg class="ic"><use href="#i-sparkle"/></svg></i><span class="an-dt">Bán nhanh</span><span class="dt">Bán hàng</span></button><button type="button" data-che="thuong" class="an-dt"><i><svg class="ic"><use href="#i-clock"/></svg></i>Bán thường</button><button type="button" data-che="giao"><i><svg class="ic"><use href="#i-truck"/></svg></i><span class="an-dt">Bán giao hàng</span><span class="dt">Đặt hàng</span></button></footer>
 </form>
+<% if (xong) { const { order, tk, conNo } = xong; %><dialog id="ban-xong" class="hop ban-xong" aria-labelledby="ban-xong-ten"><form method="dialog">
+  <h2 id="ban-xong-ten"><i class="tich"><svg class="ic" aria-hidden="true"><use href="#i-xong"/></svg></i>Đã lưu đơn <%= order.code %></h2>
+  <dl class="ca tong-xong"><div><dt><%= order.customer_name %></dt><dd><%= vnd(order.total) %></dd></div><% if (conNo) { %><div><dt>Còn phải thu</dt><dd class="do"><%= vnd(conNo) %></dd></div><% } %></dl>
+  <% if (conNo && tk) { %><%- include('_qr', { order, tk, tien: conNo }) %><% } %>
+  <div class="ca viec-xong"><button class="nut xam" type="button" data-gui-hd="<%= order.id %>" data-js="<%= asset('/js/gui-hd.js') %>"><svg class="ic" aria-hidden="true"><use href="#i-gui"/></svg>Gửi hóa đơn</button><a class="nut xam" href="<%= G %>/hoa-don/<%= order.id %>/in" target="_blank" rel="noopener"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg>In</a><a class="nut xam" href="<%= G %>/don-hang/<%= order.id %>"><svg class="ic" aria-hidden="true"><use href="#i-mat"/></svg>Xem đơn</a></div>
+  <div class="nut-duoi"><button class="nut" autofocus>Đơn mới</button></div></form></dialog><% } %>
 <%- include('_day') %>
 <script type="application/json" id="du-lieu"><%- nhung(du) %></script>
 <script src="<%= asset('/js/quan-ly.js') %>" defer></script>

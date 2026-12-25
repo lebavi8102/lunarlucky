@@ -29,7 +29,7 @@ app.use(helmet({
     defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'], fontSrc: ["'self'", 'https://fonts.gstatic.com'],
     imgSrc: ["'self'", 'data:', 'blob:'], upgradeInsecureRequests: config.isProd ? [] : null,
   } },
-  strictTransportSecurity: config.isProd,
+  strictTransportSecurity: config.isProd, referrerPolicy: { policy: 'same-origin' }, // nút quay lại cần biết vừa ở trang nào của phần mềm; trang ngoài không nhận được gì
 }));
 app.use(compression());
 app.use((req, res, next) => { res.set('X-Robots-Tag', 'noindex, nofollow'); next(); });

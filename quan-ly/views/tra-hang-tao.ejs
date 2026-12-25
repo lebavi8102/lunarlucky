@@ -1,11 +1,11 @@
-<%- include('_dau') %>
+<%- include('_dau', { anDay: 1, dt: { ten: `Trả hàng ${order.code}`, lui: '/tra-hang/tao' } }) %>
 <form class="lap" action="<%= G %>/tra-hang" method="post" data-tra><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="data"><input type="hidden" name="don" value="<%= order.id %>">
   <div><div class="lap-dau"><a href="<%= G %>/tra-hang/tao" aria-label="Quay lại">←</a><h1>Trả hàng <small><%= order.code %> · <%= order.customer_name %></small></h1></div>
     <div class="bang"><table><thead><tr><th>Tên hàng</th><th class="r an">Giá bán</th><th class="r">Trả được</th><th class="r">Số lượng trả</th></tr></thead><tbody><% t.dong.forEach((d) => { %><tr><td><%= d.name %></td><td class="r an"><%= vnd(d.price) %></td><td class="r"><%= d.con %></td><td><input inputmode="numeric" data-tra-sl="<%= d.id %>" value="0" aria-label="Số lượng trả <%= d.name %>" <%= d.con ? '' : 'disabled' %>></td></tr><% }) %></tbody></table></div></div>
-  <aside class="the"><div class="dong"><span>Tổng tiền hàng trả</span><b data-hang>0</b></div><label class="dong"><span>Phí trả hàng</span><input class="so" name="phi" inputmode="numeric" data-tien-o placeholder="0"></label><div class="dong"><span>Trừ vào nợ của đơn</span><b data-tru>0</b></div><div class="dong"><span>Cần trả khách</span><b class="xanh" data-hoan>0</b></div>
+  <aside class="the"><div class="dong chi-dt"><span>Khách</span><b><%= order.customer_name %></b></div><div class="dong"><span>Tổng tiền hàng trả</span><b data-hang>0</b></div><label class="dong"><span>Phí trả hàng</span><input class="so" name="phi" inputmode="numeric" data-tien-o placeholder="0"></label><div class="dong"><span>Trừ vào nợ của đơn</span><b data-tru>0</b></div><div class="dong"><span>Cần trả khách</span><b class="xanh" data-hoan>0</b></div>
     <div class="cach"><label><input type="radio" name="method" value="bank" checked>Chuyển khoản</label><label><input type="radio" name="method" value="cash">Tiền mặt</label></div>
     <label class="chon"><input type="checkbox" name="hong" value="1">Hàng hỏng, không nhập lại kho</label>
-    <label>Ngày trả<input type="date" name="ngay" value="<%= homNay %>" max="<%= homNay %>"></label><textarea name="note" maxlength="200" placeholder="Ghi chú" aria-label="Ghi chú"></textarea><button class="nut to" type="submit">Trả hàng</button></aside>
+    <label>Ngày trả<input type="date" name="ngay" value="<%= homNay %>" max="<%= homNay %>"></label><textarea name="note" maxlength="200" placeholder="Ghi chú" aria-label="Ghi chú"></textarea><div class="chot"><p class="dt">Cần trả khách<b data-nhu="[data-hoan]">0</b></p><button class="nut to" type="submit">Trả hàng</button></div></aside>
 </form>
 <script type="application/json" id="du-lieu"><%- nhung({ conTien: t.conTien, tiLe: t.tiLe, no: conNo, dong: t.dong.map((d) => ({ id: d.id, con: d.con, gia: d.price })) }) %></script>
 <%- include('_cuoi') %>

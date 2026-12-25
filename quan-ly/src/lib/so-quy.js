@@ -9,7 +9,7 @@
 const db = require('../db');
 const tt = require('./thu-tien');
 const settings = require('./settings');
-const { todayVN } = require('./format');
+const { todayVN, toDate, money } = require('./format');
 const { ngayVN } = require('./ncc');
 const nc = require('./nguoi-chi');
 const tb = require('./thong-bao');
@@ -43,21 +43,21 @@ async function tatCa() {
     if (o.payment_status === 'refunded') continue;
     const ds = thuCua.get(o.id) || []; const ph = traCua.get(o.id) || [];
     const chung = { nguoi: o.customer_name, href: `/don-hang/${o.id}` };
-    for (const t of ds) out.push({ ...chung, ma: `TT${so6(t.id)}`, ngay: t.paid_on, loai: 'Thu tiền khách trả', tien: Number(t.amount), quy: t.method === 'cash' ? 'cash' : 'bank', note: t.note });
-    for (const p of ph) if (p.hoan) out.push({ nguoi: o.customer_name, href: `/tra-hang/${p.id}`, ma: p.ma, ngay: p.ngay, loai: 'Trả lại tiền khách', tien: -Number(p.hoan), quy: p.method === 'cash' ? 'cash' : 'bank', note: p.note });
+    for (const t of ds) out.push({ ...chung, ma: `TT${so6(t.id)}`, ngay: t.paid_on, loai: 'Thu tiền khách trả', tien: Number(t.amount), quy: t.method === 'cash' ? 'cash' : 'bank', note: t.note, luc: t.created_at });
+    for (const p of ph) if (p.hoan) out.push({ nguoi: o.customer_name, href: `/tra-hang/${p.id}`, ma: p.ma, ngay: p.ngay, loai: 'Trả lại tiền khách', tien: -Number(p.hoan), quy: p.method === 'cash' ? 'cash' : 'bank', note: p.note, luc: p.created_at });
     let khac = tt.daThu(o) + ph.reduce((t, p) => t + Number(p.hoan), 0) - ds.reduce((t, x) => t + Number(x.amount), 0);
     if (!khac) continue;
     // Tiền cọc và phần còn lại về hai ngày khác nhau
     const coc = khac > 0 && !ds.length && o.payment_status === 'paid' && o.deposit_paid_at ? Math.min(khac, Number(o.deposit_amount) || 0) : 0;
-    if (coc) { out.push({ ...chung, ma: o.code, ngay: ngayVN(o.deposit_paid_at), loai: 'Thu tiền khách trả', tien: coc, quy: 'bank', note: 'Đặt cọc' }); khac -= coc; }
+    if (coc) { out.push({ ...chung, ma: o.code, ngay: ngayVN(o.deposit_paid_at), loai: 'Thu tiền khách trả', tien: coc, quy: 'bank', note: 'Đặt cọc', luc: o.deposit_paid_at }); khac -= coc; }
     if (khac) {
       out.push({ ...chung, ma: o.code, ngay: ngayVN(o.paid_at || o.deposit_paid_at || o.created_at), loai: khac > 0 ? 'Thu tiền khách trả' : 'Sửa số đã thu của đơn', tien: khac,
-        quy: khac > 0 && o.payment_method === 'cod' && o.payment_status === 'paid' ? 'cash' : 'bank', note: null });
+        quy: khac > 0 && o.payment_method === 'cod' && o.payment_status === 'paid' ? 'cash' : 'bank', note: null, luc: o.paid_at || o.deposit_paid_at || o.created_at });
     }
   }
   for (const x of chi) {
     const { loai } = x; const vao = !!THU[loai];
-    out.push({ ma: `${vao ? 'PT' : 'PC'}${so6(x.id)}`, ngay: x.spent_on, loai: loai === 'chi_phi' || loai === 'nop_thue' ? x.category : x.web_id && loai === 'nhap_hang' ? 'Nhập hàng' : THU[loai] || CHI[loai] || x.category, nguoi: x.nguoi || '', tien: (vao ? 1 : -1) * Number(x.amount), quy: x.method, note: x.note, href: `/so-quy/${x.id}`, bot: !!x.web_id, id: x.id, chi: nguoiChi(x), doi: doiDuoc(x), nhom: ['chi_phi', 'nop_thue'].includes(loai) ? `${loai}|${x.category}` : loai, ngoai: ngoai(x), ung: x.nguoi_ung, nhap: !!x.web_id && loai === 'nhap_hang' });
+    out.push({ ma: `${vao ? 'PT' : 'PC'}${so6(x.id)}`, ngay: x.spent_on, loai: loai === 'chi_phi' || loai === 'nop_thue' ? x.category : x.web_id && loai === 'nhap_hang' ? 'Nhập hàng' : THU[loai] || CHI[loai] || x.category, nguoi: x.nguoi || '', tien: (vao ? 1 : -1) * Number(x.amount), quy: x.method, note: x.note, luc: x.created_at, href: `/so-quy/${x.id}`, bot: !!x.web_id, id: x.id, chi: nguoiChi(x), doi: doiDuoc(x), nhom: ['chi_phi', 'nop_thue'].includes(loai) ? `${loai}|${x.category}` : loai, ngoai: ngoai(x), ung: x.nguoi_ung, nhap: !!x.web_id && loai === 'nhap_hang' });
   }
   return out;
 }
@@ -68,7 +68,7 @@ async function soQuy({ from, to, quy = '' }) {
   const moc = /^\d{4}-\d{2}-\d{2}$/.test(s.quy_tu_ngay || '') ? s.quy_tu_ngay : '';
   const dauCash = moc ? Number(s.quy_dau_tien_mat) || 0 : 0; const dauBank = moc ? Number(s.quy_dau_ngan_hang) || 0 : 0;
   const all = (await tatCa()).filter((x) => x.ngay >= moc && x.ngay <= to && (!quy || x.quy === quy));
-  const rows = all.filter((x) => x.ngay >= from).sort((a, b) => b.ngay.localeCompare(a.ngay) || b.ma.localeCompare(a.ma));
+  const rows = all.filter((x) => x.ngay >= from).map((x) => ({ ...x, luc: Number(toDate(x.luc)) || 0 })).sort((a, b) => b.ngay.localeCompare(a.ngay) || b.luc - a.luc || b.ma.localeCompare(a.ma));
   const cong = (ds) => ds.reduce((t, x) => t + (x.ngoai ? 0 : x.tien), 0);
   // Kỳ xem kết thúc trước ngày khai số dư → chưa có số dư
   const khai = !moc || moc <= to ? (quy === 'bank' ? 0 : dauCash) + (quy === 'cash' ? 0 : dauBank) : 0;
@@ -77,21 +77,34 @@ async function soQuy({ from, to, quy = '' }) {
   return { rows, dau, thu, chi, ton: dau + thu + chi, moc, dauCash, dauBank };
 }
 
-/** Lập phiếu thu/chi tay. */
-async function lap({ loai, category, amount, ngay, method, nguoi, note, ai, moi }, by) {
+/** Kiểm các ô của phiếu thu/chi tay → { cot } để ghi vào bảng, hoặc { error }. */
+async function kiemPhieu({ loai, category, amount, ngay, method, nguoi, note, ai, moi }) {
   if (!THU[loai] && !(CHI[loai] && !['nhap_hang', 'hoan_ung'].includes(loai))) return { error: 'Chọn loại thu chi.' };
   if (!Number.isInteger(amount) || amount <= 0 || amount > 2000000000) return { error: 'Ghi số tiền.' };
   const day = /^\d{4}-\d{2}-\d{2}$/.test(String(ngay || '')) ? ngay : todayVN();
   if (day > todayVN()) return { error: 'Ngày không được ở tương lai.' };
   const a = ai && !THU[loai] ? await docAi(ai, moi) : { method: method === 'cash' ? 'cash' : 'bank', nguoi_ung: null }; if (a.error) return a;
   if (a.method === 'rieng' && loai === 'rut_tien') return { error: 'Rút tiền là tiền của công ty, chọn người chi là Công ty.' };
-  const [x] = await db('expenses').insert({
-    ...a,
-    spent_on: day, loai, category: String(category || THU[loai] || CHI[loai]).slice(0, 60), amount, nguoi: String(nguoi || '').trim().slice(0, 120) || null,
-    note: String(note || '').trim().slice(0, 300) || null, created_by: String(by || '').slice(0, 80) || null,
-  });
+  return { cot: { ...a, spent_on: day, loai, category: String(category || THU[loai] || CHI[loai]).slice(0, 60), amount, nguoi: String(nguoi || '').trim().slice(0, 120) || null, note: String(note || '').trim().slice(0, 300) || null } };
+}
+
+/** Lập phiếu thu/chi tay. */
+async function lap(d, by) {
+  const k = await kiemPhieu(d); if (k.error) return k; const { loai, category, note } = d; const { amount } = k.cot;
+  const [x] = await db('expenses').insert({ ...k.cot, created_by: String(by || '').slice(0, 80) || null });
   const id = typeof x === 'object' ? x.id : x; const muc = String(category || THU[loai] || CHI[loai]); await tb.ghi('quy', { ten: `${THU[loai] ? 'Thu' : 'Chi'} tiền: ${muc}`, chu: [tb.so(amount), String(note || '').trim()].filter(Boolean).join(' · '), href: `/so-quy/${id}`, by });
   return { id, ma: `${THU[loai] ? 'PT' : 'PC'}${so6(id)}` };
+}
+
+/** Phiếu lập tay sửa được cả phiếu. Khoản bot ghi, trả nhà cung cấp, trả tiền ứng thì không: sửa ở đây là lệch nợ. */
+const suaDuoc = (x) => !x.web_id && !x.ncc_id && (!!THU[x.loai] || ['chi_phi', 'nop_thue', 'rut_tien'].includes(x.loai));
+async function sua(id, d, by) {
+  const x = await db('expenses').where({ id }).first(); if (!x || !suaDuoc(x)) return { error: 'Phiếu này không sửa ở đây được.' };
+  if (!!THU[d.loai] !== !!THU[x.loai]) return { error: 'Chọn loại thu chi.' };
+  const k = await kiemPhieu(d); if (k.error) return k; const ma = `${THU[x.loai] ? 'PT' : 'PC'}${so6(id)}`;
+  await db('expenses').where({ id }).update({ ...k.cot, ro_nguoi: true });
+  if (Number(x.amount) !== k.cot.amount) await tb.ghi('quy', { ten: `Sửa phiếu ${ma}`, chu: `${tb.so(Number(x.amount))} thành ${tb.so(k.cot.amount)}`, href: `/so-quy/${id}`, by });
+  return { ma };
 }
 
 /** Chọn người chi và loại cho 1 phiếu chi. Từ đó lần lấy sau của bot không đè lên. nhom: ô loại chi đã kiểm ở route, null = giữ nguyên. */
@@ -109,7 +122,7 @@ async function datNguoi(id, { ai, moi, nhom }) {
 async function traUng({ ten, amount, ngay, method, note }, by) {
   const n = (await noUng()).find((x) => x.ten === ten); if (!n) return { error: 'Không tìm thấy người này.' };
   if (!Number.isInteger(amount) || amount <= 0) return { error: 'Ghi số tiền.' };
-  if (amount > n.con) return { error: `Công ty chỉ còn nợ ${n.ten} ${Math.max(0, n.con).toLocaleString('en-US')}.` };
+  if (amount > n.con) return { error: `Công ty chỉ còn nợ ${n.ten} ${money(Math.max(0, n.con))}.` };
   const day = /^\d{4}-\d{2}-\d{2}$/.test(String(ngay || '')) ? ngay : todayVN(); if (day > todayVN()) return { error: 'Ngày không được ở tương lai.' };
   await db('expenses').insert({ spent_on: day, loai: 'hoan_ung', category: CHI.hoan_ung, amount, nguoi: ten, nguoi_ung: ten, method: method === 'cash' ? 'cash' : 'bank', note: String(note || '').trim().slice(0, 300) || null, created_by: String(by || '').slice(0, 80) || null });
   await tb.ghi('quy', { ten: `Trả lại tiền ứng: ${ten}`, chu: `${tb.so(amount)}, ${n.con > amount ? `còn nợ ${tb.so(n.con - amount)}` : 'hết nợ'}`, href: '/so-quy/tien-ung', by });
@@ -126,4 +139,4 @@ async function noUng() {
   return [...m.values()].sort((a, b) => b.con - a.con);
 }
 
-module.exports = { noUng, datNguoi, traUng, nguoiChi, doiDuoc, THU, CHI, tatCa, soQuy, lap, so6, tenQuy, ngoai };
+module.exports = { suaDuoc, sua, noUng, datNguoi, traUng, nguoiChi, doiDuoc, THU, CHI, tatCa, soQuy, lap, so6, tenQuy, ngoai };

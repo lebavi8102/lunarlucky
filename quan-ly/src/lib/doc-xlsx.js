@@ -52,9 +52,9 @@ function docTrang(xml, chung) {
 }
 
 function docXlsx(buf) {
-  if (!Buffer.isBuffer(buf) || buf.length < 22) throw loi('Chưa chọn file.');
-  if (buf.readUInt32LE(0) === 0xe011cfd0) throw loi('File đang có mật khẩu hoặc là dạng .xls cũ. Mở bằng Excel, chọn Lưu thành, dạng .xlsx rồi nhập lại.');
-  if (buf.readUInt16LE(0) !== 0x4b50) throw loi('Chỉ nhận file Excel .xlsx.');
+  if (!Buffer.isBuffer(buf) || !buf.length) throw loi('Chưa chọn file.');
+  if (buf.length > 3 && buf.readUInt32LE(0) === 0xe011cfd0) throw loi('File đang có mật khẩu hoặc là dạng .xls cũ. Mở bằng Excel, chọn Lưu thành, dạng .xlsx rồi nhập lại.');
+  if (buf.length < 4 || buf.readUInt16LE(0) !== 0x4b50) throw loi('Chỉ nhận file Excel .xlsx.');
   try {
     const lay = moZip(buf); const wb = lay('xl/workbook.xml'); if (!wb) throw loi('File không phải Excel.');
     const lien = new Map([...lay('xl/_rels/workbook.xml.rels').matchAll(/<Relationship(\s[^>]{0,1000})>/g)].map((m) => [thuoc(m[1], 'Id'), thuoc(m[1], 'Target')]));

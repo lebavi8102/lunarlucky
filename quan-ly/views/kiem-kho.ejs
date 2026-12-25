@@ -1,4 +1,4 @@
-<%- include('_dau') %>
+<%- include('_dau', { dauRieng: 1 }) %>
 <form id="loc" method="get" data-tu-gui></form>
 <div class="trang ds-trang<%= q ? ' mo-tim' : '' %>"><%- include('_dt-dau', { ten: 'Phiếu kiểm kho', lui: '/khac', tao: '/kiem-hang' }) %><h1>Phiếu kiểm kho</h1>
 <div class="thanh"><div class="o-tim"><svg class="ic"><use href="#i-search"/></svg><input form="loc" type="search" name="q" value="<%= q %>" placeholder="Theo mã phiếu kiểm" aria-label="Tìm phiếu kiểm"></div><div><a class="nut" href="<%= G %>/kiem-hang">Kiểm hàng</a><a class="nut vien" href="<%= G %>/kiem-kho/tao">+ Kiểm kho</a><a class="nut xam" href="<%= xuat('tong-quan') %>" title="Mỗi phiếu 1 dòng">Xuất tổng quan</a><a class="nut xam" href="<%= xuat('chi-tiet') %>" title="Mỗi hàng 1 dòng">Xuất chi tiết</a></div></div>

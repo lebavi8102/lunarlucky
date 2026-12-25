@@ -6,7 +6,7 @@
  */
 const db = require('../db');
 const { so } = require('./thong-bao');
-const { money, todayVN } = require('./format');
+const { money, todayVN, maSo, maTam } = require('./format');
 const { themLog } = require('./orders');
 
 /** Số đã trả theo từng dòng hàng: Map(order_item_id → { qty, kho }) — kho = phần hàng tốt đã nhập lại. */
@@ -79,9 +79,8 @@ async function tao(orderId, { lines, phi = 0, ngay, method, nhapKho = true, note
     if (!Number.isInteger(phi) || phi < 0 || phi > tienHang) return { error: 'Phí trả hàng không được lớn hơn tiền hàng trả.' };
     const tra = tienHang - phi;
     const hoan = Math.max(0, tra - tt.conNo(o));
-    const ma = `TH${Date.now().toString(36).toUpperCase()}`;
-    const [x] = await trx('tra_hang').insert({ ma, order_id: o.id, ngay: day, tien_hang: tienHang, phi, hoan, method: method === 'cash' ? 'cash' : 'bank', nhap_kho: !!nhapKho, note: String(note || '').trim().slice(0, 200) || null, created_by: by || null });
-    const id = typeof x === 'object' ? x.id : x;
+    const [x] = await trx('tra_hang').insert({ ma: maTam(), order_id: o.id, ngay: day, tien_hang: tienHang, phi, hoan, method: method === 'cash' ? 'cash' : 'bank', nhap_kho: !!nhapKho, note: String(note || '').trim().slice(0, 200) || null, created_by: by || null });
+    const id = typeof x === 'object' ? x.id : x; const ma = maSo('TH', id); await trx('tra_hang').where({ id }).update({ ma });
     for (const l of ds) {
       const d = t.dong.find((i) => i.id === l.id);
       await trx('tra_hang_dong').insert({ tra_hang_id: id, order_item_id: d.id, qty: l.sl });

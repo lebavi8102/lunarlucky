@@ -1,20 +1,20 @@
-<%- include('_dau') %>
+<%- include('_dau', { anDay: 1 }) %>
 <% if (loi) { %><div class="flash error" role="alert"><%= loi %></div><% } %>
 <form class="lap" action="<%= G %>/bao-gia<%= id ? `/${id}/sua` : '' %>" method="post" data-bao-gia>
   <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="data">
   <div><div class="lap-dau"><a href="<%= G %>/bao-gia<%= id ? `/${id}` : '' %>" aria-label="Quay lại">←</a><h1>Báo giá<% if (b.code) { %> <small><%= b.code %></small><% } %></h1><div class="tim o-tim"><svg class="ic"><use href="#i-search"/></svg><input type="search" data-tim placeholder="Tìm mẫu hộp theo mã hoặc tên (F3)" aria-label="Tìm mẫu hộp" autocomplete="off"><div class="goi" data-goi hidden></div></div><button class="nut xam" type="button" data-khac>+ Mẫu khác</button></div>
     <div class="bang"><table class="hang-bao"><thead><tr><th>Mẫu và thành phần</th><th class="r">Số lượng</th><th class="r">Đơn giá</th><th class="r an">Thành tiền</th><th></th></tr></thead><tbody data-dong></tbody></table><div class="trong" data-trong>Tìm và chọn mẫu hộp để báo giá.</div></div>
-    <section class="the o bg-them"><h2 class="ca">Nội dung in trên báo giá</h2>
+    <details class="the bg-them" data-mo-rong><summary>Nội dung in trên báo giá</summary><div class="o">
       <label>Tiêu đề phụ<input name="phu_de" maxlength="80" value="<%= b.phu_de || '' %>"></label><label>Đơn vị<input name="don_vi" maxlength="20" value="<%= b.don_vi %>"></label><label class="chon"><input type="checkbox" name="gom_vat" value="1" <%= b.gom_vat ? 'checked' : '' %>>Giá đã gồm VAT</label>
       <label class="ca">Miễn phí kèm theo<input name="kem_theo" maxlength="500" value="<%= b.kem_theo || '' %>"></label>
       <label class="ca">Quy cách hộp, mỗi dòng một ý<textarea name="quy_cach" rows="2" maxlength="1500" placeholder="Kiểu hộp: Hộp cứng, nắp rời"><%= b.quy_cach || '' %></textarea></label>
-      <label class="ca">Điều khoản, mỗi dòng một ý<textarea name="dieu_khoan" rows="4" maxlength="3000"><%= b.dieu_khoan || '' %></textarea></label></section>
+      <label class="ca">Điều khoản, mỗi dòng một ý<textarea name="dieu_khoan" rows="4" maxlength="3000"><%= b.dieu_khoan || '' %></textarea></label></div></details>
   </div>
-  <aside class="the bg-ben"><label>Khách hàng<span class="tim"><input name="khach" maxlength="120" value="<%= b.khach || '' %>" placeholder="Tên công ty hoặc tên khách" autocomplete="off"><span class="goi" data-goi-khach hidden></span></span></label><label>Điện thoại<input name="phone" inputmode="tel" maxlength="30" value="<%= b.phone || '' %>"></label><label>Địa chỉ<input name="address" maxlength="300" value="<%= b.address || '' %>"></label><label>Khu vực<select name="province"><% TINH.forEach((t) => { %><option <%= t === b.province ? 'selected' : '' %>><%= t %></option><% }) %></select></label>
+  <aside class="the bg-ben"><label>Khách hàng<span class="tim"><input name="khach" maxlength="120" value="<%= b.khach || '' %>" placeholder="Tên công ty hoặc tên khách" autocomplete="off"><span class="goi" data-goi-khach hidden></span></span></label><label>Điện thoại<input name="phone" inputmode="tel" maxlength="30" value="<%= b.phone || '' %>"></label><details class="them-tt" data-mo-rong<%= b.address || b.note || b.kieu === 'chon' ? ' open' : '' %>><summary class="dt">Địa chỉ, ngày, cách chọn mẫu<svg class="ic"><use href="#i-xuong"/></svg></summary><div><label>Địa chỉ<input name="address" maxlength="300" value="<%= b.address || '' %>"></label><label>Khu vực<select name="province"><% TINH.forEach((t) => { %><option <%= t === b.province ? 'selected' : '' %>><%= t %></option><% }) %></select></label>
     <div class="hai-nut"><label>Ngày lập<input type="date" name="ngay" value="<%= b.ngay %>" required></label><label>Hiệu lực (ngày)<input name="hieu_luc" inputmode="numeric" value="<%= b.hieu_luc %>" required></label></div>
     <label class="chon"><input type="radio" name="kieu" value="gop" <%= b.kieu !== 'chon' ? 'checked' : '' %>>Khách mua tất cả các mẫu</label><label class="chon"><input type="radio" name="kieu" value="chon" <%= b.kieu === 'chon' ? 'checked' : '' %>>Khách chọn một trong các mẫu</label>
-    <label>Ghi chú riêng, không in<textarea name="note" maxlength="500" rows="2"><%= b.note || '' %></textarea></label>
-    <div class="dong"><span>Tổng số lượng</span><b data-sl>0</b></div><div class="dong"><span>Tổng tiền</span><b data-tien>0</b></div><button class="nut to" type="submit">Lưu báo giá</button></aside>
+    <label>Ghi chú riêng, không in<textarea name="note" maxlength="500" rows="2"><%= b.note || '' %></textarea></label></div></details>
+    <div class="dong an-dt"><span>Tổng số lượng</span><b data-sl>0</b></div><div class="dong an-dt"><span>Tổng tiền</span><b data-tien>0</b></div><div class="chot"><p class="dt">Tổng tiền<b data-nhu="[data-tien]">0</b></p><button class="nut to" type="submit">Lưu báo giá</button></div></aside>
 </form>
 <script type="application/json" id="du-lieu"><%- nhung(du) %></script>
 <%- include('_cuoi') %>

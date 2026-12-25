@@ -1,0 +1,2 @@
+<%# Mã QR chuyển khoản cho đơn. tien: số tiền; theoO: mã đổi theo ô Số tiền trong cùng hộp %>
+<div class="qr ca"><img src="<%= G %>/don-hang/<%= order.id %>/qr?tien=<%= tien %>" alt="Mã QR chuyển khoản <%= vnd(tien) %>" width="176" height="176" <%- locals.theoO ? `data-qr="${G}/don-hang/${order.id}/qr" data-max="${tien}"` : '' %>><div><b>Khách quét để chuyển khoản</b><p><%= tk.nganHang %> <%= tk.so %><br><%= tk.ten %></p></div></div>

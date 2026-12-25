@@ -5,7 +5,7 @@
  */
 const db = require('../db');
 const { awaitingMoney } = require('./orders');
-const { todayVN, ymd } = require('./format');
+const { todayVN, ymd, maSo, maTam } = require('./format');
 const { laNgay } = require('./ky');
 const lo = require('./lo');
 const giao = require('./giao');
@@ -112,13 +112,13 @@ async function ghiPhieu({ loai, lines, note, by, nccId = null, layHd = false, gi
   }
   if (!san) await dongBoDon();
   const truocKhi = new Map();
-  const phieu = ma || `${DAU_PHIEU[loai]}${Date.now().toString(36).toUpperCase()}`;
+  let phieu = ma;
   try {
     const ghi = async (trx) => {
       if (loai === 'nhap') {
         const n = nccId ? await trx('nha_cung_cap').where({ id: nccId }).first() : null;
         if (nccId && !n) throw Object.assign(new Error('Nhà cung cấp không còn trong danh sách.'), { nguoiDung: true });
-        await trx('phieu_nhap').insert({ phieu, ncc_id: nccId, tien_hang: tienHang, giam, lay_hd: !!(nccId && layHd) });
+        const [id] = await trx('phieu_nhap').insert({ phieu: maTam(), ncc_id: nccId, tien_hang: tienHang, giam, lay_hd: !!(nccId && layHd) }); phieu = maSo('PN', id); await trx('phieu_nhap').where({ id }).update({ phieu });
         if (tra) await trx('expenses').insert(require('./ncc').dongTra(n, { amount: tra, paidOn: todayVN(), method: cach, note: `Trả tiền phiếu ${phieu}` }, by));
       }
       // Khóa hết các mẫu trước khi đọc tồn (theo thứ tự mã để không chờ nhau vòng tròn), nếu không mẫu sau đọc phải số tồn cũ
@@ -132,7 +132,8 @@ async function ghiPhieu({ loai, lines, note, by, nccId = null, layHd = false, gi
         if (loai === 'xuat' && l.qty > truoc) throw Object.assign(new Error(`${p.name}${han ? ` hạn ${ymd(han)}` : ''} chỉ còn ${truoc} trong kho, không xuất ${l.qty} được.`), { nguoiDung: true });
         truocKhi.set(lo.khoa(p.id, han), truoc);
         const delta = loai === 'nhap' ? l.qty : loai === 'xuat' ? -l.qty : l.qty - truoc;
-        await trx('kho_so').insert({ product_id: p.id, loai, delta, phieu, han_dung: han, gia_nhap: loai === 'nhap' ? l.giaNhap ?? null : loai === 'xuat' && laMon && gia.lo(p.id, han) != null ? Math.round(gia.lo(p.id, han)) : null, note: String(note || '').trim().slice(0, 200) || null, created_by: by || null });
+        const [dongDau] = await trx('kho_so').insert({ product_id: p.id, loai, delta, phieu: phieu || maTam(), han_dung: han, gia_nhap: loai === 'nhap' ? l.giaNhap ?? null : loai === 'xuat' && laMon && gia.lo(p.id, han) != null ? Math.round(gia.lo(p.id, han)) : null, note: String(note || '').trim().slice(0, 200) || null, created_by: by || null });
+        if (!phieu) { phieu = maSo(DAU_PHIEU[loai], dongDau); await trx('kho_so').where({ id: dongDau }).update({ phieu }); }
       }
     };
     await (san ? ghi(san) : db.transaction(ghi));

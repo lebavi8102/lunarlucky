@@ -21,6 +21,9 @@ const { taoDon, TINH, laSoDt, chu } = require('../lib/don-moi');
 const botChi = require('../lib/bot-chi');
 const { ky: chonKy, laNgay, NHOM_CHI_PHI } = require('../lib/ky');
 const { bao } = require('../lib/bao');
+const vietqr = require('../lib/vietqr');
+const { noiDung } = require('../lib/hoa-don-gui');
+const { CONG_TY } = require('../lib/cong-ty');
 const { duoc } = require('../lib/quyen');
 const timHang = require('../../public/js/tim'); const { todayVN, money, slugify, normalizePhone, ymd, toDate } = require('../lib/format');
 
@@ -295,10 +298,9 @@ router.get('/so-quy', async (req, res) => {
   const cd = await require('../lib/settings').all(); const bot = await botChi.daNoi() ? { luc: Number(cd.bot_lan_cuoi), loi: cd.bot_loi } : null;
   res.render('so-quy', { title: 'Sổ quỹ', noUng: await quy.noUng(), bot, so: s, rows, q, loai, quy: q1, ky, ...r, homNay: todayVN(), nhomThu: NHOM_THU, nhomChi: NHOM_CHI, tenNguoi: await tenNguoi() });
 });
+const oPhieu = (b) => { const nhom = [...NHOM_THU, ...NHOM_CHI].find(([v]) => v === b.nhom); const [loai, category] = nhom ? nhom[0].split('|') : []; return { loai, category, amount: so(b.amount), ngay: b.ngay, method: b.method, nguoi: b.nguoi, note: b.note, ai: b.ai, moi: b.moi }; };
 router.post('/so-quy', async (req, res) => {
-  const b = req.body; const nhom = [...NHOM_THU, ...NHOM_CHI].find(([v]) => v === b.nhom);
-  const [loai, category] = nhom ? nhom[0].split('|') : [];
-  const r = await quy.lap({ loai, category, amount: so(b.amount), ngay: b.ngay, method: b.method, nguoi: b.nguoi, note: b.note, ai: b.ai, moi: b.moi }, req.user.ten);
+  const r = await quy.lap(oPhieu(req.body), req.user.ten);
   bao(req, r.error ? 'error' : 'success', r.error || `Đã lưu phiếu ${r.ma}.`);
   res.redirect(`${G}/so-quy`);
 });
@@ -320,7 +322,7 @@ router.get('/so-quy/tien-ung', async (req, res) => {
 });
 router.post('/so-quy/tien-ung', async (req, res) => {
   const b = req.body; const r = await quy.traUng({ ten: String(b.ten || ''), amount: so(b.amount), ngay: b.ngay, method: b.method, note: b.note }, req.user.ten);
-  bao(req, r.error ? 'error' : 'success', r.error || `Đã ghi công ty trả lại ${r.ten}. Còn nợ ${r.con.toLocaleString('en-US')}.`);
+  bao(req, r.error ? 'error' : 'success', r.error || `Đã ghi công ty trả lại ${r.ten}. Còn nợ ${money(r.con)}.`);
   res.redirect(`${G}/so-quy/tien-ung?ten=${encodeURIComponent(String(b.ten || ''))}`);
 });
 router.post('/so-quy/:id/nguoi-chi', async (req, res) => {
@@ -337,7 +339,12 @@ router.get('/so-quy/:id', async (req, res, next) => {
   const x = Number(req.params.id) ? await db('expenses').where({ id: Number(req.params.id) }).first() : null;
   if (!x) return next();
   const { loai } = x; const vao = !!quy.THU[loai]; const ma = `${vao ? 'PT' : 'PC'}${quy.so6(x.id)}`;
-  res.render('phieu-thu-chi', { nguoiChi: quy.nguoiChi(x), title: `Phiếu ${ma}`, khoa: !!x.web_id && await botChi.daNoi(), taiKhoan: quy.tenQuy({ quy: x.method, ngoai: quy.ngoai(x) }), x, vao, ma, ten: ['chi_phi', 'nop_thue'].includes(loai) || x.web_id ? x.category : quy.THU[loai] || quy.CHI[loai] || x.category });
+  res.render('phieu-thu-chi', { ...(quy.suaDuoc(x) ? { sua: true, homNay: todayVN(), nhomThu: NHOM_THU, nhomChi: NHOM_CHI, tenNguoi: await tenNguoi() } : { sua: false }), nguoiChi: quy.nguoiChi(x), title: `Phiếu ${ma}`, khoa: !!x.web_id && await botChi.daNoi(), taiKhoan: quy.tenQuy({ quy: x.method, ngoai: quy.ngoai(x) }), x, vao, ma, ten: ['chi_phi', 'nop_thue'].includes(loai) || x.web_id ? x.category : quy.THU[loai] || quy.CHI[loai] || x.category });
+});
+router.post('/so-quy/:id/sua', async (req, res) => {
+  const id = Number(req.params.id) || 0; const r = await quy.sua(id, oPhieu(req.body), req.user.ten);
+  bao(req, r.error ? 'error' : 'success', r.error || `Đã sửa phiếu ${r.ma}.`);
+  res.redirect(`${G}/so-quy/${id}`);
 });
 router.post('/so-quy/:id/xoa', async (req, res) => {
   const x = await db('expenses').where({ id: Number(req.params.id) || 0 }).first('id', 'web_id');
@@ -389,7 +396,12 @@ router.get('/don-hang/:id', async (req, res, next) => {
   }
   const [lai] = dong.length ? await tt.gan([order]) : [null];
   const anh = new Map((await db('products').whereIn('id', data.items.map((i) => i.product_id).filter(Boolean)).select('id', 'sku', 'image_id')).map((p) => [p.id, p]));
-  res.render('hoa-don', { title: `Hóa đơn ${order.code}`, ...data, anh, khoaKhach: tt.soDt(order.phone) || 'le', dong, giao: g, baoGia: await db('bao_gia').where({ order_id: order.id }).first('id', 'code'), lai, tt_tinh: tt.tinh, doiMon: dh.CHUA_DI.includes(order.status), daThu: tt.daThu(order), conNo: tt.conNo(order), ls: await tt.lichSu(order), tra: await traHang.danhSach({ orderId: order.id }), traDuoc: !traHang.khongTraDuoc(order), homNay: todayVN(), TINH });
+  res.render('hoa-don', { title: `Hóa đơn ${order.code}`, ...data, anh, khoaKhach: tt.soDt(order.phone) || 'le', dong, giao: g, baoGia: await db('bao_gia').where({ order_id: order.id }).first('id', 'code'), lai, tt_tinh: tt.tinh, doiMon: dh.CHUA_DI.includes(order.status), daThu: tt.daThu(order), conNo: tt.conNo(order), ls: await tt.lichSu(order), tra: await traHang.danhSach({ orderId: order.id }), traDuoc: !traHang.khongTraDuoc(order), homNay: todayVN(), TINH, tk: await vietqr.taiKhoan() });
+});
+/** Mã QR để khách chuyển khoản. ?tien= số khách trả lần này, không quá số còn nợ */
+router.get('/don-hang/:id/qr', async (req, res) => {
+  const [data, tk] = await Promise.all([don.loadOrder(req.params.id), vietqr.taiKhoan()]); const no = data && tk ? tt.conNo(data.order) : 0; if (!no) return res.status(404).end();
+  const t = so(req.query.tien); res.set({ 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-store' }).send(vietqr.svg(tk, t > 0 && t <= no ? t : no, `LUNAR ${data.order.code}`));
 });
 const veDon = (req, res, r, xong) => { bao(req, r.error ? 'error' : 'success', r.error || xong); res.redirect(`${G}/don-hang/${Number(req.params.id) || r.orderId || ''}`); };
 router.post('/don-hang/:id/trang-thai', async (req, res) => {
@@ -463,12 +475,17 @@ router.get('/bao-cao', async (req, res) => {
 /* ---------- Màn bán hàng ---------- */
 router.get('/ban-hang', async (req, res) => {
   const [bang, ds] = await Promise.all([kho.bang(), tt.khachHang()]);
-  const xong = Number(req.query.xong) ? await db('orders').where({ id: Number(req.query.xong) }).first('id', 'code') : null;
+  const vua = Number(req.query.xong) ? await db('orders').where({ id: Number(req.query.xong) }).first() : null; const ck = await vietqr.taiKhoan(); const xong = vua && { order: vua, conNo: tt.conNo(vua), tk: ck };
   res.render('ban-hang', {
     title: 'Bán hàng', xong, tab: String(req.query.tab || '').slice(0, 30), provinces: TINH,
-    du: { uid: req.user.id, chu: duoc(req.user, 'chu'), hang: bang.filter((h) => h.is_active && h.loai === 'hop').map((h) => ({ id: h.id, ma: h.sku || '', ten: h.name, nhom: h.nhom || '', le: h.price, t10: h.gia_10, t50: h.gia_50, t100: h.gia_100, anh: h.image_id, con: h.daDem ? h.trong : null })),
+    du: { uid: req.user.id, chu: duoc(req.user, 'chu'), ck: ck && { nganHang: ck.nganHang, so: ck.so, ten: ck.ten }, hang: bang.filter((h) => h.is_active && h.loai === 'hop').map((h) => ({ id: h.id, ma: h.sku || '', ten: h.name, nhom: h.nhom || '', le: h.price, t10: h.gia_10, t50: h.gia_50, t100: h.gia_100, anh: h.image_id, con: h.daDem ? h.trong : null })),
       homNay: todayVN(), khach: ds.filter((k) => k.key !== 'le').map((k) => ({ key: k.key, ten: k.ten, dt: k.phone, dc: k.address, tinh: k.province, no: k.no })) },
   });
+});
+/** Mã QR lúc thanh toán, khi đơn chưa lưu: nội dung là tên hoặc số điện thoại khách */
+router.get('/ban-hang/qr', async (req, res) => {
+  const ck = await vietqr.taiKhoan(); const t = so(req.query.tien); if (!ck || !(t > 0 && t < 1e12)) return res.status(404).end();
+  res.set({ 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-store' }).send(vietqr.svg(ck, t, `LUNAR ${String(req.query.nd || '').slice(0, 60)}`));
 });
 router.post('/ban-hang', async (req, res) => {
   const d = docJson(req.body.data); const banNgay = !!d && d.kieu !== 'dat';
@@ -482,7 +499,8 @@ router.post('/ban-hang', async (req, res) => {
 router.get('/hoa-don/:id/in', async (req, res, next) => {
   const data = await don.loadOrder(req.params.id);
   if (!data) return next();
-  res.render('in-hoa-don', { ...data, daThu: tt.daThu(data.order), conNo: tt.conNo(data.order) });
+  const h = await noiDung(data); if (req.query['du-lieu']) return res.set('Cache-Control', 'no-store').json(h);
+  res.render(req.query.kho === '80' ? 'in-hoa-don-nho' : 'in-hoa-don', { h, ct: CONG_TY });
 });
 router.get('/media/:id', async (req, res) => {
   const m = Number(req.params.id) ? await db('media').where({ id: Number(req.params.id) }).first('mime', 'data') : null;

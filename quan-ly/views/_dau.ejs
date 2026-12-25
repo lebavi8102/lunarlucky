@@ -2,7 +2,7 @@
 <html lang="vi" data-nen="toi" data-cd="bat"<% if (locals.ban) { %> data-so-ban="<%= ban %>"<% } %>>
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#0b1a3a">
   <script src="<%= asset('/js/nen.js') %>"></script>
   <script src="<%= asset('/js/tim.js') %>" defer></script>
@@ -52,7 +52,8 @@ const nhom = [
     <% if (duoc('ban')) { %><a class="ban" href="<%= G %>/ban-hang"><svg class="ic"><use href="#i-bag"/></svg>Bán hàng</a><% } %>
   </div></nav><% } %>
 </header>
-<% if (user) { %><%- include('_day') %><% } %>
+<% const dtDau = user && !locals.dauRieng && !['/', '/hoi', '/khac'].includes(path) ? { ten: title, lui: path.split('/').length > 2 ? path.slice(0, path.lastIndexOf('/')) : '/khac', ...(locals.dt || {}) } : null; if (user && !locals.anDay) { %><%- include('_day') %><% } %>
 <main>
+<% if (dtDau) { %><div class="dt dt-dau dt-tron"><a class="dt-nut" href="<%= G + dtDau.lui %>" data-lui aria-label="Quay lại"><svg class="ic"><use href="#i-lui"/></svg></a><b><%= dtDau.ten %></b><% if (dtDau.nhan) { %><span class="nhan <%= dtDau.nhan[1] %>"><%= dtDau.nhan[0] %></span><% } %></div><% } %>
 <% if (user && path === `${G}/khac`) { %><%- include('_khac', { nhom }) %><% } %><% } %>
-<% if (flash && flash.noi) { %><div class="bao-noi" role="status"><span><%= flash.message %></span><% if (flash.lui) { %><form action="<%= G %>/hoa-don-vat/hoan-tac" method="post" data-mot-lan><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="ve" value="<%= path %>"><button type="submit">Hoàn tác</button></form><% } %></div><% } else if (flash) { %><div class="flash <%= flash.type %>" role="<%= flash.type === 'error' ? 'alert' : 'status' %>"><%= flash.message %></div><% } %>
+<% if (flash && (flash.noi || (user && flash.type !== 'error' && typeof bodyClass === 'undefined'))) { %><div class="bao-noi" role="status"><span><%= flash.message %></span><% if (flash.lui) { %><form action="<%= G %>/hoa-don-vat/hoan-tac" method="post" data-mot-lan><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="ve" value="<%= path %>"><button type="submit">Hoàn tác</button></form><% } %></div><% } else if (flash) { %><div class="flash <%= flash.type %>" role="<%= flash.type === 'error' ? 'alert' : 'status' %>"><%= flash.message %></div><% } %>

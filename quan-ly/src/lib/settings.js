@@ -8,6 +8,7 @@ const DEFAULTS = {
   quy_tu_ngay: '', quy_dau_tien_mat: '0', quy_dau_ngan_hang: '0',
   web_bat: '0', web_tu_ngay: '', web_moc: '0', web_day_du: '0', web_lan_cuoi: '0', web_loi: '',
   vat_gmail: '', vat_moc: '', vat_lan_cuoi: '0', vat_loi: '', vat_dung: '0', // Gmail nhận hóa đơn VAT; vat_dung: Gmail từ chối mật khẩu nên thôi tự đọc
+  ck_bin: '', ck_so: '', ck_ten: '', // tài khoản nhận tiền, để làm mã QR cho khách chuyển khoản
   nguoi_chi: '', // người hay bỏ tiền chi cho công ty, cách nhau dấu phẩy
   bot_lan_cuoi: '0', bot_loi: '', bot_dung: '0', // chi phí từ bot Telegram; bot_dung: mã nối bị từ chối nên thôi tự lấy
 };

@@ -17,9 +17,9 @@ const xong = (req, r, cau) => { bao(req, r.error ? 'error' : 'success', r.error 
 const lam = (f, cau) => async (req, res) => { xong(req, await f(req), cau); res.redirect(veDau(req.body.ve)); };
 
 router.get(U, async (req, res) => {
-  const { ps, viec } = await hd.tinhHinh(); const nay = todayVN().slice(0, 7); const cacThang = [...new Set([nay, ...ps.map((p) => p.ngay.slice(0, 7))])].sort();
+  const { ps, viec, rieng, link } = await hd.tinhHinh(); const nay = todayVN().slice(0, 7); const cacThang = [...new Set([nay, ...ps.map((p) => p.ngay.slice(0, 7))])].sort();
   const thang = cacThang.includes(req.query.thang) ? req.query.thang : nay; const i = cacThang.indexOf(thang);
-  res.render('hoa-don-vat', { title: 'Hóa đơn VAT mua hàng', viec, ds: ps.filter((p) => p.ngay.startsWith(thang)), cho: ps.filter((p) => p.tt === 'cho' || p.tt === 'sai'), thang, truoc: cacThang[i - 1], sau: cacThang[i + 1], hd, daNoi: await thu.daNoi(), nay: todayVN() });
+  res.render('hoa-don-vat', { title: 'Hóa đơn VAT mua hàng', viec, rieng, link, ds: ps.filter((p) => p.ngay.startsWith(thang)), cho: ps.filter((p) => p.tt === 'cho' || p.tt === 'sai'), thang, truoc: cacThang[i - 1], sau: cacThang[i + 1], hd, daNoi: await thu.daNoi(), nay: todayVN() });
 });
 router.post(`${U}/doc-thu`, async (req, res) => { const r = await thu.doc(); xong(req, r, r.moi ? `Đã đọc Gmail, có ${r.moi} hóa đơn mới` : 'Đã đọc Gmail, chưa có hóa đơn mới'); res.redirect(U); });
 router.post(`${U}/nhap-file`, docFile, async (req, res) => {
@@ -30,6 +30,7 @@ router.post(`${U}/hoan-tac`, async (req, res) => { const l = req.session.hdLui; 
 router.post(`${U}/hd/:id/ghep`, lam((req) => hd.ghep(req.params.id, String(req.body.phieu || '')), 'Đã ghép hóa đơn'));
 router.post(`${U}/hd/:id/khong-phai`, lam((req) => hd.khongPhai(req.params.id, String(req.body.phieu || '')), 'Đã ghi là không phải đơn này'));
 router.post(`${U}/hd/:id/bo`, lam((req) => hd.boHd(req.params.id), 'Đã bỏ qua hóa đơn này'));
+router.post(`${U}/thu/bo-het`, async (req, res) => { const r = await hd.boHetThu(req.body.den); xong(req, r, `Đã bỏ qua ${r.n} thư`); res.redirect(veDau(req.body.ve)); });
 router.post(`${U}/thu/:id/bo`, lam((req) => hd.boThu(req.params.id), 'Đã bỏ qua thư này'));
 router.post(`${U}/phieu/:phieu/lay`, async (req, res) => { const lay = req.body.lay === '1'; xong(req, await hd.doiLay(req.params.phieu, lay), lay ? 'Đã chuyển thành có lấy' : 'Đã chuyển thành không lấy'); res.redirect(veDau(req.body.ve)); });
 router.get(`${U}/file/:id`, async (req, res, next) => {

@@ -1,4 +1,4 @@
-<%- include('_dau') %>
+<%- include('_dau', { dauRieng: 1 }) %>
 <% const v = (k) => (h && h[k] ? vnd(h[k]) : ''); const id = h && h.id; %>
 <div class="dt dt-dau dt-form"><a class="dt-nut" href="<%= G %>/hang-hoa<%= id ? `/${id}` : mon ? '?loai=mon' : '' %>" aria-label="Đóng, không lưu">×</a><b><%= mon ? (id ? 'Sửa món lẻ' : 'Món lẻ mới') : id ? 'Sửa hàng' : 'Hàng hóa mới' %></b><button type="submit" form="f-hang">Lưu</button></div>
 <div class="cd f-hang"><a class="lui" href="<%= G %>/hang-hoa<%= id ? `/${id}` : mon ? '?loai=mon' : '' %>">← Quay lại</a>

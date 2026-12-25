@@ -1,6 +1,6 @@
-<%- include('_dau') %>
-<% if (!chon) { %><div class="cd"><a class="lui" href="<%= G %>/dong-hop">← Đóng hộp</a><section class="the"><h1>Đóng hộp</h1>
-<% if (hop.length) { %><form class="o" method="get"><label class="ca">Mẫu hộp<select name="sp"><% hop.forEach((h) => { %><option value="<%= h.id %>"><%= h.name %></option><% }) %></select></label><div class="nut-duoi"><button class="nut" type="submit">Tiếp tục</button></div></form><% } else { %><p>Chưa có mẫu hộp nào có công thức. Mở một mẫu trong <a href="<%= G %>/hang-hoa">Hàng hóa</a> rồi bấm Thêm công thức.</p><% } %></section></div>
+<%- include('_dau', { anDay: !!chon, dt: { ten: chon ? `Đóng ${hop.find((h) => h.id === sp).name}` : 'Đóng hộp' } }) %>
+<% if (!chon) { %><a class="lui" href="<%= G %>/dong-hop">← Đóng hộp</a><section class="the"><h1 class="an-dt">Đóng hộp</h1>
+<% if (hop.length) { %><h2>Chọn mẫu hộp</h2><div class="chon-hop"><% hop.forEach((h) => { %><a href="?sp=<%= h.id %>"><% if (h.image_id) { %><img src="/media/<%= h.image_id %>" alt="" loading="lazy" width="56" height="56"><% } else { %><i><svg class="ic"><use href="#i-box"/></svg></i><% } %><span><b><%= h.name %></b><% if (h.can) { %><small class="do">Cần đóng <%= vnd(h.can) %> hộp</small><% } %></span></a><% }) %></div><% } else { %><p>Chưa có mẫu hộp nào có công thức. Mở một mẫu trong <a href="<%= G %>/hang-hoa">Hàng hóa</a> rồi bấm Thêm công thức.</p><% } %></section>
 <% } else { %>
 <form class="lap" action="<%= G %>/dong-hop" method="post" data-dong-hop>
   <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="sp" value="<%= sp %>"><% if (don) { %><input type="hidden" name="don" value="<%= don.id %>"><% } %>
@@ -10,7 +10,7 @@
     <label>Số hộp đóng<input name="sl" inputmode="numeric" data-tien-o value="<%= sl && vnd(sl) %>" required></label>
     <label>Chỉ dùng món còn hạn đến<input type="date" name="han_tu" value="<%= hanTu %>" min="<%= fmt.todayVN() %>" required></label>
     <div <%= duoc('von') ? '' : 'hidden' %>><div class="dong"><span>Công đóng 1 hộp</span><b><%= duoc('von') ? vnd(chon.cong) : '' %></b></div><div class="dong"><span>Giá vốn 1 hộp</span><b class="xanh" data-von>0</b></div><div class="dong"><span>Tổng giá vốn</span><b data-tong>0</b></div></div>
-    <textarea name="note" maxlength="200" placeholder="Ghi chú" aria-label="Ghi chú"></textarea><p class="flash error" data-loi hidden></p><button class="nut to" type="submit">Hoàn thành</button><a class="nut xam" href="<%= G %>/can-mua">Món cần mua</a></aside>
+    <textarea name="note" maxlength="200" placeholder="Ghi chú" aria-label="Ghi chú"></textarea><p class="flash error" data-loi hidden></p><div class="chot"><button class="nut to" type="submit">Hoàn thành</button></div><a class="nut xam" href="<%= G %>/can-mua">Món cần mua</a></aside>
 </form>
 <script type="application/json" id="du-lieu"><%- nhung(du) %></script><% } %>
 <%- include('_cuoi') %>

@@ -1,4 +1,4 @@
-<%- include('_dau') %>
+<%- include('_dau', { dt: { ten: 'Chọn hóa đơn' } }) %>
 <form id="loc" method="get"></form>
 <div class="trang mot"><h1>Chọn hóa đơn trả hàng</h1><div class="thanh"><div class="o-tim"><svg class="ic"><use href="#i-search"/></svg><input form="loc" type="search" name="q" value="<%= q %>" placeholder="Theo mã hóa đơn, tên, số điện thoại" aria-label="Tìm hóa đơn"></div></div>
 <div class="bang"><table><thead><tr><th>Mã hóa đơn</th><th class="an">Thời gian</th><th>Khách hàng</th><th class="r">Tổng cộng</th><th></th></tr></thead><tbody><% rows.forEach((o) => { %><tr><td><a href="<%= G %>/don-hang/<%= o.id %>"><%= o.code %></a></td><td class="an"><%= fmt.dateTime(o.created_at) %></td><td><%= o.customer_name %></td><td class="r"><%= vnd(o.total) %></td><td class="r"><a class="nut vien" href="<%= G %>/tra-hang/tao?don=<%= o.id %>">Chọn</a></td></tr><% }) %></tbody></table><% if (!rows.length) { %><p class="trong">Không có hóa đơn đã giao xong nào khớp.</p><% } %></div></div>

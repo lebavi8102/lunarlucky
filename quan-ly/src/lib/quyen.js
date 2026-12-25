@@ -7,9 +7,9 @@ const THEM = { nha: ['von', 'quy', 'ncc'], ketoan: ['von', 'phieu'] }; // chủ 
 const DUONG = [
   ['GET', /^\/$/, 'moi'], ['GET', /^\/media\/\d+$/, 'moi'], ['GET', /^\/khac$/, 'moi'], ['*', /^\/thong-bao(\/(moi|may|tat|thu|loai))?$/, 'moi'], ['GET', /^\/cai-dat$/, 'moi'], ['POST', /^\/cai-dat\/mat-khau$/, 'moi'],
   ['*', /^\/hoi$/, 'moi'], // từng câu xét quyền riêng trong lib/hoi.js
-  ['*', /^\/ban-hang$/, 'ban'], ['*', /^\/tao-set$/, 'ban'],
+  ['*', /^\/ban-hang$/, 'ban'], ['GET', /^\/ban-hang\/qr$/, 'ban'], ['*', /^\/tao-set$/, 'ban'],
   ['*', /^\/bao-gia\/(tao|\d+\/sua)$/, 'ban'], ['GET', /^\/bao-gia(\/\d+(\/in)?)?$/, 'don'], ['POST', /^\/bao-gia(\/\d+\/(chot|huy|mo-lai))?$/, 'ban'],
-  ['POST', /^\/don-hang\/\d+\/dot(\/\d+(\/(xong|chua|xoa))?)?$/, 'ban'], ['GET', /^\/don-hang\/\d+\/phieu-giao$/, 'don'],
+  ['POST', /^\/don-hang\/\d+\/dot(\/\d+(\/(xong|chua|xoa))?)?$/, 'ban'], ['GET', /^\/don-hang\/\d+\/(phieu-giao|qr)$/, 'don'],
   ['GET', /^\/(don-hang|khach-hang)(\/[^/]+)?$/, 'don'], ['GET', /^\/hoa-don\/\d+\/in$/, 'don'],
   ['POST', /^\/don-hang\/\d+\/(thu|hoan-tien)$/, 'thu'], ['POST', /^\/thu-tien\/\d+\/xoa$/, 'thu'], ['POST', /^\/khach-hang\/[^/]+\/thu-no$/, 'thu'],
   ['POST', /^\/don-hang\/\d+\/(trang-thai|sua|dieu-chinh)$/, 'ban'], ['POST', /^\/khach-hang(\/[^/]+\/(sua|xoa))?$/, 'ban'],

@@ -7,12 +7,47 @@
   const el = (tag, props = {}, ...con) => { const e = Object.assign(document.createElement(tag), props); e.append(...con); return e; };
   const du = $('#du-lieu') ? JSON.parse($('#du-lieu').textContent) : null;
 
+  /** Hỏi lại trước khi làm việc khó quay lại. "Câu hỏi? Giải thích thêm." Trả về true nếu đồng ý. */
+  const hoiLai = (cau, nut = 'Đồng ý') => new Promise((xong) => {
+    const i = cau.indexOf('?') + 1; const con = cau.slice(i).trim(); const nguy = /^(Xóa|Hủy|Ngắt|Tắt|Bỏ)/.test(nut);
+    const khong = el('button', { type: 'button', className: 'nut xam', textContent: 'Không' }); const co = el('button', { type: 'button', className: `nut${nguy ? ' do' : ''}`, textContent: nut });
+    const h = el('dialog', { className: 'hoi-lai' }, el('b', { textContent: cau.slice(0, i) }), ...(con ? [el('p', { textContent: con })] : []), el('div', {}, khong, co));
+    khong.addEventListener('click', () => h.close()); co.addEventListener('click', () => h.close('co')); h.addEventListener('close', () => { h.remove(); xong(h.returnValue === 'co'); });
+    document.body.append(h); h.showModal(); if (!nguy) co.focus();
+  });
+  // Bàn phím điện thoại mở lên thì hộp nhập nằm ngay trên bàn phím, nút Lưu không bị che
+  const khungNhin = window.visualViewport;
+  if (khungNhin && matchMedia('(max-width: 900px)').matches) {
+    const dat = () => { const cao = khungNhin.scale > 1.05 ? 0 : innerHeight - khungNhin.height - khungNhin.offsetTop; document.documentElement.style.setProperty('--ban-phim', `${cao > 90 ? Math.round(cao) : 0}px`); };
+    khungNhin.addEventListener('resize', dat); khungNhin.addEventListener('scroll', dat);
+  }
+  // Điện thoại không có phím F3, F4
+  if (matchMedia('(max-width: 900px)').matches) document.querySelectorAll('input[placeholder*="(F"]').forEach((i) => { i.placeholder = i.placeholder.replace(/ \(F\d\)/, ''); });
+  // Nút quay lại ở đầu trang: vừa từ trang khác sang thì lùi về đúng chỗ đang xem, không thì lên trang cha
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('[data-lui]'); if (!a || e.ctrlKey || e.metaKey || history.length < 2) return; let tu; try { tu = new URL(document.referrer); } catch (_) { return; }
+    if (tu.origin !== location.origin || tu.pathname === location.pathname || /\/(tao|moi|sua|cong-thuc)$|^\/(ban-hang|tao-set|dang-nhap)/.test(tu.pathname)) return; e.preventDefault(); history.back();
+  });
+
   // Ô tiền: gõ tới đâu chấm hàng nghìn tới đó
   document.addEventListener('input', (e) => { if (e.target.matches('[data-tien-o]')) { const v = e.target.value.replace(/\D/g, ''); e.target.value = v ? fmt.format(Number(v)) : ''; } }, true);
+  // Mã QR đi theo ô Số tiền trong cùng hộp Thu tiền
+  let choQr; document.addEventListener('input', (e) => {
+    const h = e.target.matches('[name=amount]') && e.target.form?.querySelector('img[data-qr]'); if (!h) return; clearTimeout(choQr);
+    choQr = setTimeout(() => { const n = so(e.target.value); if (n > 0 && n <= Number(h.dataset.max)) h.src = `${h.dataset.qr}?tien=${n}`; }, 350);
+  });
   document.addEventListener('change', (e) => { if (!e.target.matches('[data-chon-ai]')) return; const m = $('[data-moi]', e.target.form); m.hidden = e.target.value !== 'moi'; const i = $('input', m); i.required = !m.hidden; if (!m.hidden) i.focus(); });
   document.querySelectorAll('form[data-mot-lan]').forEach((f) => f.addEventListener('submit', () => { const b = $('[type=submit]', f); b.disabled = true; if (f.dataset.dang) b.textContent = f.dataset.dang; }));
   // Điện thoại: nút tìm, nút thao tác khác ở đầu trang; nút mắt ẩn số tiền
   document.querySelectorAll('[data-bat]').forEach((b) => b.addEventListener('click', () => { const t = b.closest('.trang'); const mo = t.classList.toggle(b.dataset.bat); b.setAttribute('aria-expanded', mo); if (mo && b.dataset.bat === 'mo-tim') $('.o-tim input', t).focus(); }));
+  // Nút ba chấm ở trang danh sách: gom các nút của trang thành bảng chọn trượt từ dưới lên, trừ việc đã có ở dấu +
+  const cham = $('[data-them-viec]'); if (cham) {
+    const cong = $('.dt-cong'); const ds = [...document.querySelectorAll('.ds-trang > .thanh > div:last-child > :is(a, button)')].filter((x) => !x.matches('.an-dt') && !(cong && (x.dataset.mo ? x.dataset.mo === cong.dataset.mo : x.href === cong.href))); cham.hidden = !ds.length;
+    cham.addEventListener('click', () => {
+      const d = el('dialog', { className: 'tam', tabIndex: -1, autofocus: true }, el('div', {}, el('h2', { textContent: 'Thao tác khác' }), ...ds.map((x) => { const c = x.cloneNode(true); c.className = ''; c.textContent = c.textContent.replace(/^\+ /, ''); c.addEventListener('click', () => d.close()); return c; })));
+      d.addEventListener('close', () => d.remove()); document.body.append(d); d.showModal();
+    });
+  }
   const mat = $('[data-an-tien]'); if (mat) { const ve = (an) => { mat.closest('.dt-kq').classList.toggle('an-so', an); mat.setAttribute('aria-pressed', an); }; ve(localStorage.getItem('an-tien') === '1'); mat.addEventListener('click', () => { const an = !mat.closest('.dt-kq').classList.contains('an-so'); localStorage.setItem('an-tien', an ? '1' : '0'); ve(an); }); }
   // Hộp nhập (phiếu thu, phiếu chi, nhà cung cấp) và câu hỏi trước khi xóa/hủy; nghe ở document để dùng được cả trong dòng mở ra
   document.addEventListener('click', (e) => {
@@ -24,13 +59,29 @@
       const n = f.elements.nhom; n.querySelector('[data-cu]')?.remove(); if (!co(n, v.nhom)) { const o = new Option(`Giữ nguyên: ${v.nhom.split('|').at(-1)}`, v.nhom); o.dataset.cu = ''; n.prepend(o); } n.value = v.nhom;
       f.elements.ai.dispatchEvent(new Event('change', { bubbles: true })); h.showModal();
     }
+    const viec = e.target.closest('[data-mo-viec]'); if (viec) { // các việc ít dùng: điện thoại là bảng trượt lên, máy tính là bảng thả dưới nút
+      const b = viec.parentElement.querySelector('dialog.viec-phu'); b.showModal(); const r = viec.getBoundingClientRect(); b.style.setProperty('--phai', `${Math.max(12, document.documentElement.clientWidth - r.right)}px`); b.style.setProperty('--tren', `${Math.max(12, Math.min(r.bottom + 6, innerHeight - b.offsetHeight - 12))}px`);
+    }
+    const phu = e.target.closest('dialog:is(.viec-phu, .tam)[open]'); if (phu && e.target.closest('a, button:not([type=submit])')) phu.close();
+    const xem = e.target.closest('[data-xem]'); if (xem) { const t = document.getElementById(xem.getAttribute('aria-controls')); t.hidden = !t.hidden; xem.setAttribute('aria-expanded', !t.hidden); xem.dataset.xem ||= xem.textContent; xem.textContent = t.hidden ? xem.dataset.xem : 'Thu gọn'; }
     const mo = e.target.closest('[data-mo]'); if (mo) document.getElementById(mo.dataset.mo)?.showModal();
+    const gui = e.target.closest('[data-gui-hd]'); if (gui && !gui.disabled) { gui.disabled = true; gui.setAttribute('aria-busy', 'true'); import(gui.dataset.js).then((m) => m.default(gui.dataset.guiHd, baoNoi)).catch(() => baoNoi('Chưa tạo được ảnh, kiểm tra mạng rồi bấm lại.')).finally(() => { gui.disabled = false; gui.removeAttribute('aria-busy'); }); }
     if (e.target.closest('[data-dong-hop]') || e.target.matches('dialog')) e.target.closest('dialog')?.close();
   });
-  document.addEventListener('submit', (e) => { const f = e.target; if (!f.dataset.hoi) return; if (confirm(f.dataset.hoi)) $('[type=submit]', f).disabled = true; else e.preventDefault(); });
+  document.addEventListener('submit', async (e) => {
+    const f = e.target; if (!f.dataset.hoi) return; const b = e.submitter || $('[type=submit]', f);
+    if (f.dataset.dongY) { delete f.dataset.dongY; setTimeout(() => { b.disabled = true; }); return; }
+    e.preventDefault(); f.closest('dialog.viec-phu[open]')?.close(); if (!await hoiLai(f.dataset.hoi, b.textContent.trim() || b.getAttribute('aria-label'))) return;
+    f.dataset.dongY = '1'; f.requestSubmit(b);
+  });
+  if (/^#p\d+$/.test(location.hash)) $(`[data-p="${location.hash.slice(2)}"]`)?.scrollIntoView({ block: 'center' }); // vừa sửa một dòng Sổ quỹ thì về đúng dòng đó
   // Mở sẵn hộp nhập khi vào từ nút ở trang đầu, VD /so-quy?mo=phieu-chi
   const moSan = document.getElementById(new URLSearchParams(location.search).get('mo') || ''); if (moSan?.matches('dialog')) moSan.showModal();
   $('dialog[data-mo-san]')?.showModal(); // vừa gửi bị báo lỗi thì mở lại đúng hộp đó
+  // Số ở thanh đáy trên điện thoại chép theo số đang tính trong trang; mục gập lại thì máy tính mở sẵn
+  document.querySelectorAll('[data-nhu]').forEach((b) => { const g = document.querySelector(b.dataset.nhu); if (!g) return; const chep = () => { b.textContent = g.textContent; }; chep(); new MutationObserver(chep).observe(g, { childList: true, characterData: true, subtree: true }); });
+  if (matchMedia('(min-width: 901px)').matches) document.querySelectorAll('details[data-mo-rong]').forEach((d) => { d.open = true; });
+  else document.querySelectorAll(':is(.ds-trang, .ds-loc) > .loc').forEach((l) => { const c = (l.querySelector('.chon :checked, .chon[aria-pressed=true]') || l).closest('.chon'); if (c && c.offsetLeft + c.offsetWidth > l.clientWidth) l.scrollLeft = c.offsetLeft - (l.clientWidth - c.offsetWidth) / 2; }); // mục đang chọn luôn nằm trong màn hình
   // Hỏi số liệu: trả lời hiện nối tiếp dưới câu trước, không tải lại trang
   const luuChat = () => { const k = $('[data-khung-chat]'); const ds = k && [...k.querySelectorAll('.luot')].slice(-10); try { if (k) sessionStorage.setItem('hoi', JSON.stringify({ u: k.dataset.khungChat, h: ds.map((x) => x.outerHTML).join('') })); } catch (_) { /* máy không cho lưu */ } };
   const thaiTl = (x) => { const k = $('[data-khung-chat]'); if (k) k.dataset.tt = x; };
@@ -182,7 +233,7 @@
     const lay = (x) => { box.hidden = true; ds = []; chon(x); };
     input.addEventListener('input', hien);
     input.addEventListener('focus', () => { if (input.value) hien(); });
-    input.addEventListener('blur', () => { box.hidden = true; });
+    input.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== input) box.hidden = true; }, 120)); // chờ cú chạm xong mới đóng, kẻo các ô bên dưới nhảy chỗ
     input.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') { e.preventDefault(); if (ds[i]) lay(ds[i]); }
       if (e.key === 'Escape') box.hidden = true;
@@ -198,7 +249,7 @@
   const hai = (a, nho, b) => [el('span', {}, a, el('small', { textContent: nho })), el('b', { textContent: b })];
 
   /** Báo lỗi ngay tại ô, không gửi đi (gửi rồi bị từ chối thì mất phiếu đang gõ). */
-  const baoLoi = (o, chu) => { o.setCustomValidity(chu); o.reportValidity(); o.addEventListener('input', () => o.setCustomValidity(''), { once: true }); };
+  const baoLoi = (o, chu) => { const xoa = () => o.setCustomValidity(''); o.setCustomValidity(chu); o.reportValidity(); o.addEventListener('input', xoa, { once: true }); setTimeout(xoa, 4000); };
 
   /** Gửi file Excel lên, luôn trả về { loi: [...] , ... }. */
   const guiFile = async (u, file, mb = 5) => {
@@ -208,7 +259,7 @@
   const danhSach = (ds, lop = '') => el('ul', { className: `ds-loi ${lop}` }, ...ds.slice(0, 50).map((t) => el('li', { textContent: t })), ...(ds.length > 50 ? [el('li', { textContent: `và ${ds.length - 50} dòng khác` })] : []));
 
   /* ---------- Hóa đơn VAT ---------- */
-  const anBao = (b) => setTimeout(() => b.classList.add('tat'), 8000); const baoSan = $('.bao-noi'); if (baoSan) anBao(baoSan);
+  const anBao = (b) => { b.addEventListener('click', (e) => { if (!e.target.closest('button')) b.classList.add('tat'); }); setTimeout(() => b.classList.add('tat'), $('button', b) ? 8000 : Math.min(9000, 3500 + b.textContent.length * 50)); }; $('main > .flash.error')?.addEventListener('click', (e) => { if (getComputedStyle(e.currentTarget).position === 'fixed') e.currentTarget.remove(); }); const baoSan = $('.bao-noi'); if (baoSan) anBao(baoSan);
   const baoNoi = (chu) => { $('.bao-noi')?.remove(); const b = el('div', { className: 'bao-noi', role: 'status' }, el('span', { textContent: chu })); document.body.append(b); anBao(b); };
   document.addEventListener('click', async (e) => {
     // Thêm file XML vào phiếu nhập hoặc cho một thư chỉ có link
@@ -228,7 +279,7 @@
     if (c) {
       const h = c.closest('dialog'); const chu = $('textarea', h).value; let duoc = true;
       try { await navigator.clipboard.writeText(chu); } catch (_) { const x = el('textarea', { value: chu, className: 'chep-tam', readOnly: true }); h.append(x); x.select(); x.setSelectionRange(0, chu.length); duoc = document.execCommand('copy'); x.remove(); }
-      if (duoc) { h.close(); baoNoi('Đã chép, dán vào Zalo để gửi'); } else alert('Máy không cho chép. Bôi đen tin nhắn rồi chép bằng tay.'); return;
+      if (duoc) { h.close(); baoNoi('Đã chép, dán vào Zalo để gửi'); } else baoNoi('Máy không cho chép. Bôi đen chữ rồi chép bằng tay.'); return;
     }
     const d = e.target.closest('tr[data-di-toi]'); if (d && !e.target.closest('a')) location.href = d.dataset.diToi;
   });
@@ -243,7 +294,7 @@
   if (nb) {
     const o = $('[data-file-ban-sao]'); const kq = $('[data-kq-ban-sao]'); nb.addEventListener('click', () => o.click());
     o.addEventListener('change', async () => {
-      const [f] = o.files; o.value = ''; if (!f || !confirm('Nạp bản sao? Mẫu hàng và tài khoản ở đây được thay bằng của bản sao.')) return;
+      const [f] = o.files; o.value = ''; if (!f || !await hoiLai('Nạp bản sao? Mẫu hàng và tài khoản ở đây được thay bằng của bản sao.', 'Nạp')) return;
       nb.disabled = true; kq.textContent = 'Đang nạp…'; const r = await guiFile('/cai-dat/nap-ban-sao', f, 30); if (!r.loi.length) { location.href = '/dang-nhap'; return; }
       nb.disabled = false; kq.textContent = r.loi[0];
     });
@@ -291,7 +342,7 @@
       if (h.mon && loai !== 'nhap' && !l && !h.moLo) {
         const co = h.lo.filter((x) => loai === 'kiem' || x.ton > 0);
         if (co.length) { h.moLo = true; co.forEach((x) => { if (!dong.has(`${h.id}|${x.han || ''}`)) them(h, x); }); return; }
-        if (loai === 'xuat') return alert(`${h.ten} không còn trong kho.`);
+        if (loai === 'xuat') return baoNoi(`${h.ten} không còn trong kho.`);
       } else if (h.mon && loai === 'xuat' && !l) { const x = h.lo.find((y) => y.ton > 0 && !dong.has(`${h.id}|${y.han || ''}`)); return x ? them(h, x) : undefined; }
       const khoa = l ? `${h.id}|${l.han || ''}` : h.mon && h.coHan ? `${h.id}|moi${Math.random()}` : `${h.id}|`;
       const co = dong.get(khoa);
@@ -351,13 +402,13 @@
       const lam = e.submitter?.value; const hien = () => { xem = ''; tinh(); };
       if (kiem) {
         const v = [...dong.values()]; const chua = v.filter((d) => d.sl.value.trim() === ''); const khongHan = v.filter((d) => d.canHan && !d.han.value && so(d.sl.value));
-        if (!v.length || (lam === 'xong' && chua.length === v.length)) { e.preventDefault(); hien(); (v[0]?.sl || o).focus(); return; }
+        if (!v.length || (lam === 'xong' && chua.length === v.length)) { e.preventDefault(); hien(); baoLoi(v[0]?.sl || o, v.length ? 'Ghi số đếm được.' : 'Chọn món cần kiểm.'); return; }
         const trung = v.find((d, i) => v.findIndex((x) => x.id === d.id && x.lay() === d.lay()) !== i); if (trung) { e.preventDefault(); hien(); baoLoi(trung.canHan ? trung.han : trung.sl, 'Món này đã có dòng cùng hạn sử dụng.'); return; }
-        const hoi = [chua.length && `${chua.length} dòng chưa đếm sẽ giữ nguyên tồn kho.`, khongHan.length && `${khongHan.length} món chưa ghi hạn sử dụng.`].filter(Boolean); if (lam === 'xong' && hoi.length && !confirm(`${hoi.join('\n')}\nVẫn hoàn thành?`)) { e.preventDefault(); return; }
+        const hoi = [chua.length && `${chua.length} dòng chưa đếm sẽ giữ nguyên tồn kho.`, khongHan.length && `${khongHan.length} món chưa ghi hạn sử dụng.`].filter(Boolean); if (lam === 'xong' && hoi.length && !ph.dataset.dongY) { e.preventDefault(); const b = e.submitter; hoiLai(`Vẫn hoàn thành? ${hoi.join(' ')}`, 'Hoàn thành').then((x) => { if (x) { ph.dataset.dongY = '1'; ph.requestSubmit(b); } }); return; } delete ph.dataset.dongY;
         ph.elements.data.value = JSON.stringify(v.map((d) => ({ id: d.id, han: d.lay(), nsx: d.nsx, sl: d.sl.value }))); if (ph.dataset.dang) e.preventDefault(); ph.dataset.dang = '1'; return;
       }
       const thieu = [...dong.values()].find((d) => d.sl.value.trim() === '' || (loai !== 'kiem' && !so(d.sl.value)));
-      if (!dong.size || thieu) { e.preventDefault(); (thieu ? thieu.sl : o).focus(); return; }
+      if (!dong.size || thieu) { e.preventDefault(); baoLoi(thieu ? thieu.sl : o, thieu ? 'Ghi số lượng.' : 'Chọn món trước.'); return; }
       const thieuHan = [...dong.values()].find((d) => d.canHan && !d.han.value);
       if (thieuHan) { e.preventDefault(); baoLoi(thieuHan.han, 'Ghi hạn sử dụng.'); return; }
       const ds = [...dong.values()]; const trung = ds.find((d, i) => ds.findIndex((x) => x.id === d.id && x.lay() === d.lay()) !== i);
@@ -412,7 +463,7 @@
     bf.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') { ev.preventDefault(); if (ev.target.closest('tbody')) o.focus(); } });
     bf.addEventListener('submit', (ev) => {
       const dung = (i, chu) => { ev.preventDefault(); baoLoi(i, chu); };
-      if (!ds.length) { ev.preventDefault(); o.focus(); return; }
+      if (!ds.length) return dung(o, 'Chọn mẫu hộp trước.');
       const kt = ds.find((l) => l.ten && !l.ten.value.trim()); if (kt) return dung(kt.ten, 'Gõ tên mẫu.');
       const kg = ds.find((l) => so(l.gia.value) < 1000); if (kg) return dung(kg.gia, 'Ghi đơn giá.');
       const ks = tong() && ds.find((l) => !so(l.sl.value)); if (ks) return dung(ks.sl, 'Ghi số lượng cho mọi mẫu, hoặc để trống hết.');
@@ -453,7 +504,7 @@
     };
     const layMau = (id) => { mau = du.mau.find((m) => m.id === id) || null; if (!mau) return; ds.forEach((l) => l.tr.remove()); ds = []; giaTay = false; e.ten.value = mau.ten; if (e.cong) e.cong.value = mau.cong ? fmt.format(mau.cong) : ''; mau.ds.forEach((c) => them(c.id, c)); tinh(); };
     const ch = $('[data-lay-mau]', sf);
-    if (ch) { du.mau.forEach((m) => ch.append(el('option', { value: m.id, textContent: m.ten }))); ch.addEventListener('change', () => { const id = Number(ch.value); ch.value = ''; if (id && (!ds.length || confirm('Thay các món đang chọn bằng món của mẫu này?'))) layMau(id); }); }
+    if (ch) { du.mau.forEach((m) => ch.append(el('option', { value: m.id, textContent: m.ten }))); ch.addEventListener('change', async () => { const id = Number(ch.value); ch.value = ''; if (id && (!ds.length || await hoiLai('Thay các món đang chọn bằng món của mẫu này?', 'Thay'))) layMau(id); }); }
     if (du.san.length) { mau = du.mau.find((m) => m.id === du.mauChon) || null; du.san.forEach((x) => them(mon.has(x.id) ? x.id : null, x)); } else if (du.mauChon) layMau(du.mauChon);
     tinh(); if (!ds.length && matchMedia('(min-width: 901px)').matches) o.focus();
     goiY(o, $('[data-goi]', sf), timHang(du.mon), (m) => dongHang(m, m.gia == null ? '' : tien(Math.round(m.gia)), `Còn: ${tien(con(m))}`), (m) => { o.value = ''; them(m.id); });
@@ -498,7 +549,7 @@
     cf.addEventListener('submit', (e) => {
       const xau = [...dong.values()].find((d) => !so(d.sl.value) || so(d.sl.value) > 1000);
       if (xau) { e.preventDefault(); baoLoi(xau.sl, 'Ghi số lượng từ 1 đến 1000.'); return; }
-      if (!dong.size && !confirm('Lưu công thức trống? Mẫu này sẽ không trừ món lẻ nữa.')) { e.preventDefault(); return; }
+      if (!dong.size && !cf.dataset.dongY) { e.preventDefault(); hoiLai('Lưu công thức trống? Mẫu này sẽ không trừ món lẻ nữa.', 'Lưu').then((x) => { if (x) { cf.dataset.dongY = '1'; cf.requestSubmit(); } }); return; } delete cf.dataset.dongY;
       cf.elements.data.value = JSON.stringify([...dong].map(([id, d]) => ({ id, sl: d.sl.value }))); $('[type=submit]', cf).disabled = true;
     });
   }
@@ -538,7 +589,7 @@
     };
     th.addEventListener('input', tinh); o.forEach((i) => i.addEventListener('focus', () => i.select())); tinh();
     th.addEventListener('submit', (e) => {
-      const ds = tinh(); if (!ds.length) { e.preventDefault(); o.find((i) => !i.disabled)?.focus(); return; }
+      const ds = tinh(); if (!ds.length) { e.preventDefault(); const i = o.find((x) => !x.disabled); if (i) baoLoi(i, 'Ghi số lượng khách trả.'); return; }
       if (so(th.elements.phi.value) > ds.hang) { e.preventDefault(); baoLoi(th.elements.phi, 'Phí lớn hơn tiền hàng trả.'); return; }
       th.elements.data.value = JSON.stringify(ds.map((d) => ({ id: d.id, sl: d.sl }))); $('[type=submit]', th).disabled = true;
     });
@@ -596,7 +647,7 @@
     if (document.activeElement !== o('tra')) o('tra').value = x.tra;
     f.querySelectorAll('[data-sl]').forEach((e) => { e.textContent = fmt.format(tongSl()); }); f.querySelectorAll('[data-hang-tien]').forEach((e) => { e.textContent = tien(t.hang); }); $('[data-can]', f).textContent = tien(t.can);
     $('[data-bh-gio]', f).hidden = !x.hang.length; $('[data-bh-sl]', f).textContent = `${fmt.format(tongSl())} hộp`; $('[data-bh-tien]', f).textContent = tien(t.hang);
-    $('[data-con]', f).textContent = tien(Math.max(0, t.can - so(x.tra)));
+    $('[data-con]', f).textContent = tien(Math.max(0, t.can - so(x.tra))); $('[data-ma-qr]', f).hidden = !du.ck || x.cach !== 'bank' || !so(x.tra);
     f.querySelectorAll('.mon').forEach((m, i) => { const l = x.hang[i]; const g = $('[data-gia]', m); if (document.activeElement !== g) g.value = fmt.format(l.gia); $('b[data-tt]', m).textContent = fmt.format(l.gia * l.sl); });
     luu();
   }
@@ -615,8 +666,8 @@
       gia.addEventListener('input', () => { l.gia = so(gia.value); l.tay = true; veTien(); });
       const tt = el('b'); tt.dataset.tt = '';
       const xoa = el('button', { type: 'button', className: 'xoa', ariaLabel: `Bỏ ${l.ten || 'dòng này'}` }); xoa.innerHTML = '<svg class="ic"><use href="#i-trash"/></svg>'; xoa.addEventListener('click', () => { d().hang.splice(i, 1); veHang(); });
-      const m = el('div', { className: 'mon' }, el('span', { className: 'stt', textContent: i + 1 }), xoa, el('span', { className: 'ma', textContent: h ? h.ma : '' }), ten, el('div', { className: 'sl' }, nut('−', -1, 'Bớt 1'), sl, nut('+', 1, 'Thêm 1')), el('div', { className: 'gia' }, gia), tt);
-      if (l.id === 'khac') { const v = el('input', { inputMode: 'numeric', value: l.von || '', placeholder: 'để tính lãi' }); v.dataset.tienO = ''; v.addEventListener('input', () => { l.von = v.value; luu(); }); m.append(el('label', { className: 'von' }, 'Giá nhập 1 cái', v)); }
+      const m = el('div', { className: l.id === 'khac' ? 'mon khac' : 'mon' }, el('span', { className: 'stt', textContent: i + 1 }), xoa, el('span', { className: 'ma', textContent: h ? h.ma : '' }), ten, el('div', { className: 'sl' }, nut('−', -1, 'Bớt 1'), sl, nut('+', 1, 'Thêm 1')), el('div', { className: 'gia' }, gia), tt);
+      if (l.id === 'khac') { const v = el('input', { inputMode: 'numeric', value: l.von || '', placeholder: 'để tính lãi' }); v.dataset.tienO = ''; v.addEventListener('input', () => { l.von = v.value; luu(); }); m.append(el('label', { className: 'von' }, 'Giá nhập', v)); }
       box.append(m);
     });
     if (!d().hang.length) {
@@ -635,7 +686,7 @@
     st.ds.forEach((t, i) => {
       const s = el('span', { className: i === st.chon ? 'chon' : '' }); const b = el('button', { type: 'button', textContent: `${t.kieu === 'dat' ? 'Đặt hàng' : 'Hóa đơn'} ${t.n}` }); b.addEventListener('click', () => { st.chon = i; ve(); if (dt.matches && buoc === 'gio' && !d().hang.length) $('[data-buoc-lui]', f).click(); });
       const c = el('button', { type: 'button', textContent: '×', ariaLabel: `Đóng hóa đơn ${t.n}` });
-      c.addEventListener('click', () => { if (t.hang.length && !confirm(`Bỏ hóa đơn ${t.n}? Hàng đang chọn sẽ mất.`)) return; st.ds.splice(i, 1); if (!st.ds.length) st.ds = [moi(1)]; if (i < st.chon || st.chon >= st.ds.length) st.chon = Math.max(0, st.chon - 1); ve(); });
+      c.addEventListener('click', async () => { if (t.hang.length && !await hoiLai(`Bỏ hóa đơn ${t.n}? Hàng đang chọn sẽ mất.`, 'Bỏ hóa đơn')) return; st.ds.splice(i, 1); if (!st.ds.length) st.ds = [moi(1)]; if (i < st.chon || st.chon >= st.ds.length) st.chon = Math.max(0, st.chon - 1); ve(); });
       s.append(b, c); tabs.append(s);
     });
     const t = el('button', { type: 'button', textContent: '+', ariaLabel: 'Thêm hóa đơn' }); t.addEventListener('click', () => { st.ds.push(moi(Math.max(0, ...st.ds.map((z) => z.n)) + 1)); st.chon = st.ds.length - 1; ve(); }); tabs.append(t);
@@ -667,7 +718,14 @@
   f.querySelectorAll('[data-f]').forEach((i) => i.addEventListener('input', () => { const k = i.dataset.f; d()[k] = i.value; if (k === 'tra') d().du = false; if (k === 'dt') veKhach(); veTien(); }));
   f.querySelectorAll('[data-che]').forEach((b) => b.addEventListener('click', () => { const x = d(); const kieu = b.dataset.che === 'giao' ? 'dat' : 'ban'; x.che = b.dataset.che; if (x.kieu !== kieu) { x.kieu = kieu; x.du = kieu === 'ban'; if (!x.du) x.tra = ''; } ve(); }));
   f.querySelectorAll('button[data-tra]').forEach((b) => b.addEventListener('click', () => { const x = d(); const p = Number(b.dataset.tra); x.du = p === 100; const n = Math.round(tong().can * p / 100); x.tra = n ? fmt.format(n) : ''; o('tra').value = x.tra; veTien(); }));
-  f.querySelectorAll('[data-cach]').forEach((r) => r.addEventListener('change', () => { d().cach = r.value; luu(); }));
+  f.querySelectorAll('[data-cach]').forEach((r) => r.addEventListener('change', () => { d().cach = r.value; veTien(); }));
+  // Khách quét trả ngay tại quầy, đúng số đang ghi ở ô Khách thanh toán
+  $('[data-ma-qr]', f).addEventListener('click', () => {
+    const x = d(); const n = so(x.tra); const dong = el('button', { type: 'button', className: 'nut', textContent: 'Đóng' });
+    const h = el('dialog', { className: 'hop qr-to' }, el('div', { className: 'o-hop' }, el('h2', { textContent: `Khách chuyển ${tien(n)}` }), el('img', { className: 'ca', src: `/ban-hang/qr?tien=${n}&nd=${encodeURIComponent(x.dt || x.ten)}`, alt: `Mã QR chuyển ${tien(n)}`, width: 300, height: 300 }), el('p', { className: 'ca' }, el('b', { textContent: `${du.ck.nganHang} ${du.ck.so}` }), el('br'), du.ck.ten), el('div', { className: 'nut-duoi' }, dong)));
+    dong.addEventListener('click', () => h.close()); h.addEventListener('close', () => h.remove()); document.body.append(h); h.showModal(); dong.focus();
+  });
+  $('#ban-xong')?.showModal();
   $('[data-banggia]', f).addEventListener('change', (e) => { d().bangGia = e.target.value; d().hang.forEach((l) => { l.tay = false; }); veHang(); });
   $('[data-khac]', f).addEventListener('click', () => { d().hang.push({ id: 'khac', ten: '', sl: 1, gia: 0, von: '' }); veHang(); $('.mon:last-child .ten input', f).focus(); });
   document.addEventListener('keydown', (e) => {

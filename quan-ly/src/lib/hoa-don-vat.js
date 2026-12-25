@@ -131,6 +131,8 @@ const ghep = (id, phieu) => viecBam(async (trx) => { const h = await layHd(trx, 
 const khongPhai = (id, phieu) => viecBam(async (trx) => { const h = await layHd(trx, id); const ds = [...new Set([...JSON.parse(h.khong_phai || '[]'), String(phieu).slice(0, 20)])].slice(-200); await trx('hoa_don_vat').where({ id: h.id }).update({ khong_phai: JSON.stringify(ds), ...(h.phieu === phieu ? { phieu: null } : {}) }); });
 const boHd = (id) => viecBam(async (trx) => { const h = await layHd(trx, id); if (h.phieu) loiMinh(`Hóa đơn này đã ghép với phiếu ${h.phieu}.`); await trx('hoa_don_vat').where({ id: h.id }).update({ trang_thai: 'bo' }); });
 const boThu = (id) => viecBam(async (trx) => { if (!(await trx('thu_vat').where({ id: Number(id) || 0, trang_thai: 'cho' }).update({ trang_thai: 'bo' }))) loiMinh('Thư này đã xử lý rồi.'); });
+/** Bỏ qua mọi thư đang nhắc tới thư mang số `den` (thư về sau lúc mở trang thì giữ lại). */
+const boHetThu = (den) => viecBam(async (trx) => { const n = await trx('thu_vat').where({ trang_thai: 'cho' }).where('id', '<=', Number(den) || 0).update({ trang_thai: 'bo' }); if (!n) loiMinh('Các thư này đã xử lý rồi.'); return { n }; });
 const doiLay = (phieu, lay) => viecBam(async (trx) => {
   const [p] = await phieuNhap(trx, String(phieu)); if (!p) loiMinh('Phiếu nhập này không còn hoặc chưa ghi nhà cung cấp.');
   if (!lay && p.hd.length) loiMinh('Phiếu này đã có hóa đơn.'); await trx('phieu_nhap').where({ phieu: p.phieu }).update({ lay_hd: !!lay });
@@ -167,8 +169,9 @@ async function tinhHinh() {
   for (const x of thu) if (!x.ma_thu && !x.tu_mail) viec.push({ k: 'link', thu: x, ten: 'Thư chưa đọc được', tien: null, nho: 'Mở Gmail xem', t: 'Có một thư phần mềm chưa đọc được', s: 'Mở Gmail xem có hóa đơn không, có thì thêm file vào đây' });
     else viec.push({ k: 'link', thu: x, ten: x.ten || x.tu_ten || x.tu_mail, tien: null, nho: 'Cần thêm file', t: `${x.ten || x.tu_ten || x.tu_mail || 'Có thư'} chỉ gửi đường link, chưa có file`, s: 'Mở thư, tải file XML về máy rồi thêm vào đây' });
   for (const p of [...ps].reverse()) if (p.tt === 'cho' && p.cho >= CHO_NGAY && !dangHoi.has(p.phieu)) viec.push({ k: 'cho', p, ten: p.ten, tien: p.can, nho: `Chưa gửi, đã ${p.cho} ngày`, t: `${p.ten} chưa gửi hóa đơn sau ${p.cho} ngày`, s: `Đơn ngày ${ymd(p.ngay).slice(0, 5)}, ${v(p.can)}` });
-  return { ps, viec };
+  const link = viec.filter((x) => x.k === 'link'); // nhiều thư chỉ có link thì gom thành một việc
+  return { ps, viec, ...(link.length > 3 ? { rieng: viec.filter((x) => x.k !== 'link'), link } : { rieng: viec, link: [] }) };
 }
 const phu = (p) => (p.tt === 'cho' ? (p.cho > 0 ? `Đã chờ ${p.cho} ngày` : 'Mới nhập hôm nay') : p.tt === 'sai' ? (Math.abs(p.lech) > LECH ? `${p.lech > 0 ? 'Thiếu' : 'Thừa'} ${v(Math.abs(p.lech))}` : 'Sai thông tin công ty') : p.tt === 'roi' ? `Số ${p.hd.map((h) => h.so).join(', ')}` : 'Không cần theo dõi');
 
-module.exports = { COT, TT, LECH, phieuNhap, doan, soatLai, them, ghep, khongPhai, boHd, boThu, doiLay, nhapFile, hoanTac, tinhHinh, tin, thongTin, phu, vanDe, cungTen };
+module.exports = { COT, TT, LECH, phieuNhap, doan, soatLai, them, ghep, khongPhai, boHd, boThu, boHetThu, doiLay, nhapFile, hoanTac, tinhHinh, tin, thongTin, phu, vanDe, cungTen };

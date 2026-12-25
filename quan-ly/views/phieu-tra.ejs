@@ -1,11 +1,11 @@
-<%- include('_dau') %>
+<%- include('_dau', { dt: { ten: t.ma, nhan: t.da_huy ? ['Đã hủy', 'cancelled'] : ['Đã trả', 'completed'] } }) %>
 <a class="lui" href="<%= G %>/tra-hang">← Trả hàng</a>
 <section class="the" data-chi-tiet>
-  <div class="tab"><b>Thông tin</b></div>
-  <h1><%= t.customer_name %> <small><%= t.ma %></small> <span class="nhan <%= t.da_huy ? 'cancelled' : 'completed' %>"><%= t.da_huy ? 'Đã hủy' : 'Đã trả' %></span></h1>
+  <div class="tab an-dt"><b>Thông tin</b></div>
+  <h1><%= t.customer_name %> <small class="an-dt"><%= t.ma %></small> <span class="an-dt nhan <%= t.da_huy ? 'cancelled' : 'completed' %>"><%= t.da_huy ? 'Đã hủy' : 'Đã trả' %></span></h1>
   <dl class="tt"><div><dt>Mã hóa đơn</dt><dd><a href="<%= G %>/don-hang/<%= t.order_id %>"><%= t.code %></a></dd></div><div><dt>Ngày trả</dt><dd><%= fmt.ymd(t.ngay) %></dd></div><div><dt>Hàng trả</dt><dd><%= t.nhap_kho ? 'Đã nhập lại kho' : 'Hỏng, không nhập kho' %></dd></div><div><dt>Người tạo</dt><dd><%= t.created_by || '--' %></dd></div></dl>
   <div class="bang con"><table><thead><tr><th>Tên hàng</th><th class="r">Số lượng trả</th><th class="r">Giá bán</th></tr></thead><tbody><% t.dong.forEach((d) => { %><tr><td><%= d.name %></td><td class="r"><%= d.qty %></td><td class="r"><%= vnd(d.price) %></td></tr><% }) %></tbody></table></div>
   <div class="tk"><div class="ghi"><%= t.note || 'Không có ghi chú' %></div><div><div class="dong"><span>Tổng tiền hàng trả</span><span><%= vnd(t.tien_hang) %></span></div><div class="dong"><span>Phí trả hàng</span><span><%= vnd(t.phi) %></span></div><div class="dong"><span>Trừ vào nợ</span><span><%= vnd(t.tra - t.hoan) %></span></div><div class="dong"><span>Đã trả khách<%= t.hoan ? (t.method === 'cash' ? ' (tiền mặt)' : ' (chuyển khoản)') : '' %></span><b><%= vnd(t.hoan) %></b></div></div></div>
-  <% if (!t.da_huy && duoc('ban')) { %><div class="nut-duoi"><form action="<%= G %>/tra-hang/<%= t.id %>/huy" method="post" data-hoi="Hủy phiếu trả <%= t.ma %>? Đơn, công nợ và kho sẽ quay lại như trước khi trả."><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="nut xam" type="submit">Hủy phiếu</button></form></div><% } %>
+  <% if (!t.da_huy && duoc('ban')) { %><div class="nut-duoi"><form action="<%= G %>/tra-hang/<%= t.id %>/huy" method="post" data-hoi="Hủy phiếu trả <%= t.ma %>? Đơn, công nợ và kho sẽ quay lại như trước khi trả."><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="nut xam nguy" type="submit">Hủy phiếu</button></form></div><% } %>
 </section>
 <%- include('_cuoi') %>

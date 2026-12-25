@@ -1,4 +1,4 @@
-<%- include('_dau') %>
+<%- include('_dau', { anDay: 1, dt: { ten: don ? 'Đổi món cho đơn' : 'Công thức hộp', lui: don ? `/don-hang/${don.id}` : `/hang-hoa/${h.id}` } }) %>
 <form class="lap" action="<%= G %>/hang-hoa/<%= h.id %>/cong-thuc" method="post" data-cong-thuc>
   <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="data"><% if (don) { %><input type="hidden" name="don" value="<%= don.id %>"><% } %>
   <div><div class="lap-dau"><a href="<%= G %><%= don ? `/don-hang/${don.id}` : `/hang-hoa/${h.id}` %>" aria-label="Quay lại">←</a><h1><%= don ? 'Đổi món cho đơn' : 'Công thức hộp' %></h1><div class="tim o-tim"><svg class="ic"><use href="#i-search"/></svg><input type="search" data-tim placeholder="Tìm món lẻ theo mã hoặc tên (F3)" aria-label="Tìm món lẻ" autocomplete="off"><div class="goi" data-goi hidden></div></div></div>
@@ -8,7 +8,7 @@
   <aside class="the"><b><%= h.name %></b><% if (don) { %><p>Chỉ áp dụng cho đơn <%= don.code %>, <%= don.customer_name %>.</p><% } %>
     <div <%= duoc('von') ? '' : 'hidden' %>><div class="dong"><span>Tiền món</span><b data-tien>0</b></div><label class="dong"><span>Công đóng 1 hộp</span><input class="so" name="cong" inputmode="numeric" data-tien-o placeholder="0" value="<%= ct && ct.cong && duoc('von') ? vnd(ct.cong) : '' %>"></label>
     <div class="dong"><span>Giá vốn 1 hộp</span><b class="xanh" data-von>0</b></div><p class="mo" data-thieu-gia hidden>Có món chưa có giá mua nên chưa tính được giá vốn.</p></div>
-    <button class="nut to" type="submit">Lưu</button></aside>
+    <div class="chot"><% if (duoc('von')) { %><p class="dt">Giá vốn 1 hộp<b data-nhu="[data-von]">0</b></p><% } %><button class="nut to" type="submit">Lưu</button></div></aside>
 </form>
 <script type="application/json" id="du-lieu"><%- nhung(du) %></script>
 <%- include('_cuoi') %>

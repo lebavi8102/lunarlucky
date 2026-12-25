@@ -4,7 +4,7 @@
  *   Đóng cho đơn nào thì giá vốn thật ghi vào đơn đó → lãi đơn đúng. Phần chưa đóng tạm tính theo giá mua gần nhất.
  */
 const db = require('../db');
-const { todayVN } = require('./format');
+const { todayVN, maSo, maTam } = require('./format');
 const { awaitingMoney } = require('./orders');
 const lo = require('./lo');
 const giao = require('./giao');
@@ -167,8 +167,8 @@ async function dong({ productId, orderId = null, sl, hanTu, note, by }) {
       }
     }
     if (thieu.length) throw loiND(`Chưa đủ món: ${thieu.join('; ')}.`);
-    const phieu = `PD${Date.now().toString(36).toUpperCase()}${Math.random().toString(36).slice(2, 4).toUpperCase()}`; const giaVon = Math.round(tien / sl) + ct.cong; const ghi = String(note || '').trim().slice(0, 200) || null;
-    await trx('phieu_dong').insert({ phieu, product_id: productId, order_id: orderId, qty: sl, gia_von: giaVon, cong_dong: ct.cong, han_som: hanSom, note: ghi, created_by: by || null });
+    const giaVon = Math.round(tien / sl) + ct.cong; const ghi = String(note || '').trim().slice(0, 200) || null;
+    const [idPhieu] = await trx('phieu_dong').insert({ phieu: maTam(), product_id: productId, order_id: orderId, qty: sl, gia_von: giaVon, cong_dong: ct.cong, han_som: hanSom, note: ghi, created_by: by || null }); const phieu = maSo('PD', idPhieu); await trx('phieu_dong').where({ id: idPhieu }).update({ phieu });
     await trx('kho_so').insert([...dongKho, { product_id: productId, loai: 'dong', delta: sl, han_dung: null, gia_nhap: giaVon }].map((x) => ({ ...x, phieu, note: `Đóng ${sl} ${hop.name}`.slice(0, 200), created_by: by || null })));
     if (orderId) await capNhatVon(trx, orderId, productId);
     return { phieu, giaVon };
