@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const db = require('../db');
 const kho = require('./kho');
 const lo = require('./lo');
+const mau = require('./mau');
 const tb = require('./thong-bao');
 const { todayVN } = require('./format');
 
@@ -37,7 +38,8 @@ const gonChu = (s) => String(s || '').normalize('NFC').replace(/\s+/g, ' ').trim
 const nhoHan = (trx, lines) => { const ids = lines.filter((l) => lo.ngay(l.han)).map((l) => l.productId); return ids.length ? trx('products').whereIn('id', ids).where({ loai: 'mon', co_han: false }).update({ co_han: true }) : 0; };
 
 /** Người nhận hàng bấm Xong. khoa: mã riêng của lần ghi này; mạng rớt rồi bấm lại thì vẫn là phiếu cũ, kho không cộng hai lần. → { phieu, giu } */
-const ghi = ({ lines, note, by, khoa }) => bay(async () => {
+const ghi = ({ lines: goc, note, by, khoa }) => bay(async () => {
+  const lines = await mau.dungMa(db, goc);
   const ma = String(khoa || ''); if (!/^[a-z0-9-]{8,40}$/.test(ma)) nem('Chưa ghi được. Tải lại trang rồi bấm Xong lần nữa.');
   const cuaKhoa = async () => (await db('da_nhac').where('khoa', 'like', `vp:${ma}:%`).first('khoa'))?.khoa.split(':')[2]; const chu = gonChu(note);
   /** Lần ghi này đã vào kho từ trước (mạng rớt nên máy chưa biết): giống hệt thì thôi, có đổi thì sửa phiếu đó. */
@@ -57,7 +59,8 @@ const ghi = ({ lines, note, by, khoa }) => bay(async () => {
 
 /** Đổi phiếu chưa ghi nhà cung cấp. Không có tien: người nhận hàng sửa số mình đã ghi (cua: tên người đó). Có tien { nccId, layHd, giam, tra, cach }: điền giá.
  *  Dòng cũ giữ nguyên chỗ trong sổ kho, chỉ đổi số. Lô đã kiểm sau khi hàng về thì tồn giữ đúng số đếm được (giu: các món đó). ban: dấu của phiếu lúc mở ra. */
-const sua = ({ phieu, ban = null, lines, note, by, tien = null, cua = null }) => bay(async () => {
+const sua = ({ phieu, ban = null, lines: goc, note, by, tien = null, cua = null }) => bay(async () => {
+  const lines = await mau.dungMa(db, goc);
   const luc0 = await dongCua(db, phieu); if (!luc0.length) nem('Không tìm thấy phiếu này.');
   const s = await kho.soatPhieu({ loai: 'nhap', lines, cu: new Set(luc0.map(khoaLo)), khongHan: !tien, ...(tien || {}) }); if (s.error) nem(s.error);
   await kho.dongBoDon(); const chu = gonChu(note); const ids = [...new Set([...luc0.map((d) => d.product_id), ...lines.map((l) => l.productId)])];
@@ -73,7 +76,7 @@ const sua = ({ phieu, ban = null, lines, note, by, tien = null, cua = null }) =>
       if (l.qty !== d.delta) doi.push({ id: d.product_id, han: d.han_dung, d: l.qty - d.delta, sl: l.qty }); await trx('kho_so').where({ id: d.id }).update({ delta: l.qty, note: chu || null, ...(tien ? { gia_nhap: l.giaNhap ?? null } : {}) });
     }
     for (const l of moi.values()) {
-      const han = l.han || null; await trx('kho_so').insert({ product_id: l.productId, loai: 'nhap', delta: l.qty, phieu, han_dung: han, gia_nhap: tien ? l.giaNhap ?? null : null, note: chu || null, created_by: cu[0].created_by, created_at: cu[0].created_at });
+      const han = l.han || null; await mau.bat(trx, [l.productId]); await trx('kho_so').insert({ product_id: l.productId, loai: 'nhap', delta: l.qty, phieu, han_dung: han, gia_nhap: tien ? l.giaNhap ?? null : null, note: chu || null, created_by: cu[0].created_by, created_at: cu[0].created_at });
       doi.push({ id: l.productId, han, d: l.qty, sl: l.qty, them: true });
     }
     // Đã đếm lại sau khi hàng về thì số đếm là số thật: phần vừa đổi trên phiếu bù vào lần đếm đó, tồn không nhúc nhích

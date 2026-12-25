@@ -64,7 +64,7 @@ async function viecSang(nay = todayVN()) {
   }
   const daNhac = new Set(await db('da_nhac').pluck('khoa')); const muc = Number((await settings.all()).sap_het) || 0;
   // Hộp có công thức thì đóng theo đơn, trong kho không có sẵn là chuyện thường
-  const it = k.hang.filter((h) => h.is_active && h.daDem && !h.coCT && h.ton <= muc); const dangIt = new Set(it.map((h) => `het:${h.id}`)); const moiIt = it.filter((h) => !daNhac.has(`het:${h.id}`)).sort((a, b) => a.ton - b.ton);
+  const it = k.hang.filter((h) => h.is_active && h.daDem && !h.soMau && !h.coCT && h.ton <= muc); const dangIt = new Set(it.map((h) => `het:${h.id}`)); const moiIt = it.filter((h) => !daNhac.has(`het:${h.id}`)).sort((a, b) => a.ton - b.ton);
   const du = [...daNhac].filter((x) => x.startsWith('het:') && !dangIt.has(x)); // đã nhập thêm: lần sau xuống thấp lại nhắc
   const con = (h) => `${h.name} ${h.ton > 0 ? `còn ${so(h.ton)}` : 'hết'}`; if (moiIt.length) rows.push({ loai: 'hang', nhom: 'Sắp hết', ten: `Sắp hết hàng: ${moiIt.length} loại`, chu: ke(moiIt.map(con), 8), gon: ke(moiIt.map(con), 3), href: `/hang-hoa?${moiIt.some((h) => h.loai === 'mon') ? 'loai=mon&' : ''}xep=ton-it` }); nho.push(...moiIt.map((h) => `het:${h.id}`));
   const lots = (await lo.tonLo()).filter((l) => lo.ngay(l.han) && l.ton > 0).map((l) => ({ ...l, con: cach(nay, lo.ngay(l.han)), ten: k.theo.get(l.id)?.name || 'Món' })).sort((a, b) => a.con - b.con);

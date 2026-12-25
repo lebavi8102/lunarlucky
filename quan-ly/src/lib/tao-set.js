@@ -3,6 +3,7 @@ const db = require('../db');
 const kho = require('./kho');
 const dh = require('./dong-hop');
 const hang = require('./hang');
+const { tenGoc } = require('./mau');
 const { taoDon, chu } = require('./don-moi');
 
 const loiND = (m) => Object.assign(new Error(m), { nguoiDung: true });
@@ -10,9 +11,9 @@ const gon = (s) => String(s || '').normalize('NFC').trim().replace(/\s+/g, ' ').
 
 /** Hàng còn tự do: đã trừ phần dành cho các đơn đang chờ, tách theo hạn sử dụng. */
 async function conTuDo() {
-  await kho.dongBoDon(); const nc = await dh.nhuCau(); const [bang, ct, them] = await Promise.all([kho.bang({ nghi: true, nhuCau: nc }), dh.congThuc(), dh.hanToiThieu()]); const lo = new Map();
-  for (const l of nc.con) if (l.ton > 0) lo.set(l.id, [...(lo.get(l.id) || []), { han: l.han, ton: l.ton }]);
-  return { them, mon: bang.filter((h) => h.loai === 'mon').map((h) => ({ ...h, lo: lo.get(h.id) || [] })), mau: bang.filter((h) => h.loai === 'hop' && h.is_active && ct.has(h.id)).map((h) => ({ ...h, ct: ct.get(h.id) })) };
+  await kho.dongBoDon(); const nc = await dh.nhuCau(); const [bang, ct, them] = await Promise.all([kho.bang({ nghi: true, nhuCau: nc, goc: true }), dh.congThuc(), dh.hanToiThieu()]); const lo = new Map(); const dung = new Set([...ct.values()].flatMap((c) => c.ds.map((m) => m.id)));
+  for (const l of nc.con) if (l.ton > 0) for (const k of l.cha ? [l.id, l.cha] : [l.id]) lo.set(k, [...(lo.get(k) || []), { han: l.han, ton: l.ton }]); // mẫu chưa chọn màu thì tính gộp mọi màu
+  return { them, mon: bang.filter((h) => h.loai === 'mon' && (!h.soMau || h.ton || dung.has(h.id))).map((h) => ({ ...h, ...(h.soMau ? { name: tenGoc(h) } : {}), lo: lo.get(h.id) || [] })), mau: bang.filter((h) => h.loai === 'hop' && h.is_active && ct.has(h.id)).map((h) => ({ ...h, ct: ct.get(h.id) })) };
 }
 
 /** Món gõ mới thì thêm vào Món lẻ; trùng tên món đã có thì dùng luôn món đó. */

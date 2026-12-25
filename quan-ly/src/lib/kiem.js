@@ -2,6 +2,7 @@
 const db = require('../db');
 const kho = require('./kho');
 const lo = require('./lo');
+const mau = require('./mau');
 const { laNgay, ky } = require('./ky');
 const { toDate, todayVN } = require('./format');
 
@@ -30,6 +31,7 @@ async function luu({ phieu = null, lines, note, by, xong = false, trx: san = nul
       const [id] = await trx('phieu_kiem').insert({ phieu: `tam-${Date.now()}-${Math.random()}`.slice(0, 40), ds: '[]', created_by: by || null });
       ma = `KK${String(id).padStart(6, '0')}`; await trx('phieu_kiem').where({ id }).update({ phieu: ma });
     }
+    if (xong) for (const l of await mau.loGop(trx, ds)) ds.push({ id: l.id, han: l.han, nsx: null, sl: 0 }); // đếm riêng từng màu thì số cũ ghi gộp về 0
     const sp = new Map((await trx('products').whereIn('id', ds.map((l) => l.id)).select('id', 'loai', 'name', 'cost_price', 'cost_price_si')).map((p) => [p.id, p]));
     for (const l of ds) { const p = sp.get(l.id); if (!p) nem('Có hàng không còn trong danh sách.'); if (p.loai !== 'mon' && l.han) nem(`${p.name} không ghi hạn sử dụng, chỉ ghi cho món lẻ.`); }
     if (xong) {

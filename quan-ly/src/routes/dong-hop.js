@@ -4,6 +4,7 @@ const db = require('../db');
 const kho = require('../lib/kho');
 const dh = require('../lib/dong-hop');
 const lo = require('../lib/lo');
+const mau = require('../lib/mau');
 const { laNgay } = require('../lib/ky');
 const { bao } = require('../lib/bao');
 const { duoc } = require('../lib/quyen');
@@ -15,7 +16,9 @@ const layGia = (req) => (duoc(req.user, 'von') ? lo.gia() : KHONG_GIA); // khôn
 const router = express.Router();
 const so = (v) => { const s = String(v ?? '').replace(/[.,\s₫]/g, ''); return s === '' ? 0 : /^\d+$/.test(s) ? Number(s) : NaN; };
 const docJson = (v) => { try { return JSON.parse(String(v || '')); } catch (_) { return null; } };
-const monMap = async () => new Map((await db('products').where({ loai: 'mon' }).select('id', 'name', 'sku', 'don_vi', 'is_active', 'nhom', 'image_id')).map((m) => [m.id, m]));
+/** Món nhiều màu: dòng tên chung có thêm cac = các màu để chọn. */
+const monMap = async () => { const ds = await db('products').where({ loai: 'mon' }).select('id', 'name', 'sku', 'don_vi', 'is_active', 'nhom', 'image_id', 'cha_id', 'mau'); const con = mau.gom(ds.filter((m) => m.is_active)); return new Map(ds.map((m) => [m.id, con.has(m.id) ? { ...m, cac: con.get(m.id) } : m])); };
+const tenMon = (m) => (m.cac ? `${m.name} (chưa chọn màu)` : m.name);
 
 /* ---------- Công thức: chuẩn của mẫu, hoặc riêng cho 1 đơn (?don=) ---------- */
 router.get('/hang-hoa/:id/cong-thuc', async (req, res, next) => {
@@ -24,7 +27,7 @@ router.get('/hang-hoa/:id/cong-thuc', async (req, res, next) => {
   if (req.query.don && (!don || !dh.CHUA_DI.includes(don.status))) { bao(req, 'error', 'Chỉ đổi món được cho đơn chưa đi giao.'); return res.redirect(don ? `/don-hang/${don.id}` : '/don-hang'); }
   const [ct, gia, mon] = await Promise.all([dh.congThucDon(don && don.id, h.id), layGia(req), monMap()]);
   const dang = new Set(ct ? ct.ds.map((m) => m.id) : []);
-  res.render('cong-thuc', { title: `Công thức ${h.name}`, h, don, ct, du: { mon: [...mon.values()].filter((m) => m.is_active || dang.has(m.id)).map((m) => ({ id: m.id, ma: m.sku || '', ten: m.name, dv: m.don_vi || '', nhom: m.nhom || '', anh: m.image_id, gia: gia.moi(m.id) })), ds: ct ? ct.ds : [] } });
+  res.render('cong-thuc', { title: `Công thức ${h.name}`, h, don, ct, du: { mon: [...mon.values()].filter((m) => (m.is_active && !m.cac) || dang.has(m.id)).map((m) => ({ id: m.id, ma: m.sku || '', ten: m.name, ...(m.cac ? { cac: m.cac.map((x) => ({ id: x.id, mau: x.mau })) } : {}), dv: m.don_vi || '', nhom: m.nhom || '', anh: m.image_id, gia: gia.moi(m.id) })), ds: ct ? ct.ds : [] } });
 });
 router.post('/hang-hoa/:id/cong-thuc', async (req, res) => {
   const id = Number(req.params.id) || 0; const orderId = Number(req.body.don) || null; const raw = docJson(req.body.data);
@@ -47,9 +50,9 @@ router.get('/dong-hop/tao', async (req, res) => {
   const chon = sp && await dh.congThucDon(don && don.id, sp);
   if (req.query.sp && !chon) { bao(req, 'error', 'Mẫu này chưa có công thức.'); return res.redirect('/dong-hop'); }
   const x = sp && nc.can.find((c) => c.product_id === sp && c.order_id === (don ? don.id : null));
-  res.render('dong-hop-tao', { title: 'Đóng hộp: tạo phiếu', ngay: x?.ngay || don?.delivery_date, don, sp, chon, sl: x ? x.can : '', hanTu: lo.congNgay(dh.ngayGiao(x ? x.ngay : don && don.delivery_date), them),
+  res.render('dong-hop-tao', { title: 'Đóng hộp: tạo phiếu', chuaMau: chon ? chon.ds.map((m) => mon.get(m.id)).filter((m) => m.cac).map((m) => m.name) : [], ngay: x?.ngay || don?.delivery_date, don, sp, chon, sl: x ? x.can : '', hanTu: lo.congNgay(dh.ngayGiao(x ? x.ngay : don && don.delivery_date), them),
     hop: hop.filter((h) => ct.has(h.id)).map((h) => ({ ...h, can: nc.can.reduce((t, c) => t + (c.product_id === h.id ? c.can : 0), 0) })).sort((a, b) => b.can - a.can),
-    du: { ct: chon ? { cong: duoc(req.user, 'von') ? chon.cong : 0, mon: chon.ds.map((m) => ({ ten: mon.get(m.id).name, dv: mon.get(m.id).don_vi || '', sl: m.sl, gia: gia.moi(m.id), lo: lots.filter((l) => l.id === m.id && l.ton > 0).map((l) => ({ han: l.han, ton: l.ton, gia: gia.lo(m.id, l.han) })) })) } : null } });
+    du: { ct: chon ? { cong: duoc(req.user, 'von') ? chon.cong : 0, mon: chon.ds.map((m) => ({ ten: tenMon(mon.get(m.id)), dv: mon.get(m.id).don_vi || '', sl: m.sl, gia: gia.moi(m.id), lo: lots.filter((l) => l.id === m.id && l.ton > 0).map((l) => ({ han: l.han, ton: l.ton, gia: gia.lo(m.id, l.han) })) })) } : null } });
 });
 router.post('/dong-hop', async (req, res) => {
   const b = req.body; const productId = Number(b.sp) || 0; const orderId = Number(b.don) || null;

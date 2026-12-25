@@ -551,8 +551,10 @@
     const them = (m, n) => {
       const co = dong.get(m.id); if (co) { co.sl.focus(); co.sl.select(); return; }
       const sl = el('input', { inputMode: 'numeric', value: n || 1, ariaLabel: `Số lượng ${m.ten} trong 1 hộp` }); const tt = el('td', { className: 'r' }); const xoa = el('button', { type: 'button', className: 'xoa', textContent: '×', ariaLabel: `Bỏ ${m.ten}` });
-      const tr = el('tr', {}, el('td', {}, m.ten, el('small', { textContent: [m.ma, m.dv].filter(Boolean).join(' · ') })), el('td', {}, sl), el('td', { className: 'r', textContent: m.gia == null ? 'chưa có' : tien(Math.round(m.gia)) }), tt, el('td', {}, xoa));
-      body.append(tr); dong.set(m.id, { m, sl, tt }); xoa.addEventListener('click', () => { dong.delete(m.id); tr.remove(); tinh(); }); if (!n) { sl.focus(); sl.select(); } tinh();
+      const chon = m.cac ? el('select', { className: 'chon-mau', ariaLabel: `Màu của ${m.ten}` }, el('option', { value: '', textContent: 'Chọn màu' }), ...m.cac.map((x) => el('option', { value: x.id, textContent: x.mau }))) : null;
+      const tr = el('tr', {}, el('td', {}, m.ten, el('small', { textContent: [m.ma, m.dv].filter(Boolean).join(' · ') }), ...(chon ? [chon] : [])), el('td', {}, sl), el('td', { className: 'r', textContent: m.gia == null ? 'chưa có' : tien(Math.round(m.gia)) }), tt, el('td', {}, xoa));
+      chon?.addEventListener('change', () => { const x = du.mon.find((y) => y.id === Number(chon.value)); if (!x) return; const da = dong.get(x.id); const n1 = so(sl.value) || 1; dong.delete(m.id); if (da) da.sl.value = so(da.sl.value) + n1; else { them(x, n1); tr.before(dong.get(x.id).tr); } tr.remove(); tinh(); }); // giỏ ghi tên chung: chọn màu là đổi sang đúng mã của màu
+      body.append(tr); dong.set(m.id, { m, sl, tt, tr }); xoa.addEventListener('click', () => { dong.delete(m.id); tr.remove(); tinh(); }); if (!n) { sl.focus(); sl.select(); } tinh();
     };
     du.ds.forEach((x) => { const m = du.mon.find((y) => y.id === x.id); if (m) them(m, x.sl); }); tinh();
     document.addEventListener('keydown', (e) => { if (e.key === 'F3') { e.preventDefault(); o.focus(); } });

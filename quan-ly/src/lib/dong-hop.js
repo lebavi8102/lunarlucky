@@ -127,11 +127,12 @@ async function nhuCau() {
   }
   can.sort((a, b) => (a.ngay || '9999').localeCompare(b.ngay || '9999'));
   const hop = new Map(); const mon = new Map();
-  const loCua = new Map(); for (const l of lots) { const y = loCua.get(l.id); if (y) y.push(l); else loCua.set(l.id, [l]); } // tìm lô theo món, khỏi dò cả kho cho từng đơn
+  const loCua = new Map(); const hanDau = [...lots].sort((x, y) => ((a, b) => (a < b ? -1 : a > b ? 1 : 0))(x.han || '~', y.han || '~')); // tìm lô theo món, khỏi dò cả kho cho từng đơn. Giỏ chưa chọn màu thì tính gộp mọi màu, để không báo thiếu oan
+  for (const l of hanDau) for (const k of l.cha ? [l.id, l.cha] : [l.id]) { const y = loCua.get(k); if (y) y.push(l); else loCua.set(k, [l]); }
   for (const x of can) {
     x.thieuMon = []; const hanTu = lo.congNgay(ngayGiao(x.ngay), them);
     hop.set(x.product_id, (hop.get(x.product_id) || 0) + x.can);
-    for (const m of x.ct.ds) { const y = mon.get(m.id) || { can: 0, thieu: 0 }; const { thieu } = lo.chia(loCua.get(m.id) || [], m.id, m.sl * x.can, hanTu); y.can += m.sl * x.can; y.thieu += thieu; if (thieu) x.thieuMon.push({ id: m.id, sl: thieu }); mon.set(m.id, y); }
+    for (const m of x.ct.ds) { const y = mon.get(m.id) || { can: 0, thieu: 0 }; const { thieu } = lo.chia(loCua.get(m.id) || [], null, m.sl * x.can, hanTu); y.can += m.sl * x.can; y.thieu += thieu; if (thieu) x.thieuMon.push({ id: m.id, sl: thieu }); mon.set(m.id, y); }
   }
   return { can, hop, mon, coCT: new Set(ct.keys()), con: lots }; // con: lô còn lại sau khi dành cho các đơn
 }
@@ -156,9 +157,11 @@ async function dong({ productId, orderId = null, sl, hanTu, note, by }) {
     }
     const ids = ct.ds.map((m) => m.id); const ten = new Map((await trx('products').whereIn('id', ids).select('id', 'name')).map((m) => [m.id, m.name]));
     const lots = await lo.tonLo(ids, trx); const co = (id) => lots.filter((l) => l.id === id).reduce((t, l) => t + l.ton, 0); const gia = await lo.gia(ids, trx);
+    const nhieuMau = new Set(await trx('products').whereIn('cha_id', ids).where({ is_active: true }).distinct('cha_id').pluck('cha_id')); const chuaMau = [];
     const thieu = []; const dongKho = []; let tien = 0; let hanSom = null;
     for (const m of ct.ds) {
       const coSan = co(m.id); const r = lo.chia(lots, m.id, m.sl * sl, hanTu);
+      if (r.thieu && nhieuMau.has(m.id)) { chuaMau.push(ten.get(m.id)); continue; }
       if (r.thieu) { const kem = co(m.id); thieu.push(`${ten.get(m.id)} thiếu ${r.thieu} (kho có ${coSan}${kem > 0 ? `, ${kem} không đủ hạn` : ''})`); continue; }
       for (const l of r.lay) {
         const g = gia.lo(m.id, l.han); if (g == null) throw loiND(`${ten.get(m.id)} chưa có giá mua. Ghi giá rồi đóng lại.`);
@@ -166,6 +169,7 @@ async function dong({ productId, orderId = null, sl, hanTu, note, by }) {
         dongKho.push({ product_id: m.id, loai: 'dong', delta: -l.sl, han_dung: l.han, gia_nhap: Math.round(g) });
       }
     }
+    if (chuaMau.length) throw loiND(`Chọn màu trước khi đóng: ${chuaMau.join('; ')}.`);
     if (thieu.length) throw loiND(`Chưa đủ món: ${thieu.join('; ')}.`);
     const giaVon = Math.round(tien / sl) + ct.cong; const ghi = String(note || '').trim().slice(0, 200) || null;
     const [idPhieu] = await trx('phieu_dong').insert({ phieu: maTam(), product_id: productId, order_id: orderId, qty: sl, gia_von: giaVon, cong_dong: ct.cong, han_som: hanSom, note: ghi, created_by: by || null }); const phieu = maSo('PD', idPhieu); await trx('phieu_dong').where({ id: idPhieu }).update({ phieu });
@@ -204,4 +208,16 @@ async function danhSach({ phieu = null, productId = null, orderId = null, limit 
   return rows;
 }
 
-module.exports = { CHUA_DI, congThuc, congThucDon, tamTinh, vonChuaDong, capNhatVon, luuCongThuc, ghiCongThuc, hanToiThieu, ngayGiao, nhuCau, dong, huy, danhSach };
+/** Chọn màu cho các giỏ đang ghi món theo tên chung. chon: [{ hop, mau: mã hàng của màu }]. Món đổi riêng cho đơn chưa đi giao cũng đổi theo. → { n } */
+const chonMau = (gocId, chon) => bat(async (trx) => {
+  const cac = new Set(await trx('products').where({ cha_id: gocId }).pluck('id')); let n = 0;
+  const thay = (ds, mau) => { const m = new Map(); for (const x of ds) { const id = x.id === gocId ? mau : x.id; m.set(id, (m.get(id) || 0) + x.sl); } return [...m].map(([id, sl]) => ({ id, sl })); };
+  for (const c of [...chon].sort((x, y) => x.hop - y.hop)) {
+    if (!cac.has(c.mau)) throw loiND('Màu này không còn trong danh sách, tải lại trang.'); const ct = (await congThuc([c.hop], trx)).get(c.hop); let doi = false;
+    for (const r of await trx('cong_thuc_don as r').join('orders as o', 'o.id', 'r.order_id').where('r.product_id', c.hop).whereIn('o.status', CHUA_DI).select('r.id', 'r.order_id', 'r.ds')) { const ds = JSON.parse(r.ds); if (!ds.some((m) => m.id === gocId)) continue; await trx('cong_thuc_don').where({ id: r.id }).update({ ds: JSON.stringify(thay(ds, c.mau)) }); await capNhatVon(trx, r.order_id, c.hop); doi = true; }
+    if (ct?.ds.some((m) => m.id === gocId)) { await ghiCongThuc(trx, c.hop, { ds: thay(ct.ds, c.mau), cong: ct.cong }); doi = true; } if (doi) n++;
+  }
+  return { n };
+});
+
+module.exports = { chonMau, CHUA_DI, congThuc, congThucDon, tamTinh, vonChuaDong, capNhatVon, luuCongThuc, ghiCongThuc, hanToiThieu, ngayGiao, nhuCau, dong, huy, danhSach };

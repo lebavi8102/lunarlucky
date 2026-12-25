@@ -19,6 +19,8 @@
     <div class="kh-ai"><label class="kh-hinh"><input type="file" accept="image/*" data-hinh aria-label="Chụp hoặc chọn ảnh"><img data-xem alt="" hidden><span><svg class="ic" aria-hidden="true"><use href="#i-may-anh"/></svg><i data-chu-hinh>Chụp ảnh</i></span></label><div><div class="kh-o" data-o-ten><label><span>Tên hàng</span><textarea data-ten rows="1" maxlength="200" enterkeyhint="done" aria-label="Tên hàng"></textarea></label></div><small class="mo" data-ma></small></div></div>
     <div class="kh-giong" data-giong hidden></div>
     <div class="kh-o" data-phan-moi><label>Đơn vị<input data-dvt maxlength="20" placeholder="hộp, gói, chai"></label><label>Nhóm<input data-nhom maxlength="60" list="kh-nhom" placeholder="bánh, kẹo, rượu"></label></div><datalist id="kh-nhom"><% nhom.forEach((n) => { %><option value="<%= n %>"></option><% }) %></datalist>
+    <div class="kh-cac" data-cac-mau role="group" aria-label="Các màu" hidden></div>
+    <div class="kh-o mot" data-o-mau hidden><label>Màu<input data-mau maxlength="30" enterkeyhint="done"></label></div>
     <div class="kh-lo" data-lo></div><div class="kh-hai"><button class="kh-nut" type="button" data-them-lo>+ Thêm hạn khác</button><button class="kh-nut" type="button" data-them-mau>+ Thêm màu</button></div>
     <p class="kh-tien" data-o-ton hidden><span data-chu-ton></span><b data-ton></b></p>
     <p class="hv-nhac" data-dem-nay hidden>Hôm nay món này đã đếm rồi. Nếu lúc đếm đã tính cả hàng mới về thì đừng ghi nữa.</p>

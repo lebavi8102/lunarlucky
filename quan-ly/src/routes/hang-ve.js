@@ -11,7 +11,7 @@ const TOI_DA = 500;
 const doc = (v) => { let ds; try { ds = JSON.parse(v); } catch { ds = null; } return (Array.isArray(ds) ? ds : []).slice(0, TOI_DA + 1).map((l) => ({ productId: Number(l?.id) || 0, qty: /^\d{1,6}$/.test(String(l?.sl ?? '').trim()) ? Number(l.sl) : NaN, giaNhap: null, han: lo.ghep(String(l?.han || '').slice(0, 10), l?.mau) })); };
 /** Danh sách hàng luôn ở dạng không có giá, dù chủ cửa hàng mở: trang này chỉ ghi số lượng. */
 const duLieu = async (req) => {
-  const [hang, cho] = await Promise.all([kh.danhSach(false, true), hangVe.choGia(req.user.ten)]);
+  const cho = await hangVe.choGia(req.user.ten); const hang = await kh.danhSach(false, true, new Set(cho.flatMap((p) => p.dong.map((d) => d.product_id))));
   return { hang, cho: cho.map((p) => ({ phieu: p.phieu, luc: dateTime(p.luc), note: p.note, soMon: p.soMon, sl: p.sl, ban: p.ban, dong: p.dong.map((d) => ({ id: d.product_id, ...lo.tach(d.han_dung), sl: d.delta })) })) };
 };
 

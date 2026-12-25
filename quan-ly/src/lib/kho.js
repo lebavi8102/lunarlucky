@@ -9,6 +9,7 @@ const { todayVN, ymd, maSo, maTam } = require('./format');
 const lo = require('./lo');
 const giao = require('./giao');
 const tb = require('./thong-bao');
+const mau = require('./mau');
 
 const LOAI = { nhap: 'Nhập kho', xuat: 'Xuất khác', kiem: 'Kiểm kho', don: 'Đơn hàng', tra: 'Khách trả hàng', dong: 'Đóng hộp' };
 const DA_DI = ['shipping', 'completed'];
@@ -49,11 +50,12 @@ async function dongBoMotDon(orderId) {
   });
 }
 
-/** Bảng kho: mẫu đang bán + mẫu đã có trong sổ kho. nghi: lấy cả mẫu ngừng bán chưa có gì trong kho. nhuCau: nơi gọi đã tính sẵn (sau dongBoDon) thì đưa vào, khỏi tính 2 lần. */
-async function bang({ nghi = false, nhuCau = null } = {}) {
+/** Bảng kho: mẫu đang bán + mẫu đã có trong sổ kho. nghi: lấy cả mẫu ngừng bán chưa có gì trong kho. nhuCau: nơi gọi đã tính sẵn (sau dongBoDon) thì đưa vào, khỏi tính 2 lần.
+ *  Món nhiều màu: mỗi màu một dòng; dòng tên chung chỉ còn khi giữ số cũ ghi gộp hoặc có giỏ chưa chọn màu. goc: lấy đủ dòng tên chung, kèm soMau. */
+async function bang({ nghi = false, nhuCau = null, goc = false } = {}) {
   await dongBoDon();
   const [prods, ton, daDem, mo, nc, dot] = await Promise.all([
-    db('products').orderBy('name').select('id', 'sku', 'name', 'price', 'gia_10', 'gia_50', 'gia_100', 'cost_price', 'cost_price_si', 'is_active', 'image_id', 'nhom', 'loai', 'don_vi', 'co_han', 'cong_dong'),
+    db('products').orderBy('name').select('id', 'sku', 'name', 'price', 'gia_10', 'gia_50', 'gia_100', 'cost_price', 'cost_price_si', 'is_active', 'image_id', 'nhom', 'loai', 'don_vi', 'co_han', 'cong_dong', 'cha_id', 'mau'),
     db('kho_so').groupBy('product_id').select('product_id').sum({ n: 'delta' }),
     db('kho_so').whereIn('loai', ['nhap', 'xuat', 'kiem', 'dong']).distinct('product_id'),
     db('order_items as i').join('orders as o', 'o.id', 'i.order_id').whereNotNull('i.product_id').whereIn('o.status', CHUA_DI)
@@ -69,13 +71,16 @@ async function bang({ nghi = false, nhuCau = null } = {}) {
   }
   const boQua = new Set(mo.filter((l) => l.status === 'new' && awaitingMoney(l)).map((l) => l.order_id));
   for (const r of dot) if (!boQua.has(r.order_id)) giu.set(r.product_id, (giu.get(r.product_id) || 0) - Number(r.n)); // đã giao theo đợt thì không còn giữ
-  return prods.filter((p) => nghi || p.is_active || dem.has(p.id) || giu.has(p.id) || nc.mon.has(p.id)).map((p) => {
+  const coMau = new Set(prods.filter((p) => p.cha_id && (p.is_active || tonMap.get(p.id))).map((p) => p.cha_id));
+  const rows = prods.filter((p) => nghi || p.is_active || coMau.has(p.id) || dem.has(p.id) || giu.has(p.id) || nc.mon.has(p.id)).map((p) => {
     const t = tonMap.get(p.id) || 0;
     // Món lẻ: "giữ" = số cần để đóng các đơn đang chờ, "thiếu" = phải mua. Hộp có công thức: "thiếu" = phải đóng.
     const m = p.loai === 'mon' ? nc.mon.get(p.id) || { can: 0, thieu: 0 } : null; const coCT = nc.coCT.has(p.id);
     const g = m ? m.can : giu.get(p.id) || 0;
     return { ...p, ton: t, giu: g, trong: t - g, thieu: m ? m.thieu : coCT ? nc.hop.get(p.id) || 0 : Math.max(0, g - t), coCT, daDem: dem.has(p.id) };
   });
+  const con = mau.gom(rows.filter((h) => h.is_active || h.ton)); for (const h of rows) if (con.has(h.id)) h.soMau = con.get(h.id).length;
+  return goc ? rows : rows.filter((h) => (h.soMau || (h.cha_id && !h.is_active) ? h.ton || h.giu || h.thieu : true)).map((h) => (h.soMau ? { ...h, name: mau.tenGoc(h) } : h));
 }
 
 const DAU_PHIEU = { nhap: 'PN', xuat: 'PX', kiem: 'PK' };
@@ -144,6 +149,7 @@ async function ghiPhieu({ loai, lines, note, by, nccId = null, layHd = false, gi
         truocKhi.set(lo.khoa(p.id, han), truoc);
         const delta = loai === 'nhap' ? l.qty : loai === 'xuat' ? -l.qty : l.qty - truoc;
         const [dongDau] = await trx('kho_so').insert({ product_id: p.id, loai, delta, phieu: phieu || maTam(), han_dung: han, gia_nhap: loai === 'nhap' ? l.giaNhap ?? null : loai === 'xuat' && laMon && gia.lo(p.id, han) != null ? Math.round(gia.lo(p.id, han)) : null, note: String(note || '').trim().slice(0, 200) || null, created_by: by || null });
+        if (loai !== 'xuat' && l.qty) await mau.bat(trx, [p.id]);
         if (!phieu) { phieu = maSo(DAU_PHIEU[loai], dongDau); await trx('kho_so').where({ id: dongDau }).update({ phieu }); }
       }
     };
@@ -206,10 +212,11 @@ async function dsPhieu(loai, limit = 60, phieu = null) {
   });
 }
 
+/** productId: một mã, hoặc danh sách mã khi xem chung các màu của một món. */
 async function lichSu(productId, limit = 100) {
-  return db('kho_so as k').leftJoin('orders as o', 'o.id', 'k.order_id').where('k.product_id', productId).whereNot('k.loai', 'dau_ky')
+  return db('kho_so as k').join('products as p', 'p.id', 'k.product_id').leftJoin('orders as o', 'o.id', 'k.order_id').whereIn('k.product_id', [productId].flat()).whereNot('k.loai', 'dau_ky')
     .andWhere((w) => w.whereNull('k.note').orWhereNot('k.note', 'Trước khi dùng sổ kho'))
-    .orderBy('k.id', 'desc').limit(limit).select('k.*', 'o.code', 'o.customer_name');
+    .orderBy('k.id', 'desc').limit(limit).select('k.*', 'o.code', 'o.customer_name', 'p.mau');
 }
 
 /** Tiền vốn món lẻ xuất bỏ (hỏng, hết hạn, cho tặng) trong kỳ: trừ vào lợi nhuận, không tính vào giá vốn của đơn nào. */
