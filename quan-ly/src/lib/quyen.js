@@ -1,12 +1,14 @@
 /** Ai mở được gì. Đường dẫn không có trong bảng DUONG thì chỉ chủ vào được, nên thêm trang mới phải khai ở đây. */
-const VAI = { chu: 'Chủ', nha: 'Người nhà', ketoan: 'Kế toán' };
-const GOM = { nha: ['ban', 'don', 'thu', 'kho', 'phieu'], ketoan: ['don', 'thu', 'quy', 'ncc'] };
+const VAI = { chu: 'Chủ', nha: 'Người nhà', ketoan: 'Kế toán', nvkho: 'Nhân viên kho' };
+const GOM = { nha: ['chung', 'ban', 'don', 'thu', 'kho', 'dem', 'phieu'], ketoan: ['chung', 'don', 'thu', 'quy', 'ncc'], nvkho: ['dem'] };
 const THEM = { nha: ['von', 'quy', 'ncc'], ketoan: ['von', 'phieu'] }; // chủ bật "xem giá vốn, lãi"
+const PHU = Object.keys(VAI).filter((v) => v !== 'chu'); // các vai chủ được cấp cho người khác
+const DAU = { nvkho: '/kiem-hang' }; // vai không có Tổng quan thì mở phần mềm là vào thẳng trang này
 
-// ban: bán, sửa đơn · don: xem đơn, khách · thu: thu tiền khách · kho: hàng hóa, nhập, kiểm, đóng · phieu: xem phiếu nhập · quy: sổ quỹ · ncc: nhà cung cấp · von: giá vốn, lãi, báo cáo
+// chung: tổng quan, thông báo, hỏi số liệu · dem: đếm số lượng, chụp ảnh hàng · ban: bán, sửa đơn · don: xem đơn, khách · thu: thu tiền khách · kho: hàng hóa, nhập, kiểm, đóng · phieu: xem phiếu nhập · quy: sổ quỹ · ncc: nhà cung cấp · von: giá vốn, lãi, báo cáo
 const DUONG = [
-  ['GET', /^\/$/, 'moi'], ['GET', /^\/media\/\d+$/, 'moi'], ['GET', /^\/khac$/, 'moi'], ['*', /^\/thong-bao(\/(moi|may|tat|thu|loai))?$/, 'moi'], ['GET', /^\/cai-dat$/, 'moi'], ['POST', /^\/cai-dat\/mat-khau$/, 'moi'],
-  ['*', /^\/hoi$/, 'moi'], // từng câu xét quyền riêng trong lib/hoi.js
+  ['GET', /^\/$/, 'chung'], ['GET', /^\/media\/\d+$/, 'moi'], ['GET', /^\/khac$/, 'chung'], ['*', /^\/thong-bao(\/(moi|may|tat|thu|loai))?$/, 'chung'], ['GET', /^\/cai-dat$/, 'moi'], ['POST', /^\/cai-dat\/mat-khau$/, 'moi'],
+  ['*', /^\/hoi$/, 'chung'], // từng câu xét quyền riêng trong lib/hoi.js
   ['*', /^\/ban-hang$/, 'ban'], ['GET', /^\/ban-hang\/qr$/, 'ban'], ['*', /^\/tao-set$/, 'ban'],
   ['*', /^\/bao-gia\/(tao|\d+\/sua)$/, 'ban'], ['GET', /^\/bao-gia(\/\d+(\/in)?)?$/, 'don'], ['POST', /^\/bao-gia(\/\d+\/(chot|huy|mo-lai))?$/, 'ban'],
   ['POST', /^\/don-hang\/\d+\/dot(\/\d+(\/(xong|chua|xoa))?)?$/, 'ban'], ['GET', /^\/don-hang\/\d+\/(phieu-giao|qr)$/, 'don'],
@@ -15,7 +17,7 @@ const DUONG = [
   ['POST', /^\/don-hang\/\d+\/(trang-thai|sua|dieu-chinh)$/, 'ban'], ['POST', /^\/khach-hang(\/[^/]+\/(sua|xoa))?$/, 'ban'],
   ['*', /^\/tra-hang\/tao$/, 'ban'], ['GET', /^\/tra-hang(\/\d+)?$/, 'don'], ['POST', /^\/tra-hang(\/\d+\/huy)?$/, 'ban'],
   ['GET', /^\/nhap-hang\/PN[^/]*$/, 'phieu'],
-  ['*', /^\/kiem-hang(\/|$)/, 'kho'],
+  ['*', /^\/kiem-hang(\/(ds|mon\/\d+))?$/, 'dem'], ['POST', /^\/kiem-hang\/mon$/, 'kho'], // thêm món mới thì phải có quyền kho
   ['*', /^\/(hang-hoa|nhap-hang|kiem-kho|xuat-khac|dong-hop)(\/|$)/, 'kho'], ['GET', /^\/(can-mua|han-dung)$/, 'kho'],
   ['*', /^\/nha-cung-cap(\/|$)/, 'ncc'], ['*', /^\/hoa-don-vat(\/|$)/, 'ncc'], ['*', /^\/so-quy(\/|$)/, 'quy'], ['GET', /^\/bao-cao$/, 'von'],
 ];
@@ -28,6 +30,7 @@ const can = (method, path) => (DUONG.find(([m, r]) => (m === '*' || m === (metho
 
 function gac(req, res, next) {
   if (duoc(req.user, can(req.method, req.path))) return next();
+  if (req.method === 'GET' && DAU[req.user.vai] && ['/', '/khac'].includes(req.path)) return res.redirect(DAU[req.user.vai]);
   res.status(403).render('loi', { title: 'Chưa được phép', chu: 'Tài khoản của bạn không dùng được phần này. Cần thì nhờ chủ cửa hàng mở quyền.' });
 }
-module.exports = { VAI, duoc, can, gac };
+module.exports = { VAI, PHU, duoc, can, gac };

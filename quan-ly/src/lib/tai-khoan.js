@@ -2,7 +2,7 @@
 const bcrypt = require('bcryptjs');
 const db = require('../db');
 
-const { VAI } = require('./quyen');
+const { VAI, PHU } = require('./quyen');
 
 const chuan = (s) => String(s || '').normalize('NFC').trim().toLowerCase();
 function loi({ ten, dangNhap, matKhau }) {
@@ -16,7 +16,7 @@ async function tao({ ten, dangNhap, matKhau, vai = 'nha', xemVon = false }) {
   const e = loi({ ten: ten || '', dangNhap: dangNhap || '', matKhau });
   if (e) return { error: e };
   if (!VAI[vai]) return { error: 'Chọn vai trò.' };
-  const row = { vai, xem_von: vai === 'chu' || !!xemVon, ten: String(ten).normalize('NFC').trim().slice(0, 80), dang_nhap: chuan(dangNhap), password_hash: await bcrypt.hash(matKhau, 11) };
+  const row = { vai, xem_von: vai === 'chu' || (vai !== 'nvkho' && !!xemVon), ten: String(ten).normalize('NFC').trim().slice(0, 80), dang_nhap: chuan(dangNhap), password_hash: await bcrypt.hash(matKhau, 11) };
   if (await db('users').where({ dang_nhap: row.dang_nhap }).first('id')) return { error: `Đã có tên đăng nhập ${row.dang_nhap}.` };
   const [id] = await db('users').insert(row);
   return { user: await db('users').where({ id }).first() };
@@ -41,8 +41,8 @@ async function doiQuyen(id, vai, xemVon) {
   const u = await db('users').where({ id }).first();
   if (!u) return { error: 'Không tìm thấy tài khoản.' };
   if (u.vai === 'chu') return { error: 'Không đổi quyền tài khoản chủ được.' };
-  if (!['nha', 'ketoan'].includes(vai)) return { error: 'Chọn vai trò.' };
-  await db('users').where({ id }).update({ vai, xem_von: !!xemVon });
+  if (!PHU.includes(vai)) return { error: 'Chọn vai trò.' };
+  await db('users').where({ id }).update({ vai, xem_von: vai !== 'nvkho' && !!xemVon });
   return { ten: u.ten };
 }
 module.exports = { doiQuyen, tao, kiemTra, doiMatKhau };

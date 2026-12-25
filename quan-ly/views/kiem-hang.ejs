@@ -1,21 +1,21 @@
-<%- include('_dau', { dauRieng: 1 }) %>
-<div class="dt dt-dau dt-tron"><a class="dt-nut" href="<%= G %>/khac" aria-label="Quay lại"><svg class="ic"><use href="#i-lui"/></svg></a><b>Kiểm hàng</b></div>
+<% const suaHang = duoc('kho'); /* nhân viên kho chỉ đếm và chụp ảnh: không thấy giá, không đổi tên, không thêm món */ %><%- include('_dau', { dauRieng: 1 }) %>
+<div class="dt dt-dau dt-tron"><% if (suaHang) { %><a class="dt-nut" href="<%= G %>/khac" aria-label="Quay lại"><svg class="ic"><use href="#i-lui"/></svg></a><% } %><b>Kiểm hàng</b></div>
 <div class="kh" data-kiem-hang data-csrf="<%= csrfToken %>">
-<div class="kh-dau an-dt"><h1>Kiểm hàng</h1><button class="nut" type="button" data-mon-moi>+ Món mới</button></div>
+<div class="kh-dau an-dt"><h1>Kiểm hàng</h1><% if (suaHang) { %><button class="nut" type="button" data-mon-moi>+ Món mới</button><% } %></div>
 <div class="kh-loc"><div class="o-tim"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><input type="search" data-tim placeholder="Theo mã, tên hàng" aria-label="Tìm món" autocomplete="off"></div>
-<div class="kh-tab" role="group" aria-label="Lọc món"><% [['het', 'Tất cả'], ['dem', 'Chưa đếm'], ['anh', 'Thiếu ảnh'], ['gia', 'Thiếu giá']].forEach(([k, t]) => { %><button type="button" data-loc="<%= k %>" aria-pressed="false"><%= t %> <b></b></button><% }) %></div></div>
+<div class="kh-tab" role="group" aria-label="Lọc món"><% [['het', 'Tất cả'], ['dem', 'Chưa đếm'], ['anh', 'Thiếu ảnh'], ...(suaHang ? [['gia', 'Thiếu giá']] : [])].forEach(([k, t]) => { %><button type="button" data-loc="<%= k %>" aria-pressed="false"><%= t %> <b></b></button><% }) %></div></div>
 <p class="kh-tong"><b>Đã đếm</b><b data-da-dem></b></p>
 <div class="kh-ds" data-ds></div><p class="trong" data-trong hidden></p>
-<button class="dt dt-cong" type="button" data-mon-moi aria-label="Thêm món mới"><svg class="ic"><use href="#i-them"/></svg></button>
+<% if (suaHang) { %><button class="dt dt-cong" type="button" data-mon-moi aria-label="Thêm món mới"><svg class="ic"><use href="#i-them"/></svg></button><% } %>
 </div>
 <dialog class="kh-to" autofocus tabindex="-1" id="kh-mon" aria-labelledby="kh-tieu"><form data-f-mon novalidate autocomplete="off">
   <header><button type="button" data-dong aria-label="Đóng">×</button><h2 id="kh-tieu"><span data-tieu></span><small data-con-lai></small></h2><button type="submit" data-luu>Lưu</button></header>
   <p class="flash error" role="alert" data-loi hidden></p>
   <div class="kh-than" data-than>
-    <div class="kh-ai"><label class="kh-hinh"><input type="file" accept="image/*" data-hinh aria-label="Chụp hoặc chọn ảnh"><img data-xem alt="" hidden><span><svg class="ic" aria-hidden="true"><use href="#i-may-anh"/></svg><i data-chu-hinh>Chụp ảnh</i></span></label><div><div class="kh-o"><label>Tên hàng<textarea data-ten rows="1" maxlength="200" enterkeyhint="done"></textarea></label></div><small class="mo" data-ma></small></div></div>
+    <div class="kh-ai"><label class="kh-hinh"><input type="file" accept="image/*" data-hinh aria-label="Chụp hoặc chọn ảnh"><img data-xem alt="" hidden><span><svg class="ic" aria-hidden="true"><use href="#i-may-anh"/></svg><i data-chu-hinh>Chụp ảnh</i></span></label><div><div class="kh-o<%= suaHang ? '' : ' chi-xem' %>"><label><%= suaHang ? 'Tên hàng' : '' %><textarea data-ten rows="1" maxlength="200" enterkeyhint="done" <%- suaHang ? '' : 'readonly tabindex="-1" aria-label="Tên hàng"' %>></textarea></label></div><small class="mo" data-ma></small></div></div>
     <div class="kh-o" data-phan-moi><label>Đơn vị<input data-dvt maxlength="20" placeholder="hộp, gói, chai"></label><label>Nhóm<input data-nhom maxlength="60" list="kh-nhom" placeholder="bánh, kẹo, rượu"></label></div><datalist id="kh-nhom"><% nhom.forEach((n) => { %><option value="<%= n %>"></option><% }) %></datalist>
     <div class="kh-lo" data-lo></div><button class="kh-nut" type="button" data-them-lo>+ Thêm hạn khác</button>
-    <div class="kh-o"><% if (duoc('von')) { %><label data-o-nhap>Giá nhập<input data-gia-nhap data-tien-o inputmode="numeric" placeholder="0"></label><p data-khoa-nhap hidden>Giá nhập<b></b></p><% } %><label>Giá lẻ<input data-gia data-tien-o inputmode="numeric" placeholder="0"></label></div>
+    <% if (suaHang) { %><div class="kh-o"><% if (duoc('von')) { %><label data-o-nhap>Giá nhập<input data-gia-nhap data-tien-o inputmode="numeric" placeholder="0"></label><p data-khoa-nhap hidden>Giá nhập<b></b></p><% } %><label>Giá lẻ<input data-gia data-tien-o inputmode="numeric" placeholder="0"></label></div><% } %>
   </div>
 </form></dialog>
 <div class="kh-bao" role="status" aria-live="polite" data-bao></div>

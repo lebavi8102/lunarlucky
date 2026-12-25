@@ -10,14 +10,14 @@
 
   /* Danh sách */
   const hop = { dem: (h) => !h.dem, anh: (h) => !h.anh, gia: (h) => !h.gia || ('giaNhap' in h && !h.giaNhap && !h.khoaVon), het: () => true }; const het = { dem: 'Đã đếm hết.', anh: 'Món nào cũng có ảnh rồi.', gia: 'Món nào cũng có giá rồi.', het: 'Chưa có món nào.' };
-  let loc = 'dem'; try { loc = sessionStorage.getItem('kiem-loc') || 'dem'; } catch (_) { /* máy không cho lưu */ } if (!hop[loc]) loc = 'dem';
+  let loc = 'dem'; try { loc = sessionStorage.getItem('kiem-loc') || 'dem'; } catch (_) { /* máy không cho lưu */ } if (!hop[loc] || !$(`[data-loc=${loc}]`)) loc = 'dem';
   const ds = $('[data-ds]'); const oTim = $('[data-tim]');
   const xem = () => { const q = oTim.value.trim(); return q ? TimHang.tao(hang)(q) : { khop: hang.filter(hop[loc]), gan: [] }; };
   const ve = () => {
-    const r = xem(); const x = [...r.khop, ...r.gan]; const tim = !!oTim.value.trim(); const dong = x.map((h) => { const b = el('button', { type: 'button', className: 'kh-mon' }, h.anh ? el('img', { src: `/media/${h.anh}`, alt: '', loading: 'lazy', width: 52, height: 52 }) : el('i', { innerHTML: '<svg class="ic" aria-hidden="true"><use href="#i-may-anh"/></svg>' }), el('span', {}, el('b', { textContent: h.ten }), el('small', { textContent: [h.ma, h.nhom].filter(Boolean).join(' · ') })), el('span', { className: 'r' }, el('b', { textContent: h.gia ? tien(h.gia) : 'Chưa có giá', className: h.gia ? '' : 'chua' }), el('strong', { className: h.dem ? '' : 'chua', textContent: `Tồn: ${tien((h.dem || []).reduce((t, l) => t + l.sl, 0))}` }))); b.dataset.mon = h.id; return b; });
+    const r = xem(); const x = [...r.khop, ...r.gan]; const tim = !!oTim.value.trim(); const dong = x.map((h) => { const b = el('button', { type: 'button', className: 'kh-mon' }, h.anh ? el('img', { src: `/media/${h.anh}`, alt: '', loading: 'lazy', width: 52, height: 52 }) : el('i', { innerHTML: '<svg class="ic" aria-hidden="true"><use href="#i-may-anh"/></svg>' }), el('span', {}, el('b', { textContent: h.ten }), el('small', { textContent: [h.ma, h.nhom].filter(Boolean).join(' · ') })), el('span', { className: 'r' }, ...('gia' in h ? [el('b', { textContent: h.gia ? tien(h.gia) : 'Chưa có giá', className: h.gia ? '' : 'chua' })] : []), el('strong', { className: h.dem ? '' : 'chua', textContent: `Tồn: ${tien((h.dem || []).reduce((t, l) => t + l.sl, 0))}` }))); b.dataset.mon = h.id; return b; });
     if (r.gan.length) dong.splice(r.khop.length, 0, el('p', { className: 'gan-giong', textContent: 'Gần giống' })); ds.replaceChildren(...dong);
     $$('[data-loc]').forEach((b) => { b.setAttribute('aria-pressed', !tim && b.dataset.loc === loc); $('b', b).textContent = hang.filter(hop[b.dataset.loc]).length; }); $('[data-da-dem]').textContent = `${hang.filter((h) => h.dem).length}/${hang.length} hàng hóa`;
-    const t = $('[data-trong]'); t.hidden = !!x.length; t.textContent = tim ? 'Không thấy món này. Bấm nút + để thêm.' : het[loc];
+    const t = $('[data-trong]'); t.hidden = !!x.length; t.textContent = !tim ? het[loc] : $('[data-mon-moi]') ? 'Không thấy món này. Bấm nút + để thêm.' : 'Không thấy món này. Báo chủ cửa hàng thêm vào danh sách.';
   };
   oTim.addEventListener('input', ve); $$('[data-loc]').forEach((b) => b.addEventListener('click', () => { loc = b.dataset.loc; oTim.value = ''; try { sessionStorage.setItem('kiem-loc', loc); } catch (_) { /* máy không cho lưu */ } ve(); }));
 
@@ -42,13 +42,13 @@
   const oTen = q('ten'); const tenGon = () => oTen.value.replace(/\s+/g, ' ').trim(); const caoTen = () => { oTen.style.height = 'auto'; oTen.style.height = `${oTen.scrollHeight}px`; };
   oTen.addEventListener('input', caoTen); addEventListener('resize', () => { if (to.open) caoTen(); }); oTen.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); oTen.blur(); } });
   const docLo = () => $$('.kh-o', q('lo')).map((o) => o.doc());
-  const doc = () => ({ lo: JSON.stringify(docLo()), gia: q('gia').value, nhap: q('gia-nhap')?.value ?? '', anh: anhMoi, moi: dang.id ? '' : JSON.stringify([q('dvt').value, q('nhom').value]), ten: tenGon() });
+  const doc = () => ({ lo: JSON.stringify(docLo()), gia: q('gia')?.value ?? '', nhap: q('gia-nhap')?.value ?? '', anh: anhMoi, moi: dang.id ? '' : JSON.stringify([q('dvt').value, q('nhom').value]), ten: tenGon() });
   const daSua = () => { const x = doc(); return Object.keys(x).some((k) => x[k] !== goc[k]); };
-  const xemAnh = (src) => { const i = q('xem'); i.hidden = !src; if (src) i.src = src; else i.removeAttribute('src'); q('chu-hinh').textContent = src ? 'Đổi ảnh' : 'Chụp ảnh'; };
+  const xemAnh = (src) => { const i = q('xem'); i.hidden = !src; if (src) i.src = src; else i.removeAttribute('src'); q('chu-hinh').textContent = src ? 'Đổi ảnh' : 'Chụp ảnh'; q('hinh').disabled = !!dang.khoaAnh; q('hinh').parentElement.classList.toggle('khoa', !!dang.khoaAnh); };
   const keTiep = () => { const i = hangCho.indexOf(dang.id); return hangCho.slice(i + 1).map((id) => hang.find((h) => h.id === id)).find((h) => h && hop[loc](h)); };
   const mo = (h, cho = []) => {
     dang = h; hangCho = cho; anhMoi = ''; boQua = ''; lanAnh++; loi(''); q('tieu').textContent = h.id ? 'Kiểm hàng' : 'Món mới'; oTen.value = h.ten || ''; q('ma').textContent = h.id ? h.ma : 'Mã tự đặt theo tên'; q('phan-moi').hidden = !!h.id; q('dvt').value = ''; q('nhom').value = '';
-    xemAnh(h.anh ? `/media/${h.anh}` : ''); q('lo').replaceChildren(); (h.dem || (h.han?.length ? h.han.map((x) => ({ han: x })) : [{}])).forEach(themLo); soLo(); q('gia').value = tien(h.gia);
+    xemAnh(h.anh ? `/media/${h.anh}` : ''); q('lo').replaceChildren(); (h.dem || (h.han?.length ? h.han.map((x) => ({ han: x })) : [{}])).forEach(themLo); soLo(); if (q('gia')) q('gia').value = tien(h.gia);
     if (q('gia-nhap')) { q('gia-nhap').value = tien(h.giaNhap); q('o-nhap').hidden = !!h.khoaVon; q('khoa-nhap').hidden = !h.khoaVon; $('b', q('khoa-nhap')).textContent = h.giaNhap == null ? 'Theo từng món' : tien(h.giaNhap); }
     { const n = keTiep() ? hangCho.slice(hangCho.indexOf(h.id)).filter((id) => hang.some((y) => y.id === id && hop[loc](y))).length : 0; q('con-lai').textContent = n ? `Còn ${n} món` : ''; } goc = doc(); if (!to.open) to.showModal(); caoTen(); q('than').scrollTop = 0; if (matchMedia('(pointer: fine)').matches) (h.id ? $('input', q('lo')) : oTen).focus();
   };
@@ -59,7 +59,7 @@
   $$('[data-mon-moi]').forEach((b) => b.addEventListener('click', () => mo({ id: 0, ten: xem().khop.length ? '' : oTim.value.trim(), mon: true, dvt: '', han: [] }))); q('dvt').addEventListener('input', () => { $$('em', q('lo')).forEach((x) => { x.textContent = q('dvt').value; }); });
 
   const nhanAnh = async (t) => {
-    if (!t || !to.open || ban) return; const n = ++lanAnh;
+    if (!t || !to.open || ban || dang.khoaAnh) return; const n = ++lanAnh;
     try {
       const b = await createImageBitmap(t); const k = Math.min(1, 800 / Math.max(b.width, b.height)); const c = el('canvas', { width: Math.max(1, Math.round(b.width * k)), height: Math.max(1, Math.round(b.height * k)) });
       const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(b, 0, 0, c.width, c.height); b.close(); if (n !== lanAnh) return; anhMoi = c.toDataURL('image/jpeg', 0.85); xemAnh(anhMoi); loi('');

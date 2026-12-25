@@ -1,7 +1,7 @@
 const express = require('express');
 const db = require('../db');
 const tk = require('../lib/tai-khoan');
-const { VAI, duoc } = require('../lib/quyen');
+const { VAI, PHU, duoc } = require('../lib/quyen');
 const web = require('../lib/web');
 const gemini = require('../lib/gemini');
 const thuVat = require('../lib/doc-thu');
@@ -47,7 +47,7 @@ router.post('/cai-dat/chep-mau', async (req, res) => {
   ve(req, res, r, `Đã chép thêm ${r.moi} mẫu, ${r.anh} ảnh.${r.loi ? ` ${r.loi} ảnh chưa lấy được, bấm lại để lấy tiếp.` : ''}`);
 });
 router.post('/cai-dat/nguoi', async (req, res) => {
-  const b = req.body; const r = !['nha', 'ketoan'].includes(b.vai) ? { error: 'Chọn vai trò.' } : await tk.tao({ ten: b.ten, dangNhap: b.dang_nhap, matKhau: b.mat_khau, vai: b.vai, xemVon: b.xem_von === '1' });
+  const b = req.body; const r = !PHU.includes(b.vai) ? { error: 'Chọn vai trò.' } : await tk.tao({ ten: b.ten, dangNhap: b.dang_nhap, matKhau: b.mat_khau, vai: b.vai, xemVon: b.xem_von === '1' });
   ve(req, res, r, `Đã thêm tài khoản cho ${b.ten}.`);
 });
 router.post('/cai-dat/nguoi/:id/quyen', async (req, res) => { const r = await tk.doiQuyen(Number(req.params.id) || 0, req.body.vai, req.body.xem_von === '1'); ve(req, res, r, `Đã đổi quyền của ${r.ten}.`); });

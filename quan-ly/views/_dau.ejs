@@ -22,23 +22,24 @@
 <%- include('_bieu-tuong') %>
 <% if (typeof bodyClass === 'undefined') { const o = (...p) => p.some((x) => x === '' ? path === '/' : path.startsWith(G + x)) ? 'aria-current="page"' : '';
 // Mỗi mục chỉ hiện khi người đang dùng được phép vào: [đường dẫn, tên, quyền, biểu tượng]
-const loc = (ds) => ds.filter(([, , q]) => duoc(q)); const coKho = duoc('kho');
+const loc = (ds) => ds.filter(([, , q]) => duoc(q)); const coKho = duoc('kho'); const chung = duoc('chung'); // không có quyền chung thì chỉ có trang việc của mình và Tài khoản
 const nhom = [
   ['Bán hàng', [['/ban-hang', 'Bán hàng', 'ban', 'bag'], ['/tao-set', 'Tạo set quà', 'ban', 'box'], ['/bao-gia', 'Báo giá', 'don', 'pen'], ['/don-hang?loc=chua-giao', 'Đặt hàng', 'don', 'truck'], ['/don-hang', 'Hóa đơn', 'don', 'file'], ['/tra-hang', 'Trả hàng', 'don', 'back'], ['/khach-hang', 'Khách hàng', 'don', 'users']]],
   ['Hàng hóa', [['/hang-hoa', 'Danh sách hàng hóa', 'kho', 'box'], ['/hang-hoa?loai=mon', 'Món lẻ', 'kho', 'bag'], ['/dong-hop', 'Đóng hộp', 'kho', 'box'], ['/han-dung', 'Hạn sử dụng', 'kho', 'calendar'], ['/kiem-hang', 'Kiểm hàng', 'kho', 'mat'], ['/kiem-kho', 'Phiếu kiểm kho', 'kho', 'pen'], ['/xuat-khac', 'Xuất khác', 'kho', 'logout']]],
   ['Mua hàng', [['/can-mua', 'Món cần mua', 'kho', 'file'], ['/nhap-hang', 'Nhập hàng', 'kho', 'truck'], ['/hoa-don-vat', 'Hóa đơn VAT', 'ncc', 'file'], ['/nha-cung-cap', 'Nhà cung cấp', 'ncc', 'building']]],
-  ['Tra cứu', [['/hoi', 'Hỏi số liệu', 'moi', 'search']]],
+  ['Tra cứu', [['/hoi', 'Hỏi số liệu', 'chung', 'search']]],
   ['Tiền', [['/so-quy', 'Sổ quỹ', 'quy', 'wallet'], ['/bao-cao', 'Báo cáo', 'von', 'chart']]],
 ].map(([t, ds]) => [t, loc(ds)]).filter(([, ds]) => ds.length); const cua = (t) => (nhom.find(([x]) => x === t) || [0, []])[1]; const a = ([u, t]) => `<a href="${G}${u}">${t}</a>`; %>
 <header class="top<%= user ? '' : ' chua-vao' %>">
   <div class="brand"><a class="logo" href="<%= G %>/" aria-label="<%= s.shop_name %>, về trang đầu"><%- include('_logo') %></a><% if (user) { %><div class="nho">
     <button type="button" data-doi-nen aria-label="Đổi nền sáng, tối" title="Đổi nền sáng, tối"><svg class="ic khi-toi" aria-hidden="true"><use href="#i-nang"/></svg><svg class="ic khi-sang" aria-hidden="true"><use href="#i-trang"/></svg></button>
-    <a class="chuong" href="<%= G %>/thong-bao" title="Thông báo" aria-label="Thông báo<%= chuaXem ? `, ${chuaXem} chưa xem` : '' %>" data-chuong data-csrf="<%= csrfToken %>" data-may="<%= coMay %>" <%- path === `${G}/thong-bao` ? 'aria-current="page"' : '' %>><svg class="ic" aria-hidden="true"><use href="#i-chuong"/></svg><b aria-hidden="true" <%= chuaXem ? '' : 'hidden' %>><%= chuaXem > 99 ? '99+' : chuaXem %></b></a>
+    <% if (chung) { %><a class="chuong" href="<%= G %>/thong-bao" title="Thông báo" aria-label="Thông báo<%= chuaXem ? `, ${chuaXem} chưa xem` : '' %>" data-chuong data-csrf="<%= csrfToken %>" data-may="<%= coMay %>" <%- path === `${G}/thong-bao` ? 'aria-current="page"' : '' %>><svg class="ic" aria-hidden="true"><use href="#i-chuong"/></svg><b aria-hidden="true" <%= chuaXem ? '' : 'hidden' %>><%= chuaXem > 99 ? '99+' : chuaXem %></b></a><% } %>
     <details class="an tk-menu" data-tu-dong><summary><span class="chu-dau" aria-hidden="true"><%= String(user.ten).trim().split(/\s+/).at(-1).slice(0, 1).toUpperCase() %></span><%= user.ten %><svg class="ic" aria-hidden="true"><use href="#i-xuong"/></svg></summary><div class="tk-o"><%- include('_chon-nen') %>
       <a href="<%= G %>/cai-dat" <%- o('/cai-dat') %>><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg><%= duoc('chu') ? 'Cài đặt' : 'Tài khoản' %></a>
       <form action="<%= G %>/dang-xuat" method="post"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button type="submit"><svg class="ic" aria-hidden="true"><use href="#i-logout"/></svg>Đăng xuất</button></form></div></details><span class="chi-dt"><%= user.ten %></span></div><% } %></div>
   <% if (user) { %><nav class="menu" aria-label="Menu chính"><div>
-    <span><a href="<%= G %>/" <%- o('') %>>Tổng quan</a></span>
+    <% if (chung) { %><span><a href="<%= G %>/" <%- o('') %>>Tổng quan</a></span><% } %>
+    <% if (!coKho && duoc('dem')) { %><span><a href="<%= G %>/kiem-hang" <%- o('/kiem-hang') %>>Kiểm hàng</a></span><% } %>
     <% if (coKho) { const h = cua('Hàng hóa'); %><span><a href="<%= G %>/hang-hoa" <%- o('/hang-hoa', '/kiem-hang', '/kiem-kho', '/xuat-khac', '/dong-hop', '/han-dung') %>>Hàng hóa</a>
       <div class="xo hai-cot"><p><b>Hàng hóa</b><%- h.slice(0, 2).map(a).join('') %></p><p><b>Kho hàng</b><%- h.slice(2).map(a).join('') %></p></div></span>
     <span><a href="<%= G %>/nhap-hang" <%- o('/nhap-hang', '/nha-cung-cap', '/can-mua', '/hoa-don-vat') %>>Mua hàng</a>
@@ -52,8 +53,8 @@ const nhom = [
     <% if (duoc('ban')) { %><a class="ban" href="<%= G %>/ban-hang"><svg class="ic"><use href="#i-bag"/></svg>Bán hàng</a><% } %>
   </div></nav><% } %>
 </header>
-<% const dtDau = user && !locals.dauRieng && !['/', '/hoi', '/khac'].includes(path) ? { ten: title, lui: path.split('/').length > 2 ? path.slice(0, path.lastIndexOf('/')) : '/khac', ...(locals.dt || {}) } : null; if (user && !locals.anDay) { %><%- include('_day') %><% } %>
+<% const dtDau = user && !locals.dauRieng && !['/', '/hoi', '/khac'].includes(path) ? { ten: title, lui: path.split('/').length > 2 ? path.slice(0, path.lastIndexOf('/')) : chung ? '/khac' : '', ...(locals.dt || {}) } : null; if (user && !locals.anDay) { %><%- include('_day') %><% } %>
 <main>
-<% if (dtDau) { %><div class="dt dt-dau dt-tron"><a class="dt-nut" href="<%= G + dtDau.lui %>" data-lui aria-label="Quay lại"><svg class="ic"><use href="#i-lui"/></svg></a><b><%= dtDau.ten %></b><% if (dtDau.nhan) { %><span class="nhan <%= dtDau.nhan[1] %>"><%= dtDau.nhan[0] %></span><% } %></div><% } %>
+<% if (dtDau) { %><div class="dt dt-dau dt-tron"><% if (dtDau.lui) { %><a class="dt-nut" href="<%= G + dtDau.lui %>" data-lui aria-label="Quay lại"><svg class="ic"><use href="#i-lui"/></svg></a><% } %><b><%= dtDau.ten %></b><% if (dtDau.nhan) { %><span class="nhan <%= dtDau.nhan[1] %>"><%= dtDau.nhan[0] %></span><% } %></div><% } %>
 <% if (user && path === `${G}/khac`) { %><%- include('_khac', { nhom }) %><% } %><% } %>
 <% if (flash && (flash.noi || (user && flash.type !== 'error' && typeof bodyClass === 'undefined'))) { %><div class="bao-noi" role="status"><span><%= flash.message %></span><% if (flash.lui) { %><form action="<%= G %>/hoa-don-vat/hoan-tac" method="post" data-mot-lan><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="ve" value="<%= path %>"><button type="submit">Hoàn tác</button></form><% } %></div><% } else if (flash) { %><div class="flash <%= flash.type %>" role="<%= flash.type === 'error' ? 'alert' : 'status' %>"><%= flash.message %></div><% } %>

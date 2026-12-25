@@ -1,5 +1,5 @@
 </main>
-<% if (user && path !== `${G}/hoi`) { %><%- include('_tro-ly') %><% } %>
+<% if (user && duoc('chung') && path !== `${G}/hoi`) { %><%- include('_tro-ly') %><% } %>
 <script src="<%= asset('/js/quan-ly.js') %>" defer></script>
 <script src="<%= asset('/js/giao-dien.js') %>" defer></script><% if (user) { %>
 <script src="<%= asset('/js/thong-bao.js') %>" defer></script>

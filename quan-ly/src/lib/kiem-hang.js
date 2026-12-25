@@ -14,8 +14,9 @@ const bay = async (f) => { try { return await f(); } catch (err) { if (err.nguoi
 const khoaDong = (q) => q.modify((x) => db.isMysql && x.forUpdate());
 const laGia = (g) => Number.isInteger(g) && g >= 0 && g <= 100000000;
 
-/** Hàng để kiểm: đang bán hoặc còn trong kho. Món chưa đếm thì không kèm số tồn, để người đếm không chép theo sổ. */
-async function danhSach(coVon) {
+/** Hàng để kiểm: đang bán hoặc còn trong kho. Món chưa đếm thì không kèm số tồn, để người đếm không chép theo sổ.
+ *  chiDem: người chỉ đếm và chụp ảnh thì không có giá; ảnh hộp quà đang dùng để bán (khoaAnh) thì không đổi được. */
+async function danhSach(coVon, chiDem = false) {
   await kho.dongBoDon();
   const [ds, lots, ton, dem, huy, gia, coNhap, ct] = await Promise.all([
     db('products').orderBy('name').select('id', 'sku', 'name', 'loai', 'don_vi', 'nhom', 'image_id', 'price', 'cost_price', 'is_active'), lo.tonLo(), db('kho_so').groupBy('product_id').select('product_id').sum({ n: 'delta' }),
@@ -26,7 +27,7 @@ async function danhSach(coVon) {
   return ds.filter((p) => p.is_active || con.get(p.id)).map((p) => {
     const mon = p.loai === 'mon'; const cuaMon = lots.filter((l) => l.id === p.id); const g = !coVon ? null : mon ? gia.moi(p.id) : p.cost_price;
     const so = !roi.has(p.id) ? null : mon ? (cuaMon.length ? cuaMon.map((l) => ({ han: l.han, sl: l.ton })) : [{ han: null, sl: 0 }]) : [{ han: null, sl: con.get(p.id) || 0 }];
-    return { id: p.id, ma: p.sku || '', ten: p.name, mon, dvt: p.don_vi || (mon ? '' : 'hộp'), nhom: p.nhom || '', anh: p.image_id, gia: p.price || null, dem: so, han: cuaMon.filter((l) => l.han).map((l) => l.han), ...(coVon ? { giaNhap: g == null ? null : Math.round(g), khoaVon: mon ? theoPhieu.has(p.id) : ct.has(p.id) } : {}) };
+    return { id: p.id, ma: p.sku || '', ten: p.name, mon, dvt: p.don_vi || (mon ? '' : 'hộp'), nhom: p.nhom || '', anh: p.image_id, ...(chiDem ? { khoaAnh: !mon && !!p.image_id } : { gia: p.price || null }), dem: so, han: cuaMon.filter((l) => l.han).map((l) => l.han), ...(coVon ? { giaNhap: g == null ? null : Math.round(g), khoaVon: mon ? theoPhieu.has(p.id) : ct.has(p.id) } : {}) };
   });
 }
 
@@ -64,18 +65,18 @@ async function ghiDem(trx, p, ds, k, dsPhieu, by) {
   const r = await kho.ghiPhieu({ loai: 'kiem', lines: lines.map((l) => ({ productId: p.id, qty: l.sl, han: l.han })), note: k.note, by, trx, ma: k.phieu }); if (r.error) nem(r.error);
   // Sửa số nhiều lần trong ngày: phiếu chỉ giữ số cuối, so với tồn trước lần đếm đầu
   const da = await trx('kho_so').where({ phieu: k.phieu, product_id: p.id }).groupBy('han_dung').select('han_dung').sum({ n: 'delta' }); const gia = await lo.gia([p.id], trx); const cu = dsPhieu.filter((l) => l.id !== p.id);
-  for (const d of da) { const han = d.han_dung || null; const sl = lines.find((l) => l.han === han)?.sl || 0; const ton = sl - Number(d.n); const g = mon ? gia.lo(p.id, han) : p.cost_price_si ?? p.cost_price; if (sl || ton || da.length === 1) cu.push({ id: p.id, han, nsx: null, sl, ton, gia: g == null ? null : Math.round(g) }); }
+  for (const d of da) { const han = d.han_dung || null; const sl = lines.find((l) => l.han === han)?.sl || 0; const ton = sl - Number(d.n); const g = mon ? gia.lo(p.id, han) : p.cost_price_si ?? p.cost_price; if (sl || ton || da.length === 1) cu.push({ id: p.id, han, nsx: null, sl, ton, gia: g == null ? null : Math.round(g), by: by || null }); }
   await trx('phieu_kiem').where({ phieu: k.phieu }).update({ ds: JSON.stringify(cu), xong_by: by || null, xong_luc: new Date() });
   if (mon) await trx('products').where({ id: p.id }).update({ co_han: ds.some((l) => l.han) });
 }
 
 const trungTen = async (trx, ten, id = 0) => { const khoa = slugify(ten); return (await trx('products').select('id', 'name')).find((p) => p.id !== id && slugify(p.name) === khoa); };
 /** b: chỉ gồm phần vừa sửa { ds: [{ han, sl }], ten, gia, giaNhap, anh }. Đổi tên thì mã hàng giữ nguyên. */
-const luuMon = (id, b, by, coVon) => bay(async () => {
-  const p0 = await db('products').where({ id: Number(id) || 0 }).first(); if (!p0) nem('Không tìm thấy món này.'); const x = soat(b, p0.loai === 'mon', coVon);
+const luuMon = (id, b, by, coVon, chiDem = false) => bay(async () => {
+  const p0 = await db('products').where({ id: Number(id) || 0 }).first(); if (!p0) nem('Không tìm thấy món này.'); const x = soat(chiDem ? { ...('ds' in b && { ds: b.ds }), anh: b.anh } : b, p0.loai === 'mon', coVon);
   let k = null; if (x.ds) { await kho.dongBoDon(); k = await phieuNgay(by); }
   await db.transaction(async (trx) => {
-    const dsPhieu = k && await khoaPhieu(trx, k); const p = await khoaDong(trx('products').where({ id: p0.id })).first(); if (!p) nem('Không tìm thấy món này.'); const sua = {};
+    const dsPhieu = k && await khoaPhieu(trx, k); const p = await khoaDong(trx('products').where({ id: p0.id })).first(); if (!p) nem('Không tìm thấy món này.'); const sua = {}; if (chiDem && x.anh && p.image_id && p.loai !== 'mon') nem('Hộp này đã có ảnh rồi. Cần đổi thì nhờ chủ cửa hàng.');
     if (x.ten && x.ten !== p.name) { const co = slugify(x.ten) !== slugify(p.name) && await trungTen(trx, x.ten, p.id); if (co) nem(`Đã có "${co.name}" trong danh sách. Ghi tên khác.`); sua.name = x.ten; }
     if ('gia' in x) sua.price = x.gia; if ('giaNhap' in x) sua.cost_price = x.giaNhap; if (x.anh) [sua.image_id] = await trx('media').insert(x.anh);
     if (Object.keys(sua).length) await trx('products').where({ id: p.id }).update(sua); if (x.anh && p.image_id) await trx('media').where({ id: p.image_id }).del();

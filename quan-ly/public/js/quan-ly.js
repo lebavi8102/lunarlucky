@@ -37,6 +37,7 @@
     choQr = setTimeout(() => { const n = so(e.target.value); if (n > 0 && n <= Number(h.dataset.max)) h.src = `${h.dataset.qr}?tien=${n}`; }, 350);
   });
   document.addEventListener('change', (e) => { if (!e.target.matches('[data-chon-ai]')) return; const m = $('[data-moi]', e.target.form); m.hidden = e.target.value !== 'moi'; const i = $('input', m); i.required = !m.hidden; if (!m.hidden) i.focus(); });
+  document.addEventListener('change', (e) => { if (e.target.name !== 'vai') return; const o = $('[data-xem-von]', e.target.form); if (o) o.hidden = e.target.value === 'nvkho'; }); // nhân viên kho không có phần xem giá vốn
   document.querySelectorAll('form[data-mot-lan]').forEach((f) => f.addEventListener('submit', () => { const b = $('[type=submit]', f); b.disabled = true; if (f.dataset.dang) b.textContent = f.dataset.dang; }));
   // Điện thoại: nút tìm, nút thao tác khác ở đầu trang; nút mắt ẩn số tiền
   document.querySelectorAll('[data-bat]').forEach((b) => b.addEventListener('click', () => { const t = b.closest('.trang'); const mo = t.classList.toggle(b.dataset.bat); b.setAttribute('aria-expanded', mo); if (mo && b.dataset.bat === 'mo-tim') $('.o-tim input', t).focus(); }));
