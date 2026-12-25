@@ -114,7 +114,7 @@ router.post('/hang-hoa/nhap-file', docFile, async (req, res) => {
 });
 const docHang = (b) => ({ ...(b.mau !== undefined && { mau: b.mau }), nhom: b.nhom, name: b.name, sku: b.sku, anh: b.anh, bo_anh: b.bo_anh === '1', ma_tu: b.ma_tu === '1', loai: b.loai === 'mon' ? 'mon' : 'hop', don_vi: b.don_vi, co_han: b.co_han === '1', is_active: b.is_active === '1', ...Object.fromEntries(Object.keys(hang.GIA).map((k) => [k, so(b[k])])) });
 router.get('/hang-hoa/ma-goi-y', async (req, res) => res.json({ ma: await require('../lib/ma-mon').goiY(String(req.query.ten || '').slice(0, 200)) }));
-router.get('/hang-hoa/moi', (req, res) => res.render('hang-sua', { title: 'Thêm hàng', h: null, mon: req.query.loai === 'mon', loi: null }));
+router.get('/hang-hoa/moi', (req, res) => res.render('hang-sua', { title: 'Thêm hàng', h: null, mon: req.query.loai === 'mon', loi: null, giaPhieu: null }));
 router.get('/hang-hoa/:id', async (req, res, next) => {
   const tat = await kho.bang({ nghi: true, goc: true }); const id = Number(req.params.id); const nha = tat.find((x) => x.id === id)?.cha_id || id;
   const h = gomMau(tat.filter((x) => x.id === id || (nha === id && x.cha_id === id))).find((x) => x.id === id); if (!h) return next();
@@ -125,16 +125,18 @@ router.get('/hang-hoa/:id', async (req, res, next) => {
     lots: mon ? (await lo.tonLo(caNha)).map((l) => ({ ...l, gia: gia.lo(l.id, l.han), ...(!h.cac ? {} : l.id === h.id ? { mau: lo.tach(l.han).mau, han: lo.ngay(l.han) } : { mau: h.cac.find((m) => m.id === l.id).mau }) })) : [], giaMua: mon ? gia.moi(h.id) : null, nay: todayVN(),
     trongHop: mon ? await db('cong_thuc as c').join('products as p', 'p.id', 'c.product_id').join('products as m', 'm.id', 'c.mon_id').whereIn('c.mon_id', caNha).orderBy('p.name').select('p.id', 'p.name', 'c.qty', 'c.mon_id', 'm.mau') : [] });
 });
+/** Món đã nhập theo phiếu thì trang sửa hiện đúng giá trên phiếu, không để ô trống. */
+const giaPhieu = async (id) => (id ? (await lo.gia([Number(id)])).phieu(Number(id)) : null);
 router.get('/hang-hoa/:id/sua', async (req, res, next) => {
   const h = Number(req.params.id) ? await db('products').where({ id: Number(req.params.id) }).first() : null; if (h?.cha_id) h.name = (await db('products').where({ id: h.cha_id }).first('name')).name; // màu: ô tên là tên chung
-  return h ? res.render('hang-sua', { title: h.name, h, mon: h.loai === 'mon', loi: null }) : next();
+  return h ? res.render('hang-sua', { title: h.name, h, mon: h.loai === 'mon', loi: null, giaPhieu: await giaPhieu(h.id) }) : next();
 });
 router.post(['/hang-hoa', '/hang-hoa/:id'], async (req, res) => {
   const id = Number(req.params.id) || null; const moi = docHang(req.body);
   // Người không được xem giá vốn thì không sửa được giá vốn: giữ số đang có
   if (!duoc(req.user, 'von')) Object.assign(moi, { cost_price: null, cost_price_si: null }, id ? await db('products').where({ id }).first('cost_price', 'cost_price_si') : null);
   const r = await db.transaction((trx) => hang.luu(id, moi, trx));
-  if (r.error) return res.status(422).render('hang-sua', { title: 'Hàng hóa', h: { ...moi, id, cha_id: id && (await db('products').where({ id }).first('cha_id'))?.cha_id }, mon: moi.loai === 'mon', loi: r.error });
+  if (r.error) return res.status(422).render('hang-sua', { title: 'Hàng hóa', h: { ...moi, id, cha_id: id && (await db('products').where({ id }).first('cha_id'))?.cha_id }, mon: moi.loai === 'mon', loi: r.error, giaPhieu: await giaPhieu(id) });
   bao(req, 'success', `Đã lưu ${moi.name}.`);
   res.redirect(`${G}/hang-hoa/${r.id}`);
 });

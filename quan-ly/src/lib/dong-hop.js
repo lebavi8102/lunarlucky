@@ -164,7 +164,7 @@ async function dong({ productId, orderId = null, sl, hanTu, note, by }) {
       if (r.thieu && nhieuMau.has(m.id)) { chuaMau.push(ten.get(m.id)); continue; }
       if (r.thieu) { const kem = co(m.id); thieu.push(`${ten.get(m.id)} thiếu ${r.thieu} (kho có ${coSan}${kem > 0 ? `, ${kem} không đủ hạn` : ''})`); continue; }
       for (const l of r.lay) {
-        const g = gia.lo(m.id, l.han); if (g == null) throw loiND(`${ten.get(m.id)} chưa có giá mua. Ghi giá rồi đóng lại.`);
+        const g = gia.lo(m.id, l.han); if (g == null) throw loiND(`${ten.get(m.id)} chưa có giá nhập. Ghi giá rồi đóng lại.`);
         tien += g * l.sl; const hd = lo.ngay(l.han); if (hd && (!hanSom || hd < hanSom)) hanSom = hd;
         dongKho.push({ product_id: m.id, loai: 'dong', delta: -l.sl, han_dung: l.han, gia_nhap: Math.round(g) });
       }

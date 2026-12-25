@@ -502,7 +502,7 @@
       const cu = cungMau(); e.mau.value = cu ? mau.id : ''; if (mau && cu && !giaTay) e.gia.value = fmt.format(giaMau(n));
       const kq = $('[data-kq]', sf); kq.hidden = !ds.length; kq.className = `set-kq ${!n ? '' : thieu ? 'thieu' : 'du'}`; kq.textContent = !n ? 'Ghi số giỏ để xem cần mua gì.' : thieu ? `Phải mua thêm ${thieu} món.` : `Kho đủ hàng cho ${tien(n)} giỏ.`;
       chu('[data-mua]', tien(Math.round(mua))); chu('[data-von]', chuaGia || !ds.length ? '--' : tien(Math.round(von) + so(e.cong?.value)));
-      const tg = $('[data-thieu-gia]', sf); if (tg) { tg.hidden = !chuaGia; tg.textContent = `${chuaGia} món chưa có giá mua nên chưa cộng vào.`; }
+      const tg = $('[data-thieu-gia]', sf); if (tg) { tg.hidden = !chuaGia; tg.textContent = `${chuaGia} món chưa có giá nhập nên chưa cộng vào.`; }
       const gm = $('[data-ghi-mau]', sf); gm.hidden = !mau; gm.textContent = !mau ? '' : cu ? `Dùng mẫu có sẵn, đổi món chỉ áp dụng cho đơn này.${mau.san ? ` Kho có ${tien(mau.san)} giỏ đóng sẵn, bảng chưa trừ.` : ''}` : 'Tên khác mẫu cũ nên sẽ lưu thành set mới.';
       $('[data-luu-mau]', sf).hidden = !!cu; $('[data-trong]', sf).hidden = ds.length > 0; return { n, thieu };
     };

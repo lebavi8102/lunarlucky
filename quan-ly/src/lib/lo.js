@@ -21,7 +21,7 @@ async function tonLo(ids = null, q = db) {
     .sort((a, b) => a.id - b.id || ((x, y) => (x < y ? -1 : x > y ? 1 : 0))(a.han || '~', b.han || '~'));
 }
 
-/** Giá mua thật (đã trừ giảm giá trên phiếu nhập). lo(id, hạn): bình quân của hàng đang còn trong lô; moi(id): lần nhập gần nhất, không kể hàng tặng. Chưa nhập lần nào thì lấy giá mua dự kiến. Tên chung của món nhiều màu thì lấy lần nhập gần nhất của bất kỳ màu nào. */
+/** Giá mua thật (đã trừ giảm giá trên phiếu nhập). lo(id, hạn): bình quân của hàng đang còn trong lô; moi(id): lần nhập gần nhất, không kể hàng tặng. Chưa nhập lần nào thì lấy giá nhập ghi tay ở món đó. phieu(id): chỉ giá theo phiếu, chưa có thì null. Tên chung của món nhiều màu thì lấy lần nhập gần nhất của bất kỳ màu nào. */
 async function gia(ids = null, q = db) {
   const nha = (s, c) => ids && s.where((w) => w.whereIn(`${c}id`, ids).orWhereIn(`${c}cha_id`, ids));
   const mon = await q('products').where({ loai: 'mon' }).modify(nha, '').select('id', 'cost_price');
@@ -37,8 +37,8 @@ async function gia(ids = null, q = db) {
     }
     x.ton += r.delta; lo.set(k, x);
   }
-  const lay = (id) => moiNha.get(id) ?? moi.get(id) ?? duKien.get(id) ?? null;
-  return { moi: lay, lo: (id, han) => lo.get(khoa(id, han))?.gia ?? lay(id) };
+  const phieu = (id) => moiNha.get(id) ?? moi.get(id) ?? null; const lay = (id) => phieu(id) ?? duKien.get(id) ?? null;
+  return { phieu, moi: lay, lo: (id, han) => lo.get(khoa(id, han))?.gia ?? lay(id) };
 }
 
 /** Lấy `can` cái từ các lô còn hạn tới hanTu, trừ thẳng vào `lo`. id = null: lấy mọi lô được đưa vào. → { lay: [{ han, sl }], thieu } */
