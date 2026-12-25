@@ -1,0 +1,32 @@
+<%# Hàng mới về: chỉ ghi món và số lượng, không có giá. Hai lớp .kh dùng chung với trang Kiểm hàng %>
+<%- include('_dau', { dauRieng: 1 }) %>
+<div class="dt dt-dau dt-tron"><% if (coKho) { %><a class="dt-nut" href="<%= G %>/nhap-hang" aria-label="Quay lại"><svg class="ic"><use href="#i-lui"/></svg></a><% } %><b>Hàng mới về</b></div>
+<div class="kh" data-hang-ve data-csrf="<%= csrfToken %>">
+<div class="kh-dau an-dt"><h1>Hàng mới về</h1><button class="nut xam" type="button" data-mon-moi>+ Món mới</button></div>
+<div class="kh-loc"><div class="o-tim"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><input type="search" data-tim placeholder="Tìm món vừa về" aria-label="Tìm món vừa về" autocomplete="off"></div></div>
+<p class="flash error" role="alert" data-loi-trang hidden></p>
+<p class="kh-tong" data-o-gio hidden><b data-tieu-gio></b><b data-tong-gio></b></p>
+<div class="kh-ds" data-ds></div><p class="trong" data-trong hidden></p><p class="kh-them" data-o-them hidden><button class="nut" type="button" data-mon-moi>+ Thêm món này</button></p>
+<div class="hv-cuoi" data-o-xong hidden><div class="kh-o"><label>Nơi giao<input data-note maxlength="200" placeholder="không bắt buộc" enterkeyhint="done" autocomplete="off"></label></div><button class="kh-nut" type="button" data-thoi hidden>Thôi sửa phiếu này</button></div>
+<button class="nut hv-xong" type="button" data-xong hidden></button>
+<div data-o-cho hidden><p class="kh-tong"><b>Đã ghi, chờ điền giá</b></p><div class="kh-ds" data-cho></div></div>
+<button class="dt dt-cong" type="button" data-mon-moi aria-label="Thêm món mới"><svg class="ic"><use href="#i-them"/></svg></button>
+</div>
+<dialog class="kh-to" autofocus tabindex="-1" id="kh-mon" aria-labelledby="kh-tieu"><form data-f-mon novalidate autocomplete="off">
+  <header><button type="button" data-dong aria-label="Đóng">×</button><h2 id="kh-tieu" data-tieu></h2><button type="submit" data-luu></button></header>
+  <p class="flash error" role="alert" data-loi hidden></p>
+  <div class="kh-than" data-than>
+    <div class="kh-ai"><label class="kh-hinh"><input type="file" accept="image/*" data-hinh aria-label="Chụp hoặc chọn ảnh"><img data-xem alt="" hidden><span><svg class="ic" aria-hidden="true"><use href="#i-may-anh"/></svg><i data-chu-hinh>Chụp ảnh</i></span></label><div><div class="kh-o" data-o-ten><label><span>Tên hàng</span><textarea data-ten rows="1" maxlength="200" enterkeyhint="done" aria-label="Tên hàng"></textarea></label></div><small class="mo" data-ma></small></div></div>
+    <div class="kh-giong" data-giong hidden></div>
+    <div class="kh-o" data-phan-moi><label>Đơn vị<input data-dvt maxlength="20" placeholder="hộp, gói, chai"></label><label>Nhóm<input data-nhom maxlength="60" list="kh-nhom" placeholder="bánh, kẹo, rượu"></label></div><datalist id="kh-nhom"><% nhom.forEach((n) => { %><option value="<%= n %>"></option><% }) %></datalist>
+    <div class="kh-lo" data-lo></div><div class="kh-hai"><button class="kh-nut" type="button" data-them-lo>+ Thêm hạn khác</button><button class="kh-nut" type="button" data-them-mau>+ Thêm màu</button></div>
+    <p class="kh-tien" data-o-ton hidden><span data-chu-ton></span><b data-ton></b></p>
+    <p class="hv-nhac" data-dem-nay hidden>Hôm nay món này đã đếm rồi. Nếu lúc đếm đã tính cả hàng mới về thì đừng ghi nữa.</p>
+    <button class="kh-nut hv-bo" type="button" data-bo hidden>Bỏ món này</button>
+  </div>
+</form></dialog>
+<div class="kh-bao" role="status" aria-live="polite" data-bao></div>
+<script type="application/json" id="du-ve"><%- nhung(du) %></script>
+<script src="<%= asset('/js/ghi-mon.js') %>" defer></script>
+<script src="<%= asset('/js/hang-ve.js') %>" defer></script>
+<%- include('_cuoi') %>

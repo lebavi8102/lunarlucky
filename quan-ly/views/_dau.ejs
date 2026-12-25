@@ -39,7 +39,7 @@ const nhom = [
       <form action="<%= G %>/dang-xuat" method="post"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button type="submit"><svg class="ic" aria-hidden="true"><use href="#i-logout"/></svg>Đăng xuất</button></form></div></details><span class="chi-dt"><%= user.ten %></span></div><% } %></div>
   <% if (user) { %><nav class="menu" aria-label="Menu chính"><div>
     <% if (chung) { %><span><a href="<%= G %>/" <%- o('') %>>Tổng quan</a></span><% } %>
-    <% if (!coKho && duoc('dem')) { %><span><a href="<%= G %>/kiem-hang" <%- o('/kiem-hang') %>>Kiểm hàng</a></span><% } %>
+    <% if (!coKho && duoc('dem')) { %><span><a href="<%= G %>/kiem-hang" <%- o('/kiem-hang') %>>Kiểm hàng</a></span><span><a href="<%= G %>/hang-moi-ve" <%- o('/hang-moi-ve') %>>Hàng mới về</a></span><% } %>
     <% if (coKho) { const h = cua('Hàng hóa'); %><span><a href="<%= G %>/hang-hoa" <%- o('/hang-hoa', '/kiem-hang', '/kiem-kho', '/xuat-khac', '/dong-hop', '/han-dung') %>>Hàng hóa</a>
       <div class="xo hai-cot"><p><b>Hàng hóa</b><%- h.slice(0, 2).map(a).join('') %></p><p><b>Kho hàng</b><%- h.slice(2).map(a).join('') %></p></div></span>
     <span><a href="<%= G %>/nhap-hang" <%- o('/nhap-hang', '/nha-cung-cap', '/can-mua', '/hoa-don-vat') %>>Mua hàng</a>

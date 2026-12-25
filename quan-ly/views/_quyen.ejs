@@ -1,4 +1,4 @@
 <label class="chon-vai ca"><input type="radio" name="vai" value="nha" required <%= n && n.vai === 'nha' ? 'checked' : '' %>><span><b>Người nhà</b>Bán hàng, hàng hóa, nhập hàng, đóng hộp, đơn, khách, thu tiền</span></label>
 <label class="chon-vai ca"><input type="radio" name="vai" value="ketoan" <%= n && n.vai === 'ketoan' ? 'checked' : '' %>><span><b>Kế toán</b>Đơn, khách nợ, thu tiền, sổ quỹ, nhà cung cấp</span></label>
-<label class="chon-vai ca"><input type="radio" name="vai" value="nvkho" <%= n && n.vai === 'nvkho' ? 'checked' : '' %>><span><b>Nhân viên kho</b>Chỉ đếm số lượng và chụp ảnh hàng, không thấy tiền</span></label>
+<label class="chon-vai ca"><input type="radio" name="vai" value="nvkho" <%= n && n.vai === 'nvkho' ? 'checked' : '' %>><span><b>Nhân viên kho</b>Đếm số lượng, ghi hàng mới về, chụp ảnh, không thấy tiền</span></label>
 <label class="chon-vai ca" data-xem-von <%= n && n.vai === 'nvkho' ? 'hidden' : '' %>><input type="checkbox" name="xem_von" value="1" <%= n && n.xem_von ? 'checked' : '' %>><span><b>Cho xem giá vốn, lãi, báo cáo</b>Người nhà có thêm sổ quỹ và nhà cung cấp</span></label>

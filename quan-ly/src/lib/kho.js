@@ -6,7 +6,6 @@
 const db = require('../db');
 const { awaitingMoney } = require('./orders');
 const { todayVN, ymd, maSo, maTam } = require('./format');
-const { laNgay } = require('./ky');
 const lo = require('./lo');
 const giao = require('./giao');
 const tb = require('./thong-bao');
@@ -81,24 +80,21 @@ async function bang({ nghi = false, nhuCau = null } = {}) {
 
 const DAU_PHIEU = { nhap: 'PN', xuat: 'PX', kiem: 'PK' };
 
-/** Lưu 1 phiếu nhiều dòng (tất cả hoặc không gì). Kiểm: qty = số đếm được trên kệ. lines: [{ productId, qty, giaNhap, han }]; han: lô hạn sử dụng của món lẻ.
- *  Phiếu nhập: nccId, layHd (có lấy hóa đơn VAT), giam (giảm giá), tra (tiền trả ngay), cach (cash | bank).
- *  trx, ma: ghi chung giao dịch với phiếu kiểm (lib/kiem.js); nơi gọi tự dongBoDon trước. → { phieu, truoc: tồn trước khi ghi theo lô } */
-async function ghiPhieu({ loai, lines, note, by, nccId = null, layHd = false, giam = 0, tra = 0, cach = 'bank', trx: san = null, ma = null }) {
-  if (!DAU_PHIEU[loai]) return { error: 'Loại phiếu không hợp lệ.' };
+/** Soát phiếu trước khi ghi. cu: các lô đã nằm sẵn trong phiếu (điền giá sau) thì không hỏi lại hạn; khongHan: người nhận hàng đã xác nhận món không có hạn. → { error } hoặc { tienHang } */
+async function soatPhieu({ loai, lines, nccId = null, giam = 0, tra = 0, cu = new Set(), khongHan = false }, q = db) {
   if (!lines.length) return { error: 'Phiếu chưa có hàng nào.' };
   if (new Set(lines.map((l) => lo.khoa(l.productId, l.han))).size !== lines.length) return { error: 'Có mẫu bị trùng dòng trong phiếu.' };
   for (const l of lines) {
     if (!Number.isInteger(l.qty) || l.qty < 0 || l.qty > 100000 || (loai !== 'kiem' && l.qty === 0)) return { error: 'Có dòng số lượng không hợp lệ.' };
     if (l.giaNhap != null && (!Number.isInteger(l.giaNhap) || l.giaNhap < 0 || l.giaNhap > 100000000)) return { error: 'Có dòng giá nhập không hợp lệ.' };
   }
-  const sp = new Map((await (san || db)('products').whereIn('id', lines.map((l) => l.productId)).select('id', 'name', 'loai', 'co_han')).map((p) => [p.id, p]));
+  const sp = new Map((await q('products').whereIn('id', lines.map((l) => l.productId)).select('id', 'name', 'loai', 'co_han')).map((p) => [p.id, p]));
   for (const l of lines) {
     const p = sp.get(l.productId); if (!p) return { error: 'Có mẫu không còn trong danh sách hàng.' };
     if (p.loai !== 'mon' && l.han) return { error: `${p.name} không ghi hạn sử dụng, chỉ ghi cho món lẻ.` };
-    if (l.han && !laNgay(l.han)) return { error: `Hạn sử dụng của ${p.name} không hợp lệ.` };
-    if (loai === 'nhap' && p.loai === 'mon') {
-      if (p.co_han && !l.han) return { error: `Ghi hạn sử dụng của ${p.name}.` };
+    if (l.han && !lo.hopLe(l.han)) return { error: `Hạn sử dụng của ${p.name} không hợp lệ.` };
+    if (loai === 'nhap' && p.loai === 'mon' && !cu.has(lo.khoa(l.productId, l.han))) {
+      if (p.co_han && !lo.ngay(l.han) && !khongHan) return { error: `Ghi hạn sử dụng của ${p.name}.` };
       if (l.han && l.han < todayVN()) return { error: `${p.name} đã quá hạn, kiểm tra lại ngày.` };
     }
   }
@@ -108,8 +104,23 @@ async function ghiPhieu({ loai, lines, note, by, nccId = null, layHd = false, gi
     if (!Number.isInteger(giam) || giam < 0 || giam > tienHang) return { error: 'Giảm giá không được lớn hơn tiền hàng.' };
     if (!Number.isInteger(tra) || tra < 0 || tra > tienHang - giam) return { error: 'Tiền trả nhà cung cấp không được nhiều hơn số cần trả.' };
     if (!nccId && (tra || giam)) return { error: 'Chọn nhà cung cấp trước khi ghi giảm giá hoặc tiền trả.' };
-    if (nccId && lines.some((l) => !l.giaNhap)) return { error: 'Có hàng chưa ghi đơn giá nên chưa tính được nợ nhà cung cấp.' };
+    if (nccId && lines.some((l) => l.giaNhap == null)) return { error: 'Có hàng chưa ghi đơn giá nên chưa tính được nợ nhà cung cấp. Hàng tặng thì ghi 0.' };
   }
+  return { tienHang };
+}
+/** Báo chuông một lần nhập hàng đã có giá. */
+async function baoNhap({ phieu, lines, nccId, tienHang, giam, tra, by }) {
+  const n = nccId ? await db('nha_cung_cap').where({ id: nccId }).first('ten') : null; const can = tienHang - giam;
+  await tb.ghi(n ? 'nhap' : 'nhap_le', { ten: `Nhập hàng${n ? `: ${n.ten}` : ''}`, chu: `${new Set(lines.map((l) => l.productId)).size} mặt hàng, số lượng ${tb.so(lines.reduce((t, l) => t + l.qty, 0))}`, href: `/nhap-hang/${phieu}`, by,
+    tien: !can ? 'Chưa ghi giá' : `${tb.so(can)}, ${!n ? 'chưa chọn nhà cung cấp nên chưa trừ Sổ quỹ' : tra >= can ? 'đã trả đủ' : tra ? `đã trả ${tb.so(tra)}, còn nợ ${tb.so(can - tra)}` : 'chưa trả tiền'}` });
+}
+
+/** Lưu 1 phiếu nhiều dòng (tất cả hoặc không gì). Kiểm: qty = số đếm được trên kệ. lines: [{ productId, qty, giaNhap, han }]; han: lô hạn sử dụng của món lẻ.
+ *  Phiếu nhập: nccId, layHd (có lấy hóa đơn VAT), giam (giảm giá), tra (tiền trả ngay), cach (cash | bank).
+ *  trx, ma: ghi chung giao dịch với phiếu kiểm (lib/kiem.js), hàng mới về (lib/hang-ve.js); nơi gọi tự dongBoDon trước và tự báo chuông. → { phieu, truoc: tồn trước khi ghi theo lô } */
+async function ghiPhieu({ loai, lines, note, by, nccId = null, layHd = false, giam = 0, tra = 0, cach = 'bank', trx: san = null, ma = null, khongHan = false }) {
+  if (!DAU_PHIEU[loai]) return { error: 'Loại phiếu không hợp lệ.' };
+  const s = await soatPhieu({ loai, lines, nccId, giam, tra, khongHan }, san || db); if (s.error) return s; const { tienHang } = s;
   if (!san) await dongBoDon();
   const truocKhi = new Map();
   let phieu = ma;
@@ -141,21 +152,22 @@ async function ghiPhieu({ loai, lines, note, by, nccId = null, layHd = false, gi
     if (err.nguoiDung) return { error: err.message };
     throw err;
   }
-  if (loai === 'nhap' && !san) {
-    const n = nccId ? await db('nha_cung_cap').where({ id: nccId }).first('ten') : null; const can = tienHang - giam;
-    await tb.ghi(n ? 'nhap' : 'nhap_le', { ten: `Nhập hàng${n ? `: ${n.ten}` : ''}`, chu: `${lines.length} mặt hàng, số lượng ${tb.so(lines.reduce((t, l) => t + l.qty, 0))}`, href: `/nhap-hang/${phieu}`, by,
-      tien: !can ? 'Chưa ghi giá' : `${tb.so(can)}, ${!n ? 'chưa chọn nhà cung cấp nên chưa trừ Sổ quỹ' : tra >= can ? 'đã trả đủ' : tra ? `đã trả ${tb.so(tra)}, còn nợ ${tb.so(can - tra)}` : 'chưa trả tiền'}` });
-  }
+  if (loai === 'nhap' && !san) await baoNhap({ phieu, lines, nccId, tienHang, giam, tra, by });
   return { phieu, truoc: truocKhi };
 }
 
+/** Lần kiểm kho đầu tiên của lô này sau dòng `id` của sổ kho; phiếu kiểm đã hủy thì không tính. ca: lần đếm cả món ở trang Kiểm hàng, dù không thấy lô này. */
+const kiemSau = async (trx, { product_id, han_dung, id, ca = false }) => {
+  const huy = await trx('phieu_kiem').where({ trang_thai: 'huy' }).pluck('phieu');
+  return trx('kho_so').where({ product_id, loai: 'kiem' }).where('id', '>', id).whereNotIn('phieu', huy).modify((q) => (ca ? q.where('note', 'like', 'Kiểm hàng ngày%') : lo.theoLo(q, han_dung))).orderBy('id').first('id', 'phieu', 'delta', 'note');
+};
 /** Hủy phần kho của 1 phiếu. Mẫu đã kiểm kho sau phiếu thì giữ nguyên, vì số đếm là số thật. */
 async function daoPhieu(trx, phieu, by) {
   const rows = await trx('kho_so').where({ phieu }).groupBy('product_id', 'order_id', 'loai', 'han_dung').select('product_id', 'order_id', 'loai', 'han_dung').sum({ n: 'delta' }).max({ id: 'id' });
   const giu = [];
   for (const r of rows) {
     if (!Number(r.n)) continue;
-    if (await trx('kho_so').where({ product_id: r.product_id, loai: 'kiem' }).modify((q) => lo.theoLo(q, r.han_dung)).andWhere('id', '>', r.id).first('id')) { giu.push(r.product_id); continue; }
+    if (await kiemSau(trx, { product_id: r.product_id, han_dung: r.han_dung, id: r.id })) { giu.push(r.product_id); continue; }
     await trx('kho_so').insert({ product_id: r.product_id, order_id: r.order_id, loai: r.loai, delta: -Number(r.n), han_dung: r.han_dung, phieu, note: 'Hủy phiếu', created_by: by || null });
   }
   return giu;
@@ -180,6 +192,8 @@ async function huyNhap(phieu, by) {
   }
 }
 
+/** Phiếu nhập còn hàng chưa có giá: chưa hủy, chưa ghi nhà cung cấp nên chưa có đồng nào vào sổ. n: dòng phieu_nhap, dong: các dòng hàng. */
+const laChoGia = (n, dong) => !!n && !n.da_huy && !n.ncc_id && dong.some((d) => d.gia_nhap == null);
 /** Danh sách phiếu gần nhất (gom các dòng cùng mã phiếu). */
 async function dsPhieu(loai, limit = 60, phieu = null) {
   const heads = await db('kho_so').where({ loai }).modify((q) => phieu && q.where({ phieu })).whereNotNull('phieu').groupBy('phieu').select('phieu').max({ id: 'id' }).orderBy('id', 'desc').limit(limit);
@@ -188,7 +202,7 @@ async function dsPhieu(loai, limit = 60, phieu = null) {
   const nhap = loai === 'nhap' ? new Map((await db('phieu_nhap as p').leftJoin('nha_cung_cap as n', 'n.id', 'p.ncc_id').whereIn('p.phieu', heads.map((h) => h.phieu)).select('p.*', 'n.ten')).map((p) => [p.phieu, p])) : new Map();
   return heads.map((h) => {
     const dong = rows.filter((r) => r.phieu === h.phieu && (loai !== 'nhap' || r.delta > 0));
-    return { ...dong[0], dong, nhap: nhap.get(h.phieu) || null, tongSl: dong.reduce((t, r) => t + r.delta, 0), tien: dong.reduce((t, r) => t + (Number(r.gia_nhap) || 0) * r.delta, 0) };
+    return { ...dong[0], dong, nhap: nhap.get(h.phieu) || null, choGia: laChoGia(nhap.get(h.phieu), dong), tongSl: dong.reduce((t, r) => t + r.delta, 0), tien: dong.reduce((t, r) => t + (Number(r.gia_nhap) || 0) * r.delta, 0) };
   });
 }
 
@@ -205,4 +219,4 @@ async function monBo(from, to) {
   return rows.filter((r) => { const t = toDate(r.created_at); return t >= dau && t < cuoi; }).reduce((t, r) => t - r.delta * r.gia_nhap, 0);
 }
 
-module.exports = { monBo, LOAI, dongBoDon, bang, ghiPhieu, daoPhieu, huyNhap, dsPhieu, lichSu };
+module.exports = { monBo, LOAI, dongBoDon, bang, soatPhieu, ghiPhieu, baoNhap, kiemSau, daoPhieu, huyNhap, laChoGia, dsPhieu, lichSu };

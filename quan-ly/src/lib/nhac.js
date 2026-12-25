@@ -67,7 +67,7 @@ async function viecSang(nay = todayVN()) {
   const it = k.hang.filter((h) => h.is_active && h.daDem && !h.coCT && h.ton <= muc); const dangIt = new Set(it.map((h) => `het:${h.id}`)); const moiIt = it.filter((h) => !daNhac.has(`het:${h.id}`)).sort((a, b) => a.ton - b.ton);
   const du = [...daNhac].filter((x) => x.startsWith('het:') && !dangIt.has(x)); // đã nhập thêm: lần sau xuống thấp lại nhắc
   const con = (h) => `${h.name} ${h.ton > 0 ? `còn ${so(h.ton)}` : 'hết'}`; if (moiIt.length) rows.push({ loai: 'hang', nhom: 'Sắp hết', ten: `Sắp hết hàng: ${moiIt.length} loại`, chu: ke(moiIt.map(con), 8), gon: ke(moiIt.map(con), 3), href: `/hang-hoa?${moiIt.some((h) => h.loai === 'mon') ? 'loai=mon&' : ''}xep=ton-it` }); nho.push(...moiIt.map((h) => `het:${h.id}`));
-  const lots = (await lo.tonLo()).filter((l) => l.han && l.ton > 0).map((l) => ({ ...l, con: cach(nay, l.han), ten: k.theo.get(l.id)?.name || 'Món' })).sort((a, b) => a.con - b.con);
+  const lots = (await lo.tonLo()).filter((l) => lo.ngay(l.han) && l.ton > 0).map((l) => ({ ...l, con: cach(nay, lo.ngay(l.han)), ten: k.theo.get(l.id)?.name || 'Món' })).sort((a, b) => a.con - b.con);
   for (const [ma, nhom, ten, ds] of [['qua', 'Đã hết hạn', 'Đã hết hạn sử dụng', lots.filter((l) => l.con < 0)], ['gan', 'Sắp hết hạn', 'Sắp hết hạn sử dụng', lots.filter((l) => l.con >= 0 && l.con <= HAN)]]) {
     const moi = ds.filter((l) => !daNhac.has(`${ma}:${l.id}:${l.han}`)); if (!moi.length) continue; const cau = (l) => `${l.ten} ${so(l.ton)} cái, hạn ${ymd(l.han)}`;
     rows.push({ loai: 'hang', nhom, ten: `${ten}: ${moi.length} lô`, chu: ke(moi.map(cau), 5), gon: ke(moi.map(cau), 2), href: `/han-dung?loc=${ma === 'qua' ? 'het' : 'sap'}` }); nho.push(...moi.map((l) => `${ma}:${l.id}:${l.han}`));

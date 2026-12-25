@@ -17,7 +17,7 @@ async function luu({ phieu = null, lines, note, by, xong = false, trx: san = nul
   if (!ds.length) return { error: xong ? 'Ghi số đếm được cho ít nhất 1 hàng.' : 'Phiếu chưa có hàng nào.' };
   if (ds.length > TOI_DA) return { error: 'Phiếu quá dài, mỗi phiếu tối đa 2.000 dòng.' };
   if (ds.some((l) => l.sl != null && (!Number.isInteger(l.sl) || l.sl < 0 || l.sl > 100000))) return { error: 'Có dòng số lượng không hợp lệ.' };
-  if (ds.some((l) => l.han && !laNgay(l.han))) return { error: 'Có dòng hạn sử dụng không hợp lệ.' };
+  if (ds.some((l) => l.han && !lo.hopLe(l.han))) return { error: 'Có dòng hạn sử dụng không hợp lệ.' };
   if (new Set(ds.map((l) => lo.khoa(l.id, l.han))).size !== ds.length) return { error: 'Có hàng bị trùng dòng cùng hạn sử dụng.' };
   const chu = String(note || '').trim().slice(0, 200) || null;
   if (!san) await kho.dongBoDon();

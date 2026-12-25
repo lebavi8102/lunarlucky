@@ -77,7 +77,7 @@ router.get('/can-mua', async (req, res) => {
 /* ---------- Hạn sử dụng ---------- */
 async function loHan() {
   const [lots, gia, mon, them] = await Promise.all([lo.tonLo(), lo.gia(), monMap(), dh.hanToiThieu()]); const nay = todayVN();
-  return lots.filter((l) => l.han && l.ton > 0).map((l) => { const con = Math.round((Date.parse(l.han) - Date.parse(nay)) / 86400000); return { ...l, ...mon.get(l.id), con, tien: Math.round((gia.lo(l.id, l.han) || 0) * l.ton), muc: con < 0 ? 'het' : con <= them ? 'sap' : 'con' }; }).sort((a, b) => a.han.localeCompare(b.han));
+  return lots.filter((l) => lo.ngay(l.han) && l.ton > 0).map((l) => { const con = Math.round((Date.parse(lo.ngay(l.han)) - Date.parse(nay)) / 86400000); return { ...l, ...mon.get(l.id), con, tien: Math.round((gia.lo(l.id, l.han) || 0) * l.ton), muc: con < 0 ? 'het' : con <= them ? 'sap' : 'con' }; }).sort((a, b) => a.han.localeCompare(b.han));
 }
 router.get('/han-dung', async (req, res) => {
   const loc = ['het', 'sap', 'con'].includes(req.query.loc) ? req.query.loc : ''; const all = await loHan();

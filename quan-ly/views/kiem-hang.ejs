@@ -15,11 +15,12 @@
     <div class="kh-ai"><label class="kh-hinh"><input type="file" accept="image/*" data-hinh aria-label="Chụp hoặc chọn ảnh"><img data-xem alt="" hidden><span><svg class="ic" aria-hidden="true"><use href="#i-may-anh"/></svg><i data-chu-hinh>Chụp ảnh</i></span></label><div><div class="kh-o" data-o-ten><label><span>Tên hàng</span><textarea data-ten rows="1" maxlength="200" enterkeyhint="done" aria-label="Tên hàng"></textarea></label></div><small class="mo" data-ma></small></div></div>
     <div class="kh-giong" data-giong hidden></div>
     <div class="kh-o" data-phan-moi><label>Đơn vị<input data-dvt maxlength="20" placeholder="hộp, gói, chai"></label><label>Nhóm<input data-nhom maxlength="60" list="kh-nhom" placeholder="bánh, kẹo, rượu"></label></div><datalist id="kh-nhom"><% nhom.forEach((n) => { %><option value="<%= n %>"></option><% }) %></datalist>
-    <div class="kh-lo" data-lo></div><button class="kh-nut" type="button" data-them-lo>+ Thêm hạn khác</button>
+    <div class="kh-lo" data-lo></div><div class="kh-hai"><button class="kh-nut" type="button" data-them-lo>+ Thêm hạn khác</button><button class="kh-nut" type="button" data-them-mau>+ Thêm màu</button></div>
     <% if (suaHang) { %><div class="kh-o"><% if (duoc('von')) { %><label data-o-nhap>Giá nhập<input data-gia-nhap data-tien-o inputmode="numeric" placeholder="0"></label><p data-khoa-nhap hidden>Giá nhập<b></b></p><% } %><label>Giá lẻ<input data-gia data-tien-o inputmode="numeric" placeholder="0"></label></div><% if (duoc('von')) { %><p class="kh-tien" data-o-tien hidden><span>Thành tiền</span><b data-thanh-tien></b></p><% } %><% } %>
   </div>
 </form></dialog>
 <div class="kh-bao" role="status" aria-live="polite" data-bao></div>
 <script type="application/json" id="du-kiem"><%- nhung(du) %></script>
+<script src="<%= asset('/js/ghi-mon.js') %>" defer></script>
 <script src="<%= asset('/js/kiem-hang.js') %>" defer></script>
 <%- include('_cuoi') %>

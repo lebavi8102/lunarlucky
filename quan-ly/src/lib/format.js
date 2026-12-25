@@ -41,10 +41,14 @@ function longDate(v) {
 }
 /** "2027-01-25" -> "25/01/2027" */
 function ymd(s) {
+  if (String(s || '').includes('~')) { const [d, mau] = s.split('~'); return [ymd(d), mau].filter(Boolean).join(', '); } // nhãn lô có màu (lib/lo.js)
   if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return s || '';
   const [y, m, d] = s.split('-');
   return `${d}/${m}/${y}`;
 }
+
+/** Nhãn lô "2027-01-25~Xanh" -> "Xanh, hạn 25/01/2027" */
+const nhanLo = (s) => { const [d, mau] = String(s || '').split('~'); return [mau, d && `${mau ? 'hạn' : 'Hạn'} ${ymd(d)}`].filter(Boolean).join(', '); };
 
 /** Ngày hôm nay theo giờ Việt Nam, dạng YYYY-MM-DD. */
 function todayVN(offsetDays = 0) {
@@ -105,6 +109,6 @@ function normalizePhone(p) {
 
 module.exports = { maSo, maTam,
   SLOTS, slotLabel, deliveryWhen, SOURCES, sourceLabel,
-  money, toDate, date, dateTime, longDate, ymd, todayVN, slugify, lines, parseJson, truncate,
+  money, toDate, date, dateTime, longDate, ymd, nhanLo, todayVN, slugify, lines, parseJson, truncate,
   normalizePhone,
 };

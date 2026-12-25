@@ -12,34 +12,37 @@ const { slugify, todayVN, ymd } = require('./format');
 const nem = (chu) => { throw Object.assign(new Error(chu), { nguoiDung: true }); };
 const bay = async (f) => { try { return await f(); } catch (err) { if (err.nguoiDung) return { error: err.message }; throw err; } };
 const khoaDong = (q) => q.modify((x) => db.isMysql && x.forUpdate());
+const ghiChuNgay = () => `Kiểm hàng ngày ${ymd(todayVN())}`;
 const laGia = (g) => Number.isInteger(g) && g >= 0 && g <= 100000000;
 
-/** Hàng để kiểm: đang bán hoặc còn trong kho. Món chưa đếm thì không kèm số tồn, để người đếm không chép theo sổ.
+/** Hàng để kiểm: đang bán hoặc còn trong kho. Món chưa đếm thì không kèm số tồn, để người đếm không chép theo sổ; hàng vào bằng phiếu nhập thì có (ton).
+ *  demNay: hôm nay đã đếm rồi, ghi hàng mới về phải coi chừng ghi hai lần.
  *  chiDem: người chỉ đếm và chụp ảnh thì không có giá; ảnh hộp quà đang dùng để bán (khoaAnh) thì không đổi được. */
 async function danhSach(coVon, chiDem = false) {
   await kho.dongBoDon();
-  const [ds, lots, ton, dem, huy, gia, coNhap, ct] = await Promise.all([
-    db('products').orderBy('name').select('id', 'sku', 'name', 'loai', 'don_vi', 'nhom', 'image_id', 'price', 'cost_price', 'is_active'), lo.tonLo(), db('kho_so').groupBy('product_id').select('product_id').sum({ n: 'delta' }),
+  const [ds, lots, ton, dem, huy, gia, nhap, ct, phieuNay] = await Promise.all([
+    db('products').orderBy('name').select('id', 'sku', 'name', 'loai', 'don_vi', 'nhom', 'image_id', 'price', 'cost_price', 'is_active', 'co_han'), lo.tonLo(), db('kho_so').groupBy('product_id').select('product_id').sum({ n: 'delta' }),
     db('kho_so').where({ loai: 'kiem' }).distinct('product_id', 'phieu'), db('phieu_kiem').where({ trang_thai: 'huy' }).pluck('phieu'),
-    coVon ? lo.gia() : null, coVon ? db('kho_so').where({ loai: 'nhap' }).whereNotNull('gia_nhap').distinct('product_id').pluck('product_id') : [], coVon ? dh.congThuc() : new Map(),
+    coVon ? lo.gia() : null, db('kho_so').where({ loai: 'nhap' }).groupBy('product_id').select('product_id').max({ g: 'gia_nhap' }), coVon ? dh.congThuc() : new Map(),
+    db('phieu_kiem').where({ note: ghiChuNgay(), trang_thai: 'xong' }).pluck('phieu'),
   ]);
-  const con = new Map(ton.map((r) => [r.product_id, Number(r.n)])); const daHuy = new Set(huy); const roi = new Set(dem.filter((r) => !daHuy.has(r.phieu)).map((r) => r.product_id)); const theoPhieu = new Set(coNhap);
+  const con = new Map(ton.map((r) => [r.product_id, Number(r.n)])); const daHuy = new Set(huy); const roi = new Set(dem.filter((r) => !daHuy.has(r.phieu)).map((r) => r.product_id)); const theoPhieu = new Set(nhap.filter((r) => r.g != null).map((r) => r.product_id)); const daNhap = new Set(nhap.map((r) => r.product_id)); const nay = new Set(dem.filter((r) => phieuNay.includes(r.phieu)).map((r) => r.product_id));
   const g0 = (p) => (!coVon ? null : p.loai === 'mon' ? gia.moi(p.id) : ct.has(p.id) ? dh.tamTinh(ct.get(p.id), gia) : p.cost_price_si ?? p.cost_price); // giá để nhân ra tiền hàng
   return ds.filter((p) => p.is_active || con.get(p.id)).map((p) => {
     const mon = p.loai === 'mon'; const cuaMon = lots.filter((l) => l.id === p.id); const g = !coVon ? null : mon ? gia.moi(p.id) : p.cost_price;
-    const so = !roi.has(p.id) ? null : mon ? (cuaMon.length ? cuaMon.map((l) => ({ han: l.han, sl: l.ton })) : [{ han: null, sl: 0 }]) : [{ han: null, sl: con.get(p.id) || 0 }];
+    const so = !roi.has(p.id) ? null : mon ? (cuaMon.length ? cuaMon.map((l) => ({ ...lo.tach(l.han), sl: l.ton })) : [{ han: null, sl: 0 }]) : [{ han: null, sl: con.get(p.id) || 0 }];
     const tien = !g0(p) || !so ? null : Math.round(mon ? cuaMon.reduce((t, l) => t + l.ton * (gia.lo(p.id, l.han) || 0), 0) : (con.get(p.id) || 0) * g0(p));
-    return { id: p.id, ma: p.sku || '', ten: p.name, mon, dvt: p.don_vi || (mon ? '' : 'hộp'), nhom: p.nhom || '', anh: p.image_id, ...(chiDem ? { khoaAnh: !mon && !!p.image_id } : { gia: p.price || null }), dem: so, han: cuaMon.filter((l) => l.han).map((l) => l.han), ...(coVon ? { giaNhap: g == null ? null : Math.round(g), khoaVon: mon ? theoPhieu.has(p.id) : ct.has(p.id), tien } : {}) };
+    return { id: p.id, ma: p.sku || '', ten: p.name, mon, dvt: p.don_vi || (mon ? '' : 'hộp'), nhom: p.nhom || '', anh: p.image_id, ...(chiDem ? { khoaAnh: !mon && !!p.image_id } : { gia: p.price || null }), dem: so, han: cuaMon.filter((l) => l.han).map((l) => lo.tach(l.han)), coHan: mon && !!p.co_han, ...(!so && daNhap.has(p.id) ? { ton: con.get(p.id) || 0 } : {}), ...(nay.has(p.id) ? { demNay: true } : {}), ...(coVon ? { giaNhap: g == null ? null : Math.round(g), khoaVon: mon ? theoPhieu.has(p.id) : ct.has(p.id), tien } : {}) };
   });
 }
 
 function soatDem(ds, mon) {
   if (!Array.isArray(ds) || !ds.length || ds.length > 30) nem('Ghi số lượng đếm được.');
-  const ra = ds.map((l) => ({ han: mon ? l?.han || null : null, sl: l?.sl }));
+  const ra = ds.map((l) => ({ han: mon ? lo.ghep(l?.han, l?.mau) : null, ngay: mon ? l?.han || null : null, sl: l?.sl })); const coMau = ra.some((l) => lo.tach(l.han).mau);
   if (ra.some((l) => !Number.isInteger(l.sl) || l.sl < 0 || l.sl > 100000)) nem('Số lượng chỉ ghi số, từ 0 trở lên.');
-  if (ra.some((l) => l.han && (!laNgay(l.han) || l.han < '2015-01-01' || l.han > '2060-01-01'))) nem('Hạn sử dụng không đúng.');
-  if (ra.length > 1 && ra.some((l) => !l.han)) nem('Có nhiều hạn thì ghi hạn cho từng dòng.');
-  if (new Set(ra.map((l) => l.han || '')).size !== ra.length) nem('Hai dòng cùng một hạn sử dụng, gộp lại thành một.');
+  if (ra.some((l) => l.ngay && (!laNgay(l.ngay) || l.ngay < '2015-01-01' || l.ngay > '2060-01-01'))) nem('Hạn sử dụng không đúng.');
+  if (ra.length > 1 && ra.some((l) => l.ngay || !l.han) && ra.some((l) => !l.ngay)) nem(coMau && ra.some((l) => !l.han) ? 'Ghi màu hoặc hạn cho từng dòng.' : 'Có nhiều hạn thì ghi hạn cho từng dòng.');
+  if (new Set(ra.map((l) => `${l.ngay || ''}|${slugify(lo.tach(l.han).mau)}`)).size !== ra.length) nem(coMau ? 'Hai dòng cùng màu, cùng hạn, gộp lại thành một.' : 'Hai dòng cùng một hạn sử dụng, gộp lại thành một.');
   return ra;
 }
 function soat(b, mon, coVon) {
@@ -53,7 +56,7 @@ function soat(b, mon, coVon) {
 
 /** Phiếu kiểm của hôm nay, chưa có thì tạo. */
 async function phieuNgay(by) {
-  const note = `Kiểm hàng ngày ${ymd(todayVN())}`; const co = await db('phieu_kiem').where({ note, trang_thai: 'xong' }).orderBy('id').first('phieu'); if (co) return { phieu: co.phieu, note };
+  const note = ghiChuNgay(); const co = await db('phieu_kiem').where({ note, trang_thai: 'xong' }).orderBy('id').first('phieu'); if (co) return { phieu: co.phieu, note };
   const [id] = await db('phieu_kiem').insert({ phieu: `tam-${Date.now()}-${Math.random()}`.slice(0, 40), ds: '[]', note, created_by: by || null, trang_thai: 'xong', xong_by: by || null, xong_luc: new Date() });
   const phieu = `KK${String(id).padStart(6, '0')}`; await db('phieu_kiem').where({ id }).update({ phieu }); return { phieu, note };
 }
@@ -69,7 +72,7 @@ async function ghiDem(trx, p, ds, k, dsPhieu, by) {
   const da = await trx('kho_so').where({ phieu: k.phieu, product_id: p.id }).groupBy('han_dung').select('han_dung').sum({ n: 'delta' }); const gia = await lo.gia([p.id], trx); const cu = dsPhieu.filter((l) => l.id !== p.id);
   for (const d of da) { const han = d.han_dung || null; const sl = lines.find((l) => l.han === han)?.sl || 0; const ton = sl - Number(d.n); const g = mon ? gia.lo(p.id, han) : p.cost_price_si ?? p.cost_price; if (sl || ton || da.length === 1) cu.push({ id: p.id, han, nsx: null, sl, ton, gia: g == null ? null : Math.round(g), by: by || null }); }
   await trx('phieu_kiem').where({ phieu: k.phieu }).update({ ds: JSON.stringify(cu), xong_by: by || null, xong_luc: new Date() });
-  if (mon) await trx('products').where({ id: p.id }).update({ co_han: ds.some((l) => l.han) });
+  if (mon) await trx('products').where({ id: p.id }).update({ co_han: ds.some((l) => lo.ngay(l.han)) });
 }
 
 const trungTen = async (trx, ten, id = 0) => { const khoa = slugify(ten); return (await trx('products').select('id', 'name')).find((p) => p.id !== id && slugify(p.name) === khoa); };

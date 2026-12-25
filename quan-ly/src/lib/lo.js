@@ -1,5 +1,13 @@
-/** Lô hàng của món lẻ: 1 lô = món + hạn sử dụng. Hết hạn trước thì dùng trước. */
+/** Lô hàng của món lẻ: 1 lô = món + nhãn lô. Nhãn lô (cột han_dung) là hạn sử dụng, kèm màu nếu một món có nhiều màu: 2027-10-31, 2027-10-31~Xanh, ~Xanh.
+ *  So như chữ thường vẫn đúng thứ tự hạn, không có hạn thì đứng sau mọi ngày. Hết hạn trước thì dùng trước. */
 const db = require('../db');
+const { laNgay } = require('./ky');
+
+const gonMau = (v) => { const s = String(v ?? '').normalize('NFC').replace(/[~|<>"\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 30).trim().toLowerCase(); return s && s[0].toUpperCase() + s.slice(1); };
+const ghep = (han, mau) => { const m = gonMau(mau); return `${han || ''}${m ? `~${m}` : ''}` || null; };
+const ngay = (nhan) => (/^\d/.test(nhan || '') ? nhan.slice(0, 10) : null);
+const tach = (nhan) => ({ han: ngay(nhan), mau: String(nhan || '').split('~')[1] || '' });
+const hopLe = (nhan) => { const { han, mau } = tach(nhan); return ghep(han, mau) === nhan && (!han || laNgay(han)); };
 
 const khoa = (id, han) => `${id}|${han || ''}`;
 const theoLo = (q, han) => (han ? q.where({ han_dung: han }) : q.whereNull('han_dung'));
@@ -10,10 +18,10 @@ async function tonLo(ids = null, q = db) {
   const rows = await q('kho_so as k').join('products as p', 'p.id', 'k.product_id').where('p.loai', 'mon').modify((s) => ids && s.whereIn('k.product_id', ids))
     .groupBy('k.product_id', 'k.han_dung').select('k.product_id', 'k.han_dung').sum({ n: 'k.delta' });
   return rows.map((r) => ({ id: r.product_id, han: r.han_dung || null, ton: Number(r.n) })).filter((r) => r.ton)
-    .sort((a, b) => a.id - b.id || (a.han || '9999').localeCompare(b.han || '9999'));
+    .sort((a, b) => a.id - b.id || ((x, y) => (x < y ? -1 : x > y ? 1 : 0))(a.han || '~', b.han || '~'));
 }
 
-/** Giá mua thật (đã trừ giảm giá trên phiếu nhập). lo(id, hạn): bình quân của hàng đang còn trong lô; moi(id): lần nhập gần nhất. Chưa nhập lần nào thì lấy giá mua dự kiến. */
+/** Giá mua thật (đã trừ giảm giá trên phiếu nhập). lo(id, hạn): bình quân của hàng đang còn trong lô; moi(id): lần nhập gần nhất, không kể hàng tặng. Chưa nhập lần nào thì lấy giá mua dự kiến. */
 async function gia(ids = null, q = db) {
   const mon = await q('products').where({ loai: 'mon' }).modify((s) => ids && s.whereIn('id', ids)).select('id', 'cost_price');
   const rows = await q('kho_so as k').join('products as p', 'p.id', 'k.product_id').leftJoin('phieu_nhap as n', 'n.phieu', 'k.phieu').where('p.loai', 'mon')
@@ -24,7 +32,7 @@ async function gia(ids = null, q = db) {
     const k = khoa(r.product_id, r.han_dung); const x = lo.get(k) || { ton: 0, gia: null };
     if (r.loai === 'nhap' && r.delta > 0 && r.gia_nhap != null) {
       const g = r.gia_nhap * (r.tien_hang ? 1 - r.giam / r.tien_hang : 1); const cu = x.gia == null ? 0 : Math.max(0, x.ton);
-      moi.set(r.product_id, g); x.gia = (cu * (x.gia || 0) + r.delta * g) / (cu + r.delta);
+      if (g) moi.set(r.product_id, g); x.gia = (cu * (x.gia || 0) + r.delta * g) / (cu + r.delta);
     }
     x.ton += r.delta; lo.set(k, x);
   }
@@ -43,4 +51,4 @@ function chia(lo, id, can, hanTu) {
   return { lay, thieu: con };
 }
 
-module.exports = { khoa, theoLo, congNgay, tonLo, gia, chia };
+module.exports = { ghep, ngay, tach, hopLe, khoa, theoLo, congNgay, tonLo, gia, chia };
