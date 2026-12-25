@@ -7,6 +7,7 @@ const { AsyncLocalStorage } = require('async_hooks');
 const LAU = 5 * 60000; // phòng khi có nơi khác ghi vào
 const MOI_CHAY = 3 * 60000; // lúc đổi bản, máy cũ còn chạy thêm một lát và vẫn ghi được: nhớ rất ngắn
 const TOI_DA = 600;
+const NGOAI = new Set(['sessions', 'settings', 'da_nhac', 'may_nhan']); // việc chạy ngầm ghi mỗi phút, không hiện trên trang nào: đừng bắt trang tải lại vì mấy bảng này
 
 const chep = (x) => { // trang được sửa thoải mái trên bản chép, bản gốc không đổi
   if (x === null || typeof x !== 'object' || ArrayBuffer.isView(x)) return x;
@@ -52,6 +53,6 @@ module.exports = (db) => {
     };
     return r;
   };
-  /** Số liệu đã đổi tới lần thứ mấy (không tính phiên đăng nhập): trang mở lại so với số này để biết còn mới không. */
-  return { trong: (f) => dangXem.run(true, f), ban: () => { let n = ghiHet; for (const [b, l] of ghiLuc) if (b !== 'sessions' && !b.endsWith('settings') && l > n) n = l; return `${batDau.toString(36)}-${n}`; } };
+  /** Số liệu đã đổi tới lần thứ mấy (không tính các bảng NGOAI): trang mở lại so với số này để biết còn mới không. */
+  return { trong: (f) => dangXem.run(true, f), ban: () => { let n = ghiHet; for (const [b, l] of ghiLuc) if (!NGOAI.has(b) && l > n) n = l; return `${batDau.toString(36)}-${n}`; } };
 };

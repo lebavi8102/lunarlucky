@@ -55,8 +55,8 @@
   const dong = () => { if (ban) return; if (daSua() && boQua !== 'dong') { boQua = 'dong'; loi('Chưa lưu. Bấm × lần nữa để bỏ phần vừa ghi.'); return; } goc = doc(); to.close(); };
   to.addEventListener('cancel', (e) => { e.preventDefault(); dong(); }); q('dong').addEventListener('click', dong); to.addEventListener('click', (e) => { if (e.target === to) { e.stopPropagation(); dong(); } }); addEventListener('beforeunload', (e) => { if (to.open && daSua()) e.preventDefault(); });
   f.addEventListener('input', () => { boQua = ''; loi(''); }); q('them-lo').addEventListener('click', () => { const o = themLo(); soLo(); $('input', o).focus(); });
-  ds.addEventListener('click', (e) => { const b = e.target.closest('[data-mon]'); if (b) mo(hang.find((h) => h.id === Number(b.dataset.mon)), oTim.value.trim() || loc === 'het' ? [] : xem().map((h) => h.id)); });
-  $$('[data-mon-moi]').forEach((b) => b.addEventListener('click', () => mo({ id: 0, ten: xem().length ? '' : oTim.value.trim(), mon: true, dvt: '', han: [] }))); q('dvt').addEventListener('input', () => { $$('em', q('lo')).forEach((x) => { x.textContent = q('dvt').value; }); });
+  ds.addEventListener('click', (e) => { const b = e.target.closest('[data-mon]'); if (b) mo(hang.find((h) => h.id === Number(b.dataset.mon)), oTim.value.trim() || loc === 'het' ? [] : xem().khop.map((h) => h.id)); });
+  $$('[data-mon-moi]').forEach((b) => b.addEventListener('click', () => mo({ id: 0, ten: xem().khop.length ? '' : oTim.value.trim(), mon: true, dvt: '', han: [] }))); q('dvt').addEventListener('input', () => { $$('em', q('lo')).forEach((x) => { x.textContent = q('dvt').value; }); });
 
   const nhanAnh = async (t) => {
     if (!t || !to.open || ban) return; const n = ++lanAnh;
