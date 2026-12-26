@@ -99,7 +99,7 @@ async function soatPhieu({ loai, lines, nccId = null, giam = 0, tra = 0, cu = ne
     if (p.loai !== 'mon' && l.han) return { error: `${p.name} không ghi hạn sử dụng, chỉ ghi cho món lẻ.` };
     if (l.han && !lo.hopLe(l.han)) return { error: `Hạn sử dụng của ${p.name} không hợp lệ.` };
     if (loai === 'nhap' && p.loai === 'mon' && !cu.has(lo.khoa(l.productId, l.han))) {
-      if (p.co_han && !lo.ngay(l.han) && !khongHan) return { error: `Ghi hạn sử dụng của ${p.name}.` };
+      if (lo.HAN_NHAP && p.co_han && !lo.ngay(l.han) && !khongHan) return { error: `Ghi hạn sử dụng của ${p.name}.` };
       if (l.han && l.han < todayVN()) return { error: `${p.name} đã quá hạn, kiểm tra lại ngày.` };
     }
   }

@@ -88,7 +88,7 @@ const phieu = (buf, { loai, them = false }) => bay(async () => {
     }
     if (han && han < nay) { if (loai === 'nhap') { loi.push(`${goi}: đã quá hạn ${ymd(han)}.`); continue; } if (sl) nhac.push(`${goi}: đã hết hạn ${ymd(han)}.`); }
     const k = `${khoa}|${han || ''}`; const cu = dong.get(k);
-    if (cu) { cu.sl += sl; cu.gia = cu.gia ?? gia; nhac.push(`${goi}: trùng dòng ${cu.dong} cùng hạn sử dụng, đã cộng lại thành ${cu.sl}.`); if (loai === 'nhap' && gia !== null && cu.gia !== gia) loi.push(`${goi}: cùng hàng, cùng hạn với dòng ${cu.dong} nhưng khác đơn giá.`); } else dong.set(k, { khoa, han, nsx, sl, gia, dong: r.dong });
+    if (cu) { cu.sl += sl; cu.gia = cu.gia ?? gia; nhac.push(`${goi}: trùng dòng ${cu.dong}${han ? ' cùng hạn sử dụng' : ''}, đã cộng lại thành ${cu.sl}.`); if (loai === 'nhap' && gia !== null && cu.gia !== gia) loi.push(`${goi}: cùng hàng${han ? ', cùng hạn' : ''} với dòng ${cu.dong} nhưng khác đơn giá.`); } else dong.set(k, { khoa, han, nsx, sl, gia, dong: r.dong });
   }
   if (dong.size > kiem.TOI_DA) loi.push('File có quá nhiều dòng, mỗi lần nhập tối đa 2.000 dòng.');
   if (!loi.length && !dong.size) loi.push('File chưa ghi số lượng ở dòng nào.');

@@ -87,7 +87,7 @@
       const co = docLo().filter((l) => l.sl || l.han);
       if (co.length) {
         const lo = co.map((l) => ({ sl: l.sl.replace(/[.,\s]/g, ''), han: docNgay(l.han), mau: l.mau })); if (lo.some((l) => l.han === null)) { loi('Hạn sử dụng chưa đúng. Gõ 30/06/2027, hoặc 06/2027 nếu chỉ có tháng.'); return; }
-        if (lo.some((l) => l.sl === '')) { loi(h.id ? 'Có dòng chưa ghi số lượng. Không còn cái nào thì ghi 0.' : 'Chưa có số lượng thì để trống ô hạn, lúc nhập hàng mới ghi hạn.'); return; } if (lo.some((l) => !/^\d+$/.test(l.sl))) { loi('Số lượng chỉ ghi số.'); return; }
+        if (lo.some((l) => l.sl === '')) { loi(h.id ? 'Có dòng chưa ghi số lượng. Không còn cái nào thì ghi 0.' : 'Chưa có số lượng thì để trống ô hạn.'); return; } if (lo.some((l) => !/^\d+$/.test(l.sl))) { loi('Số lượng chỉ ghi số.'); return; }
         if (h.mon && lo.every((l) => !l.han) && lo.some((l) => Number(l.sl)) && ((h.goc && h.coHan) || h.han?.some((x) => x.han)) && boQua !== 'han') { boQua = 'han'; loi('Chưa ghi hạn sử dụng. Món không có hạn thì bấm Lưu lần nữa.'); return; }
         body.ds = JSON.stringify(lo);
       } else if (h.dem) { loi('Ghi số lượng. Không còn cái nào thì ghi 0.'); return; }

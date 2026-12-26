@@ -172,7 +172,7 @@ async function hangPhieu(req, loai, ids = null) {
 async function trangPhieu(req, res, duong, { san = [], loi = null, kk = null, note = '', cho = null, nccId = null } = {}) {
   const p = cho ? { ...PHIEU[duong], ten: 'Điền giá' } : PHIEU[duong]; const mau = await hangPhieu(req, p.loai); const thieu = new Set(san.map((l) => l.id)); mau.forEach((h) => thieu.delete(h.id));
   if (thieu.size) mau.push(...await hangPhieu(req, p.loai, thieu)); // hàng đã ngừng bán nhưng có trong phiếu tạm
-  res.status(loi ? 422 : 200).render('phieu-tao', { title: `${p.ten}: ${cho?.phieu || kk || 'tạo phiếu'}`, p, duong, cho, choGia: duong === 'nhap-hang' && !cho ? await hangVe.choGia() : [], hang: mau, san, loi, kk, note, ncc: p.loai === 'nhap' ? await db('nha_cung_cap').orderBy('ten') : [], nccId: nccId || Number(req.query.ncc || req.body?.ncc) || null, layHd: req.body?.lay_hd !== '0' });
+  res.status(loi ? 422 : 200).render('phieu-tao', { khongHan: p.loai === 'nhap' && !lo.HAN_NHAP, title: `${p.ten}: ${cho?.phieu || kk || 'tạo phiếu'}`, p, duong, cho, choGia: duong === 'nhap-hang' && !cho ? await hangVe.choGia() : [], hang: mau, san, loi, kk, note, ncc: p.loai === 'nhap' ? await db('nha_cung_cap').orderBy('ten') : [], nccId: nccId || Number(req.query.ncc || req.body?.ncc) || null, layHd: req.body?.lay_hd !== '0' });
 }
 const docDong = (v) => { const raw = docJson(v); return (Array.isArray(raw) ? raw : []).slice(0, kiem.TOI_DA + 1).map((l) => ({ id: Number(l?.id) || 0, han: String(l?.han || '').slice(0, 60) || null, nsx: String(l?.nsx || '').slice(0, 10) || null, sl: String(l?.sl ?? '').trim() === '' ? null : so(l.sl), gia: String(l?.gia ?? '').trim() === '' ? null : so(l.gia) })); };
 

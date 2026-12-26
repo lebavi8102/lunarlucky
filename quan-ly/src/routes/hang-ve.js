@@ -17,7 +17,7 @@ const duLieu = async (req) => {
 
 router.get('/hang-moi-ve', async (req, res) => {
   const d = await duLieu(req);
-  res.render('hang-ve', { title: 'Hàng mới về', nhom: [...new Set(d.hang.filter((h) => h.mon && h.nhom).map((h) => h.nhom))].sort((a, b) => a.localeCompare(b, 'vi')), coKho: duoc(req.user, 'kho'), du: { nay: todayVN(), uid: req.user.id, ...d } });
+  res.render('hang-ve', { title: 'Hàng mới về', nhom: [...new Set(d.hang.filter((h) => h.mon && h.nhom).map((h) => h.nhom))].sort((a, b) => a.localeCompare(b, 'vi')), coKho: duoc(req.user, 'kho'), du: { nay: todayVN(), hanNhap: lo.HAN_NHAP, uid: req.user.id, ...d } });
 });
 router.get('/hang-moi-ve/ds', async (req, res) => res.json(await duLieu(req)));
 router.post('/hang-moi-ve', async (req, res) => {

@@ -40,12 +40,13 @@ async function danhSach(coVon, chiDem = false, giuGoc = null) {
   });
 }
 
+/** Hàng nhập lúc đang tắt hạn thì không có ngày, nằm cạnh hàng cũ có ngày: cho một dòng để trống hạn. */
 function soatDem(ds, mon) {
   if (!Array.isArray(ds) || !ds.length || ds.length > 30) nem('Ghi số lượng đếm được.');
   const ra = ds.map((l) => ({ han: mon ? lo.ghep(l?.han, l?.mau) : null, ngay: mon ? l?.han || null : null, sl: l?.sl })); const coMau = ra.some((l) => lo.tach(l.han).mau);
   if (ra.some((l) => !Number.isInteger(l.sl) || l.sl < 0 || l.sl > 100000)) nem('Số lượng chỉ ghi số, từ 0 trở lên.');
   if (ra.some((l) => l.ngay && (!laNgay(l.ngay) || l.ngay < '2015-01-01' || l.ngay > '2060-01-01'))) nem('Hạn sử dụng không đúng.');
-  if (ra.length > 1 && ra.some((l) => l.ngay || !l.han) && ra.some((l) => !l.ngay)) nem(coMau && ra.some((l) => !l.han) ? 'Ghi màu hoặc hạn cho từng dòng.' : 'Có nhiều hạn thì ghi hạn cho từng dòng.');
+  if (lo.HAN_NHAP && ra.length > 1 && ra.some((l) => l.ngay || !l.han) && ra.some((l) => !l.ngay)) nem(coMau && ra.some((l) => !l.han) ? 'Ghi màu hoặc hạn cho từng dòng.' : 'Có nhiều hạn thì ghi hạn cho từng dòng.');
   if (new Set(ra.map((l) => `${l.ngay || ''}|${slugify(lo.tach(l.han).mau)}`)).size !== ra.length) nem(coMau ? 'Hai dòng cùng màu, cùng hạn, gộp lại thành một.' : 'Hai dòng cùng một hạn sử dụng, gộp lại thành một.');
   return ra;
 }

@@ -348,12 +348,13 @@
     // Món lẻ: mỗi hạn sử dụng 1 dòng. l = lô có sẵn trong kho (kiểm, xuất); bỏ trống = lô mới
     // f: dòng lấy từ file hoặc phiếu đang lưu { sl, gia, nsx, han }, thêm mà không nhảy con trỏ
     const them = (h, l, soSan, f) => {
+      const coHan = h.coHan && !('khongHan' in ph.dataset); // nhập hàng đang tắt ô hạn: chỉ dòng đã ghi hạn từ trước mới hiện
       if (h.mon && loai !== 'nhap' && !l && !h.moLo) {
         const co = h.lo.filter((x) => loai === 'kiem' || x.ton > 0);
         if (co.length) { h.moLo = true; co.forEach((x) => { if (!dong.has(`${h.id}|${x.han || ''}`)) them(h, x); }); return; }
         if (loai === 'xuat') return baoNoi(`${h.ten} không còn trong kho.`);
       } else if (h.mon && loai === 'xuat' && !l) { const x = h.lo.find((y) => y.ton > 0 && !dong.has(`${h.id}|${y.han || ''}`)); return x ? them(h, x) : undefined; }
-      const khoa = l ? `${h.id}|${l.han || ''}` : h.mon && (h.coHan || f?.han) ? `${h.id}|moi${Math.random()}` : `${h.id}|`;
+      const khoa = l ? `${h.id}|${l.han || ''}` : h.mon && (coHan || f?.han) ? `${h.id}|moi${Math.random()}` : `${h.id}|`;
       const co = dong.get(khoa);
       if (co && f) { if (f.sl != null) co.sl.value = f.sl; return; }
       if (co) { co.sl.value = kiem && !co.sl.value.trim() ? '' : so(co.sl.value) + 1; co.sl.focus(); co.sl.select(); return tinh(); }
@@ -362,11 +363,11 @@
       const xoa = el('button', { type: 'button', className: 'xoa', textContent: '×', ariaLabel: `Bỏ ${h.ten}` });
       const ten = el('td', {}, h.ten, el('small', { textContent: h.ma }));
       const tr = el('tr', {}, ...(kiem ? [el('td', { className: 'an stt' }), el('td', { className: 'an', textContent: h.ma })] : []), ten, ...(kiem ? [el('td', { className: 'an', textContent: h.dvt })] : []), el('td', { className: 'r', textContent: l ? l.ton : !h.daDem ? 0 : h.mon && loai === 'kiem' ? 0 : h.ton }));
-      const han = el('input', { type: 'date', ariaLabel: `Hạn sử dụng ${h.ten}`, value: (f?.han || '').split('~')[0] }); const mau = (f?.han || '').split('~')[1]; if (!l && mau) ten.append(el('div', { className: 'han', textContent: `Màu ${mau}` })); if (l && l.han) ten.append(el('div', { className: 'han', textContent: `${/^\d/.test(l.han) ? 'Hạn ' : 'Màu '}${ngay(l.han)}` })); else if (!l && h.mon && (h.coHan || f?.han)) ten.append(el('label', { className: 'han' }, 'Hạn', han));
+      const han = el('input', { type: 'date', ariaLabel: `Hạn sử dụng ${h.ten}`, value: (f?.han || '').split('~')[0] }); const mau = (f?.han || '').split('~')[1]; if (!l && mau) ten.append(el('div', { className: 'han', textContent: `Màu ${mau}` })); if (l && l.han) ten.append(el('div', { className: 'han', textContent: `${/^\d/.test(l.han) ? 'Hạn ' : 'Màu '}${ngay(l.han)}` })); else if (!l && h.mon && (coHan || f?.han)) ten.append(el('label', { className: 'han' }, 'Hạn', han));
       tr.append(el('td', {}, sl));
       if (loai === 'nhap') tr.append(el('td', {}, gia));
       const lech = el('td', { className: 'r' }); const gt = kiem && coVon ? el('td', { className: 'r an' }) : null; if (kiem) tr.append(lech, ...(gt ? [gt] : []));
-      tr.append(el('td', {}, xoa)); body.append(tr); dong.set(khoa, { tr, lech, gt, ton: l ? l.ton : h.mon && kiem ? 0 : h.ton, von: h.von, nsx: f?.nsx || '', id: h.id, sl, gia, han, canHan: !l && h.mon && h.coHan && !f?.cu, lay: () => (l ? l.han || '' : h.mon && (h.coHan || f?.han) ? `${han.value}${mau ? `~${mau}` : ''}` : '') });
+      tr.append(el('td', {}, xoa)); body.append(tr); dong.set(khoa, { tr, lech, gt, ton: l ? l.ton : h.mon && kiem ? 0 : h.ton, von: h.von, nsx: f?.nsx || '', id: h.id, sl, gia, han, canHan: !l && h.mon && coHan && !f?.cu, lay: () => (l ? l.han || '' : h.mon && (coHan || f?.han) ? `${han.value}${mau ? `~${mau}` : ''}` : '') });
       if (loai === 'nhap') gia.addEventListener('change', () => { for (const d of dong.values()) if (d.id === h.id && d.gia !== gia && !d.gia.value.trim()) d.gia.value = gia.value; tinh(); }); // cùng món khác màu, khác hạn: ghi giá một lần
       xoa.addEventListener('click', () => { dong.delete(khoa); tr.remove(); tinh(); });
       if (f) return; if (!soSan) { sl.focus(); sl.select(); } tinh();
@@ -432,7 +433,7 @@
       const thieuHan = [...dong.values()].find((d) => d.canHan && !d.han.value);
       if (thieuHan) { e.preventDefault(); baoLoi(thieuHan.han, 'Ghi hạn sử dụng.'); return; }
       const ds = [...dong.values()]; const trung = ds.find((d, i) => ds.findIndex((x) => x.id === d.id && x.lay() === d.lay()) !== i);
-      if (trung) { e.preventDefault(); baoLoi(trung.canHan ? trung.han : trung.sl, 'Món này đã có dòng cùng hạn sử dụng.'); return; }
+      if (trung) { e.preventDefault(); baoLoi(trung.canHan ? trung.han : trung.sl, trung.canHan ? 'Món này đã có dòng cùng hạn sử dụng.' : 'Món này đã có trong phiếu.'); return; }
       if (loai === 'nhap' && ph.elements.ncc.value) {
         const { giam, tra } = ph.elements; const hang = [...dong.values()].reduce((t, d) => t + so(d.sl.value) * so(d.gia.value), 0);
         const trong = [...dong.values()].find((d) => !d.gia.value.trim());

@@ -3,6 +3,9 @@
 const db = require('../db');
 const { laNgay } = require('./ky');
 
+/** Có hỏi hạn sử dụng lúc nhập hàng không. Chủ shop tạm tắt từ 26/12/2026: nhập hàng không hiện ô hạn, không ghi hạn vẫn nhập được. Bật lại: đặt HAN_KHI_NHAP=1. */
+const HAN_NHAP = process.env.HAN_KHI_NHAP === '1';
+
 const gonMau = (v) => { const s = String(v ?? '').normalize('NFC').replace(/[~|<>"\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 30).trim().toLowerCase(); return s && s[0].toUpperCase() + s.slice(1); };
 const ghep = (han, mau) => { const m = gonMau(mau); return `${han || ''}${m ? `~${m}` : ''}` || null; };
 const ngay = (nhan) => (/^\d/.test(nhan || '') ? nhan.slice(0, 10) : null);
@@ -52,4 +55,4 @@ function chia(lo, id, can, hanTu) {
   return { lay, thieu: con };
 }
 
-module.exports = { gonMau, ghep, ngay, tach, hopLe, khoa, theoLo, congNgay, tonLo, gia, chia };
+module.exports = { HAN_NHAP, gonMau, ghep, ngay, tach, hopLe, khoa, theoLo, congNgay, tonLo, gia, chia };

@@ -1,4 +1,4 @@
-/** Hàng mới về bằng điện thoại: tìm món, ghi số lượng và hạn, xong hết thì bấm một nút là vào kho. Danh sách đang ghi nằm trong máy,
+/** Hàng mới về bằng điện thoại: tìm món, ghi số lượng (và hạn, khi du.hanNhap bật), xong hết thì bấm một nút là vào kho. Danh sách đang ghi nằm trong máy,
  *  lỡ tắt trang vẫn còn. Mỗi lần ghi có một mã riêng (khoa): mạng rớt rồi bấm lại thì vẫn là phiếu cũ. */
 (() => {
   const tr = document.querySelector('[data-hang-ve]'); if (!tr) return;
@@ -43,8 +43,8 @@
   /* Trang ghi một món */
   const to = $('#kh-mon'); const f = $('[data-f-mon]'); const q = (s) => $(`[data-${s}]`, f); let dang = null; let goc = null; let anhMoi = ''; let boQua = ''; let lanAnh = 0; let gui1 = false; let den = null;
   const loi = (s) => { const p = q('loi'); p.textContent = s; p.hidden = !s; };
-  const soLo = () => { const m = $$('.kh-o', q('lo')); m.forEach((o) => { $('.kh-lo-chan', o).hidden = m.length < 2; }); q('them-lo').hidden = !dang.mon; q('them-mau').hidden = !dang.mon || !(dang.id || dang.goc); };
-  const themLo = (l = {}) => { const o = dongLo(l, { dvt: dang.dvt, mon: dang.mon, nay: du.nay, bo: () => { soLo(); tinh(); } }); q('lo').append(o); return o; };
+  const soLo = () => { const m = $$('.kh-o', q('lo')); m.forEach((o) => { $('.kh-lo-chan', o).hidden = m.length < 2; }); q('them-lo').hidden = !dang.mon || !du.hanNhap; q('them-mau').hidden = !dang.mon || !(dang.id || dang.goc); };
+  const themLo = (l = {}) => { const o = dongLo(l, { dvt: dang.dvt, mon: dang.mon && (du.hanNhap || !!l.han), nay: du.nay, bo: () => { soLo(); tinh(); } }); q('lo').append(o); return o; };
   const oTen = q('ten'); const tenGon = () => oTen.value.replace(/\s+/g, ' ').trim(); const caoTen = () => { oTen.style.height = 'auto'; oTen.style.height = `${oTen.scrollHeight}px`; };
   oTen.addEventListener('input', caoTen); addEventListener('resize', () => { if (to.open) caoTen(); }); oTen.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); oTen.blur(); } });
   const docLo = () => $$('.kh-o', q('lo')).map((o) => o.doc()); const doc = () => JSON.stringify([docLo(), anhMoi, dang.id ? '' : [tenGon(), q('dvt').value, q('nhom').value, hoaDau(q('mau').value)]]);
@@ -91,7 +91,7 @@
     if (lo.some((l) => l.han === null)) { loi('Hạn sử dụng chưa đúng. Gõ 30/06/2027, hoặc 06/2027 nếu chỉ có tháng.'); return; } if (lo.some((l) => !/^\d{1,6}$/.test(l.sl) || Number(l.sl) < 1 || Number(l.sl) > 100000)) { loi('Số lượng chỉ ghi số, từ 1 trở lên.'); return; }
     const cu = new Set(gio.phieu ? cho.find((p) => p.phieu === gio.phieu)?.dong.filter((d) => d.id === dang.id).map((d) => d.han) : []); if (lo.some((l) => l.han && l.han < du.nay && !cu.has(l.han))) { loi('Hạn sử dụng này đã qua rồi. Xem lại ngày trên vỏ.'); return; }
     if (new Set(lo.map((l) => `${l.han}|${l.mau.toLowerCase()}`)).size !== lo.length) { loi(lo.some((l) => l.mau) ? 'Hai dòng cùng màu, cùng hạn, gộp lại thành một.' : 'Hai dòng cùng một hạn sử dụng, gộp lại thành một.'); return; } if (lo.length > 1 && lo.some((l) => !l.han) && lo.some((l) => l.han || !l.mau)) { loi('Có nhiều hạn thì ghi hạn cho từng dòng.'); return; }
-    if (!lo[0].han && (dang.coHan || dang.han?.some((x) => x.han)) && boQua !== 'han') { boQua = 'han'; loi(`Chưa ghi hạn sử dụng. Món không có hạn thì bấm ${q('luu').textContent} lần nữa.`); return; }
+    if (du.hanNhap && !lo[0].han && (dang.coHan || dang.han?.some((x) => x.han)) && boQua !== 'han') { boQua = 'han'; loi(`Chưa ghi hạn sử dụng. Món không có hạn thì bấm ${q('luu').textContent} lần nữa.`); return; }
     let h = dang; const body = { ...(h.id ? {} : h.goc ? { mau: mauGo, cho: '1' } : { ten, dvt: q('dvt').value, nhom: q('nhom').value, ...(mauGo && { mau: mauGo, cho: '1' }) }), ...(anhMoi ? { anh: anhMoi } : {}) };
     if (Object.keys(body).length) { // món mới và ảnh lưu ngay, để tắt trang cũng không mất
       gui1 = true; q('luu').disabled = true; loi('');
