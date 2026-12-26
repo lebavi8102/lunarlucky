@@ -22,7 +22,7 @@ async function maMau(q, goc, mau, ten) {
 }
 
 /** Thêm một màu vào món. Giá, đơn vị, nhóm lấy theo tên chung. co: màu đã có thì trả về màu đó thay vì báo lỗi.
- *  cho: chưa ghi số lượng nên chưa hiện ra đâu cả, tới lúc hàng của màu này vào kho mới hiện (bat). → dòng hàng của màu */
+ *  cho: màu thêm lúc đang ghi Hàng mới về, chưa hiện ra đâu cả, tới lúc hàng của màu này vào kho mới hiện (bat). → dòng hàng của màu */
 async function them(q, gocId, chu, { co = false, cho = false } = {}) {
   let goc = await q('products').where({ id: Number(gocId) || 0, loai: 'mon' }).first(); if (goc?.cha_id) goc = await q('products').where({ id: goc.cha_id }).first(); if (!goc) nem('Không tìm thấy món này.');
   const mau = lo.gonMau(chu); if (!mau) nem('Ghi tên màu.'); if (cat(mau).length > 1) nem('Mỗi lần thêm một màu thôi.');

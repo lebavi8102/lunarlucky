@@ -23,6 +23,7 @@
       || (goc !== null && nghi < 60000 && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || ''));
   };
   const trangGhi = () => !!document.querySelector('form.lap,form.quay'); // đang lập đơn, lập phiếu: khỏi nhắc giữa chừng, lúc lưu máy chủ tự kiểm lại
+  const tuNhan = !!document.querySelector('form.lap[data-phieu=nhap]'); // phiếu nhập tự nhận món mới (js/quan-ly.js): không mời tải lại, kẻo mất các dòng đang ghi
 
   // Tải lại đúng trang này từ máy chủ; 5 giây một lần là nhiều nhất
   const taiLai = async (tu) => {
@@ -38,7 +39,7 @@
   const doi = (nhip) => {
     clearTimeout(hen); if (document.hidden) return; // quay lại thì hỏi lại từ đầu
     if (dangBan(nhip ? 5000 : 0)) { hen = setTimeout(doi, 3000, nhip); return; }
-    if (!dangDo()) taiLai(nhip); else if (coSo && !(nhip && trangGhi())) moiBao();
+    if (!dangDo()) taiLai(nhip); else if (coSo && !tuNhan && !(nhip && trangGhi())) moiBao();
   };
   let dangHoi = false;
   const soat = async (nhip) => {

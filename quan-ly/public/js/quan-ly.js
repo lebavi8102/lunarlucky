@@ -405,7 +405,17 @@
     }
     const o = $('[data-tim]', ph);
     document.addEventListener('keydown', (e) => { if (e.key === 'F3') { e.preventDefault(); o.focus(); } });
-    goiY(o, $('[data-goi]', ph), timHang(du), (h) => dongHang(h, h.von === '' ? '' : tien(h.von), `Tồn: ${h.daDem ? tien(h.ton) : 0}`), (h) => { o.value = ''; them(h); });
+    let tim = timHang(du); let dangLay = false;
+    goiY(o, $('[data-goi]', ph), (chu) => tim(chu), (h) => dongHang(h, h.von === '' ? '' : tien(h.von), `Tồn: ${h.daDem ? tien(h.ton) : 0}`), (h) => { o.value = ''; them(h); });
+    // Đang ghi dở phiếu nhập mà sang tab khác tạo món, tạo màu: quay lại là tìm thấy ngay, các dòng đã ghi giữ nguyên
+    const layMoi = async () => {
+      if (document.hidden || dangLay) return; dangLay = true;
+      try {
+        const r = await fetch('/nhap-hang/tao?ds=1', { cache: 'no-store' }); if (!r.ok || r.redirected) return; const cu = new Map(du.map((h) => [h.id, h]));
+        const ds = (await r.json()).map((h) => cu.get(h.id) || (du.push(h), h)); tim = timHang(ds); if (o.value.trim() && document.activeElement === o) o.dispatchEvent(new Event('input', { bubbles: true }));
+      } catch (_) { /* mất mạng: vẫn tìm trong danh sách đang có */ } finally { dangLay = false; }
+    };
+    if (loai === 'nhap') { document.addEventListener('visibilitychange', layMoi); addEventListener('focus', layMoi); }
     ph.addEventListener('input', tinh); ph.addEventListener('change', tinh);
     ph.addEventListener('keydown', (e) => { if (e.key !== 'Enter' || !e.target.closest('tbody')) return; e.preventDefault(); const sau = kiem && [...dong.values()].filter((d) => !d.tr.hidden).map((d) => d.sl); const n = sau && sau[sau.indexOf(e.target) + 1]; if (n) { n.focus(); n.select(); } else o.focus(); });
     ph.addEventListener('submit', (e) => {
@@ -434,6 +444,7 @@
       ph.elements.data.value = JSON.stringify([...dong.values()].map((d) => ({ id: d.id, han: d.lay(), sl: d.sl.value, gia: loai === 'nhap' ? d.gia.value : '' })));
       $('[type=submit]', ph).disabled = true;
     });
+    const timSan = new URLSearchParams(location.search).get('tim'); if (timSan) { o.value = timSan; o.focus(); } // món nhiều màu: mở sẵn các màu để chọn
     const san = du.find((h) => h.id === Number(new URLSearchParams(location.search).get('sp')));
     const hanSan = new URLSearchParams(location.search).get('han'); const loSan = san && hanSan && san.lo?.find((l) => l.han === hanSan);
     if (loSan) them(san, loSan); else if (san) them(san);

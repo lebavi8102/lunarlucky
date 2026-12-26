@@ -227,3 +227,4 @@ body:has(.kh) .tro-ly { display: none; } body:has(.kh) main { padding-bottom: 11
 
 /* Ô chỉ để xem (giá nhập theo phiếu): chữ nhạt, không phải chỗ gõ */
 .f-hang form.o input[readonly] { color: var(--mo); }
+.mau-ds header button { min-height: 44px; padding: 0; border: 0; background: none; color: var(--x); font: inherit; font-weight: 500; cursor: pointer; } .mau-ds header button:hover { text-decoration: underline; }

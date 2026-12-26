@@ -87,12 +87,11 @@
       const co = docLo().filter((l) => l.sl || l.han);
       if (co.length) {
         const lo = co.map((l) => ({ sl: l.sl.replace(/[.,\s]/g, ''), han: docNgay(l.han), mau: l.mau })); if (lo.some((l) => l.han === null)) { loi('Hạn sử dụng chưa đúng. Gõ 30/06/2027, hoặc 06/2027 nếu chỉ có tháng.'); return; }
-        if (lo.some((l) => l.sl === '')) { loi('Có dòng chưa ghi số lượng. Không còn cái nào thì ghi 0.'); return; } if (lo.some((l) => !/^\d+$/.test(l.sl))) { loi('Số lượng chỉ ghi số.'); return; }
+        if (lo.some((l) => l.sl === '')) { loi(h.id ? 'Có dòng chưa ghi số lượng. Không còn cái nào thì ghi 0.' : 'Chưa có số lượng thì để trống ô hạn, lúc nhập hàng mới ghi hạn.'); return; } if (lo.some((l) => !/^\d+$/.test(l.sl))) { loi('Số lượng chỉ ghi số.'); return; }
         if (h.mon && lo.every((l) => !l.han) && lo.some((l) => Number(l.sl)) && ((h.goc && h.coHan) || h.han?.some((x) => x.han)) && boQua !== 'han') { boQua = 'han'; loi('Chưa ghi hạn sử dụng. Món không có hạn thì bấm Lưu lần nữa.'); return; }
         body.ds = JSON.stringify(lo);
       } else if (h.dem) { loi('Ghi số lượng. Không còn cái nào thì ghi 0.'); return; }
     }
-    if (x.mau && !docLo().some((l) => soO(l.sl))) { loi(`Ghi số lượng của màu ${x.mau}.`); $('[data-sl]', q('lo')).focus(); return; }
     if (x.gia !== goc.gia) body.gia = x.gia; if (x.nhap !== goc.nhap && !h.khoaVon) body.gia_nhap = x.nhap; if (anhMoi) body.anh = anhMoi;
     const sang = () => { const s = toi ? hang.find((y) => y.id === toi.id) || (toi.goc && toi) : keTiep(); if (s) mo(s, hangCho); else to.close(); }; if (!Object.keys(body).length) { sang(); return; }
     ban = true; q('luu').disabled = true; loi('');
@@ -102,6 +101,4 @@
   /* Thấy việc điện thoại kia vừa làm; món đang mở thì để yên */
   const capNhat = async () => { if (document.hidden || ban || to.open) return; try { const r = await fetch('/kiem-hang/ds'); if (!r.ok || r.redirected) return; const moi = await r.json(); if (ban || to.open || JSON.stringify(moi) === JSON.stringify(hang)) return; hang = moi; ve(); } catch (_) { /* mất mạng: lần sau xem lại */ } };
   setInterval(capNhat, 20000); document.addEventListener('visibilitychange', capNhat); ve(); hienTab();
-  /* Từ trang chi tiết hàng bấm "+ Thêm màu" thì mở sẵn ô ghi màu */
-  const maMau = Number(new URLSearchParams(location.search).get('mau')); const nhaMau = maMau && hang.find((h) => h.mon && (h.id === maMau || h.cha === maMau)); if (nhaMau) { history.replaceState(null, '', location.pathname); mo(mauMoi(hang, nhaMau)); }
 })();

@@ -16,8 +16,8 @@ const tra = async (req, res, r) => { if (r.error) return res.status(422).json(r)
 
 router.get('/kiem-hang', async (req, res) => { const hang = await ds(req); res.render('kiem-hang', { title: 'Kiểm hàng', nhom: [...new Set(hang.filter((h) => h.mon && h.nhom).map((h) => h.nhom))].sort((a, b) => a.localeCompare(b, 'vi')), du: { nay: todayVN(), hang, chiDem: chiDem(req) } }); });
 router.get('/kiem-hang/ds', async (req, res) => res.json(await ds(req)));
-router.post('/kiem-hang/mon', async (req, res) => tra(req, res, await kh.themMon({ ...doc(req.body), ten: req.body.ten, dvt: req.body.dvt, nhom: req.body.nhom, mau: String(req.body.mau || '') }, req.user.ten, von(req), chiDem(req))));
-router.post('/kiem-hang/mon/:sp/mau', async (req, res) => tra(req, res, await kh.themMau(req.params.sp, { ...doc(req.body), mau: String(req.body.mau || '') }, req.user.ten, von(req), chiDem(req))));
+router.post('/kiem-hang/mon', async (req, res) => tra(req, res, await kh.themMon({ ...doc(req.body), ten: req.body.ten, dvt: req.body.dvt, nhom: req.body.nhom, mau: String(req.body.mau || ''), cho: req.body.cho === '1' }, req.user.ten, von(req), chiDem(req))));
+router.post('/kiem-hang/mon/:sp/mau', async (req, res) => tra(req, res, await kh.themMau(req.params.sp, { ...doc(req.body), mau: String(req.body.mau || ''), cho: req.body.cho === '1' }, req.user.ten, von(req), chiDem(req))));
 router.post('/kiem-hang/mon/:sp/xoa-mau', async (req, res) => tra(req, res, await kh.xoaMau(req.params.sp, req.user.ten)));
 router.post('/kiem-hang/mon/:sp', async (req, res) => tra(req, res, await kh.luuMon(req.params.sp, doc(req.body), req.user.ten, von(req), chiDem(req))));
 module.exports = router;

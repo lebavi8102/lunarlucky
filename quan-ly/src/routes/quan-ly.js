@@ -141,7 +141,11 @@ router.post(['/hang-hoa', '/hang-hoa/:id'], async (req, res) => {
   res.redirect(`${G}/hang-hoa/${r.id}`);
 });
 
-/** Trang của món nhiều màu: xóa màu thêm nhầm, và chọn giỏ nào dùng màu nào. Thêm màu thì ở trang Kiểm hàng, vì phải ghi luôn số lượng. */
+/** Trang của món nhiều màu: thêm màu (chỉ tạo mã, số lượng có khi nhập hàng), xóa màu thêm nhầm, chọn giỏ nào dùng màu nào. */
+router.post('/hang-hoa/:id/them-mau', async (req, res) => {
+  const r = await require('../lib/kiem-hang').themMau(req.params.id, { mau: String(req.body.mau || ''), ...(req.body.anh && { anh: req.body.anh }) }, req.user.ten, duoc(req.user, 'von')); const m = r.id && await db('products').where({ id: r.id }).first('mau');
+  bao(req, r.error ? 'error' : 'success', r.error || `Đã thêm màu ${m.mau}.`); res.redirect(`${G}/hang-hoa/${Number(req.params.id) || ''}`);
+});
 router.post('/hang-hoa/:id/xoa-mau', async (req, res) => {
   const r = await require('../lib/kiem-hang').xoaMau(req.params.id, req.user.ten); bao(req, r.error ? 'error' : 'success', r.error || `Đã xóa màu ${r.mau}.`); res.redirect(`${G}/hang-hoa/${r.goc || Number(req.params.id) || 0}`);
 });
@@ -197,7 +201,7 @@ for (const [duong, p] of Object.entries(PHIEU)) {
       ds.map((x) => ({ ...x, ten: x.nhap?.ten, sl: x.tongSl, giam: x.nhap?.giam, can: x.nhap?.ncc_id ? x.nhap.tien_hang - x.nhap.giam : null, tt: x.nhap?.da_huy ? 'Đã hủy' : x.choGia ? 'Chờ giá' : 'Đã nhập hàng' })));
     res.render('phieu', { title: p.ten, p, duong, ds, q, loc, ky, KY_TQ });
   });
-  router.get(`/${duong}/tao`, (req, res) => trangPhieu(req, res, duong));
+  router.get(`/${duong}/tao`, async (req, res) => (p.loai === 'nhap' && req.query.ds ? res.json(await hangPhieu(req, p.loai)) : trangPhieu(req, res, duong))); // ?ds: phiếu đang mở hỏi lại danh sách món
   if (p.loai !== 'xuat') router.post(`/${duong}/doc-file`, docFile, async (req, res) => {
     const r = await nhapFile.phieu(req.body, { loai: p.loai, them: req.query.them === '1' });
     res.json({ ...r, hang: r.dong.length ? await hangPhieu(req, p.loai, new Set(r.dong.map((l) => l.id))) : [] });

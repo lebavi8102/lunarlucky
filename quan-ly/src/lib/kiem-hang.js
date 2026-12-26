@@ -18,7 +18,7 @@ const laGia = (g) => Number.isInteger(g) && g >= 0 && g <= 100000000;
 
 /** Hàng để kiểm: đang bán hoặc còn trong kho. Món chưa đếm thì không kèm số tồn, để người đếm không chép theo sổ; hàng vào bằng phiếu nhập thì có (ton).
  *  demNay: hôm nay đã đếm rồi, ghi hàng mới về phải coi chừng ghi hai lần.
- *  Món nhiều màu: mỗi màu một dòng (chung: tên chung, cha: mã của tên chung). Dòng tên chung chỉ hiện khi nằm trong giuGoc (phiếu đang mở lại).
+ *  Món nhiều màu: mỗi màu một dòng (chung: tên chung, cha: mã của tên chung). Dòng tên chung chỉ hiện khi còn hàng ghi ở đó (đếm từng màu thì về 0), hoặc nằm trong giuGoc (phiếu đang mở lại).
  *  Màu mới thêm ở Hàng mới về mà hàng chưa vào kho, hoặc màu đã xóa: chỉ có khi có giuGoc, kèm cho = true để trang chưa hiện ra.
  *  chiDem: người chỉ đếm và chụp ảnh thì không có giá; ảnh hộp quà đang dùng để bán (khoaAnh) thì không đổi được. */
 async function danhSach(coVon, chiDem = false, giuGoc = null) {
@@ -32,7 +32,7 @@ async function danhSach(coVon, chiDem = false, giuGoc = null) {
   const con = new Map(ton.map((r) => [r.product_id, Number(r.n)])); const daHuy = new Set(huy); const roi = new Set(dem.filter((r) => !daHuy.has(r.phieu)).map((r) => r.product_id)); const theoPhieu = new Set(nhap.filter((r) => r.g != null).map((r) => r.product_id)); const daNhap = new Set(nhap.map((r) => r.product_id)); const nay = new Set(dem.filter((r) => phieuNay.includes(r.phieu)).map((r) => r.product_id));
   const g0 = (p) => (!coVon ? null : p.loai === 'mon' ? gia.moi(p.id) : ct.has(p.id) ? dh.tamTinh(ct.get(p.id), gia) : p.cost_price_si ?? p.cost_price); // giá để nhân ra tiền hàng
   const nha = mau.gom(ds.filter((p) => p.is_active || con.get(p.id))); const chung = new Map(ds.map((p) => [p.id, p.name])); const an = (p) => !!p.cha_id && !p.is_active && !con.get(p.id);
-  return ds.filter((p) => giuGoc?.has(p.id) || (nha.has(p.id) ? false : p.is_active || con.get(p.id) || (giuGoc && an(p)))).map((p) => {
+  return ds.filter((p) => giuGoc?.has(p.id) || (nha.has(p.id) ? con.get(p.id) : p.is_active || con.get(p.id) || (giuGoc && an(p)))).map((p) => {
     const mon = p.loai === 'mon'; const cuaMon = lots.filter((l) => l.id === p.id); const g = !coVon ? null : mon ? gia.moi(p.id) : p.cost_price;
     const so = !roi.has(p.id) ? null : mon ? (cuaMon.length ? cuaMon.map((l) => ({ ...lo.tach(l.han), sl: l.ton })) : [{ han: null, sl: 0 }]) : [{ han: null, sl: con.get(p.id) || 0 }];
     const tien = !g0(p) || !so ? null : Math.round(mon ? cuaMon.reduce((t, l) => t + l.ton * (gia.lo(p.id, l.han) || 0), 0) : (con.get(p.id) || 0) * g0(p));
@@ -101,14 +101,13 @@ const luuMon = (id, b, by, coVon, chiDem = false) => bay(async () => {
   return { id: p0.id };
 });
 
-/** Màu nào cũng phải có số lượng mới tính là có. Hàng mới về thì chưa gửi ds: màu nằm chờ, vào kho mới hiện. */
-const canSo = (x) => { if (x.ds && !x.ds.some((l) => l.sl)) nem('Ghi số lượng của màu này.'); return { cho: !x.ds }; };
-/** Thêm một màu cho món đã có, ghi luôn số lượng và ảnh của màu đó. */
+/** Thêm một màu cho món đã có, kèm ảnh, giá, số lượng nếu có. Chưa có số lượng thì màu vẫn hiện với tồn 0 để chọn khi nhập hàng.
+ *  b.cho: thêm ngay lúc ghi Hàng mới về, màu nằm chờ, bấm Xong cho hàng vào kho mới hiện. */
 const themMau = (gocId, b, by, coVon, chiDem = false) => bay(async () => {
-  const x = soat(chiDem ? { ...('ds' in b && { ds: b.ds }), anh: b.anh } : b, true, coVon && !chiDem); const cho = canSo(x); let k = null; if (x.ds) { await kho.dongBoDon(); k = await phieuNgay(by); }
+  const x = soat(chiDem ? { ...('ds' in b && { ds: b.ds }), anh: b.anh } : b, true, coVon && !chiDem); let k = null; if (x.ds) { await kho.dongBoDon(); k = await phieuNgay(by); }
   return db.transaction(async (trx) => {
     if (k) await khoaPhieu(trx, k); const g = await khoaDong(trx('products').where({ id: Number(gocId) || 0, loai: 'mon' })).first('id', 'cha_id'); if (!g) nem('Không tìm thấy món này.'); if (g.cha_id) await khoaDong(trx('products').where({ id: g.cha_id })).first('id');
-    const p = await mau.them(trx, g.id, b.mau, cho); await ghiMau(trx, p, x, k, by); return { id: p.id };
+    const p = await mau.them(trx, g.id, b.mau, { cho: !!b.cho && !x.ds }); await ghiMau(trx, p, x, k, by); return { id: p.id };
   });
 });
 /** Xóa một màu thêm nhầm: số lượng về 0 trong phiếu kiểm hôm nay rồi màu không hiện nữa (thêm lại đúng tên thì dùng lại mã cũ).
@@ -138,7 +137,7 @@ const themMon = (b, by, coVon, chiDem = false) => bay(async () => {
   return db.transaction(async (trx) => {
     if (k) await khoaPhieu(trx, k); const co = await trungTen(trx, b.ten); if (co) nem(`Đã có "${co.name}" trong danh sách. Tìm tên đó rồi ghi vào.`);
     const r = await hang.luu(null, { name: b.ten, loai: 'mon', don_vi: b.dvt, nhom: b.nhom, price: x.gia, cost_price: x.giaNhap }, trx); if (r.error) nem(r.error);
-    if (lo.gonMau(b.mau)) { const p = await mau.them(trx, r.id, b.mau, canSo(x)); await ghiMau(trx, p, x, k, by); return { id: p.id }; }
+    if (lo.gonMau(b.mau)) { const p = await mau.them(trx, r.id, b.mau, { cho: !!b.cho && !x.ds }); await ghiMau(trx, p, x, k, by); return { id: p.id }; }
     if (x.anh) { const [a] = await trx('media').insert(x.anh); await trx('products').where({ id: r.id }).update({ image_id: a }); }
     if (k) await ghiDem(trx, await trx('products').where({ id: r.id }).first(), x.ds, k, by);
     return { id: r.id };
