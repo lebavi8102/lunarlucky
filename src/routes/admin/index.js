@@ -920,6 +920,19 @@ router.post('/ai-hoc', async (req, res) => {
   }
   res.redirect('/admin/ai-hoc');
 });
+// Tải mọi hội thoại Fanpage để học giọng: chỉ đọc, gửi dần nên hộp thư nhiều cũng không quá giờ
+let dangTaiChat = false;
+router.get('/ai-hoc/tai-doan-chat', async (req, res) => {
+  if (!process.env.FB_PAGE_TOKEN) { flash(req, 'error', 'Web chưa nối Fanpage nên chưa tải được.'); return res.redirect('/admin/ai-hoc'); }
+  if (dangTaiChat) { flash(req, 'error', 'Đang tải rồi, chờ lượt trước xong nhé.'); return res.redirect('/admin/ai-hoc'); }
+  dangTaiChat = true;
+  let closed = false;
+  res.on('close', () => { closed = true; });
+  res.set({ 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Content-Disposition': `attachment; filename="LunarLucky_DoanChat_${todayVN()}.jsonl"`, 'Cache-Control': 'no-store, no-transform' });
+  try {
+    await require('../../lib/export-chats').run((line) => { if (!closed) { res.write(line); if (res.flush) res.flush(); } }, () => closed);
+  } finally { dangTaiChat = false; res.end(); }
+});
 router.post('/ai-hoc/:id', async (req, res) => {
   const id = Number(req.params.id);
   const action = String(req.body.action || '');
