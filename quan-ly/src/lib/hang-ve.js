@@ -73,10 +73,10 @@ const sua = ({ phieu, ban = null, lines: goc, note, by, tien = null, cua = null 
     const ten = new Map((await trx('products').whereIn('id', ids).select('id', 'name', 'loai')).map((p) => [p.id, p])); const moi = new Map(lines.map((l) => [lo.khoa(l.productId, l.han), l])); const doi = [];
     for (const d of cu) {
       const l = moi.get(khoaLo(d)); moi.delete(khoaLo(d)); if (!l) { await trx('kho_so').where({ id: d.id }).del(); doi.push({ id: d.product_id, han: d.han_dung, d: -d.delta, sl: 0 }); continue; }
-      if (l.qty !== d.delta) doi.push({ id: d.product_id, han: d.han_dung, d: l.qty - d.delta, sl: l.qty }); await trx('kho_so').where({ id: d.id }).update({ delta: l.qty, note: chu || null, ...(tien ? { gia_nhap: l.giaNhap ?? null } : {}) });
+      if (l.qty !== d.delta) doi.push({ id: d.product_id, han: d.han_dung, d: l.qty - d.delta, sl: l.qty }); await trx('kho_so').where({ id: d.id }).update({ delta: l.qty, note: chu || null, ...(tien ? { gia_nhap: l.giaNhap ?? null, giam_dong: l.giamDong || null } : {}) });
     }
     for (const l of moi.values()) {
-      const han = l.han || null; await mau.bat(trx, [l.productId]); await trx('kho_so').insert({ product_id: l.productId, loai: 'nhap', delta: l.qty, phieu, han_dung: han, gia_nhap: tien ? l.giaNhap ?? null : null, note: chu || null, created_by: cu[0].created_by, created_at: cu[0].created_at });
+      const han = l.han || null; await mau.bat(trx, [l.productId]); await trx('kho_so').insert({ product_id: l.productId, loai: 'nhap', delta: l.qty, phieu, han_dung: han, gia_nhap: tien ? l.giaNhap ?? null : null, giam_dong: (tien && l.giamDong) || null, note: chu || null, created_by: cu[0].created_by, created_at: cu[0].created_at });
       doi.push({ id: l.productId, han, d: l.qty, sl: l.qty, them: true });
     }
     // Đã đếm lại sau khi hàng về thì số đếm là số thật: phần vừa đổi trên phiếu bù vào lần đếm đó, tồn không nhúc nhích

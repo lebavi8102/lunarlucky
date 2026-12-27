@@ -10,7 +10,7 @@
   const layMuc = () => lay([...new Set([...document.querySelectorAll('.day a[href]')].map((a) => a.pathname + a.search))].filter((u) => u !== location.pathname + location.search));
 
   // Những gì đang mở, đang gõ trên trang. Còn y như lúc chưa ai chạm thì tải lại không mất gì
-  const dauVet = () => [...(document.querySelector('main') || document.body).querySelectorAll('input,select,textarea,details,.mo-ra,.dang-xem,[aria-pressed],[aria-selected],[aria-expanded]')]
+  const dauVet = () => [...(document.querySelector('main') || document.body).querySelectorAll('input:not([data-bo-qua]),select:not([data-bo-qua]),textarea,details,.mo-ra,.dang-xem,[aria-pressed],[aria-selected],[aria-expanded]')]
     .map((x) => [x.tagName, x.value, x.checked, x.open, x.className, x.getAttribute('aria-pressed'), x.getAttribute('aria-selected'), x.getAttribute('aria-expanded')].join()).join('|');
   let goc = null; let luc = 0; const cham = () => { luc = Date.now(); if (goc === null) goc = dauVet(); };
   for (const k of ['pointerdown', 'keydown', 'click']) document.addEventListener(k, cham, true);

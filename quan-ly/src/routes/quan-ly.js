@@ -14,6 +14,7 @@ const lo = require('../lib/lo');
 const mauHang = require('../lib/mau');
 const kiem = require('../lib/kiem');
 const hangVe = require('../lib/hang-ve');
+const nhapTam = require('../lib/nhap-tam');
 const giao = require('../lib/giao');
 const nhapFile = require('../lib/nhap-file');
 const hdVat = require('../lib/hoa-don-vat');
@@ -21,7 +22,7 @@ const { c, T, S, gui, HANG, dongHang, KIEM } = require('../lib/xuat-file');
 const { loHan } = require('./dong-hop');
 const { taoDon, TINH, laSoDt, chu } = require('../lib/don-moi');
 const botChi = require('../lib/bot-chi');
-const { ky: chonKy, laNgay, NHOM_CHI_PHI } = require('../lib/ky');
+const { ky: chonKy, laNgay, NHOM_CHI_PHI, KY_LOC, locKy } = require('../lib/ky');
 const { bao } = require('../lib/bao');
 const vietqr = require('../lib/vietqr');
 const { noiDung } = require('../lib/hoa-don-gui');
@@ -82,26 +83,54 @@ router.get('/', async (req, res) => {
 
 /* ---------- Hàng hóa ---------- */
 const tonDt = (h) => (h.daDem ? h.ton : 0);
-const XEP_HANG = { moi: ['Mới thêm trước', (x, y) => y.id - x.id], cu: ['Cũ nhất trước', (x, y) => x.id - y.id], 'ten-za': ['Tên Z đến A', (x, y) => y.name.localeCompare(x.name, 'vi')], 'gia-cao': ['Giá cao trước', (x, y) => (y.price || 0) - (x.price || 0)], 'gia-thap': ['Giá thấp trước', (x, y) => (x.price || 0) - (y.price || 0)], 'ton-nhieu': ['Tồn nhiều trước', (x, y) => tonDt(y) - tonDt(x)], 'ton-it': ['Tồn ít trước', (x, y) => tonDt(x) - tonDt(y)] };
+const XEP_HANG = { cu: ['Cũ nhất', (x, y) => x.id - y.id], 'ten-az': ['A - Z', (x, y) => x.name.localeCompare(y.name, 'vi')], 'ten-za': ['Z - A', (x, y) => y.name.localeCompare(x.name, 'vi')], 'gia-cao': ['Giảm dần', (x, y) => (y.price || 0) - (x.price || 0)], 'gia-thap': ['Tăng dần', (x, y) => (x.price || 0) - (y.price || 0)], 'ton-nhieu': ['Giảm dần', (x, y) => tonDt(y) - tonDt(x)], 'ton-it': ['Tăng dần', (x, y) => tonDt(x) - tonDt(y)] };
 /** Món nhiều màu gom về một dòng tên chung: số cộng mọi màu, ảnh lấy của tên chung hoặc của màu đầu tiên có ảnh. cac: từng màu. */
 function gomMau(rows) {
   const con = mauHang.gom(rows.filter((h) => h.is_active || h.ton)); const co = new Set(rows.map((h) => h.id));
   return rows.filter((h) => !h.cha_id || !co.has(h.cha_id)).map((h) => { const cac = con.get(h.id); if (!cac) return h; const cong = (k) => h[k] + cac.reduce((t, m) => t + m[k], 0);
     return { ...h, cac, rieng: h, image_id: h.image_id || cac.find((m) => m.image_id)?.image_id || null, daDem: h.daDem || cac.some((m) => m.daDem), ton: cong('ton'), giu: cong('giu'), thieu: cong('thieu') }; });
 }
+const TACH = '|'; const tachNhom = (v) => [...new Set(String(v || '').split(TACH).map((x) => x.normalize('NFC').trim().slice(0, 60)).filter(Boolean))];
+/** Mọi nhóm hàng: nhóm đang có hàng và nhóm vừa tạo chưa có hàng nào. */
+const moiNhom = async () => [...new Set([...await db('products').whereNotNull('nhom').distinct('nhom').pluck('nhom'), ...tachNhom((await require('../lib/settings').all()).nhom_hang)].filter(Boolean))].sort((x, y) => x.localeCompare(y, 'vi'));
+const docIds = (v) => [...new Set(String(v || '').split(',').map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 5000);
 router.get('/hang-hoa', async (req, res) => {
-  const q = String(req.query.q || '').trim().slice(0, 60);
-  const loc = ['con', 'het', 'thieu', 'chua', 'nghi'].includes(req.query.loc) ? req.query.loc : '';
-  const nhom = String(req.query.nhom || '').slice(0, 60); const loai = req.query.loai === 'mon' ? 'mon' : 'hop'; const gia = loai === 'mon' && duoc(req.user, 'von') ? await lo.gia() : null;
-  const xep = Object.hasOwn(XEP_HANG, String(req.query.xep)) ? req.query.xep : '';
-  const moiLoai = gomMau(await kho.bang({ nghi: loc === 'nghi', goc: true })); const tat = moiLoai.filter((h) => h.loai === loai); const cacNhom = [...new Set(tat.map((h) => h.nhom).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'vi'));
-  const rows = tat.filter((h) => !nhom || h.nhom === nhom)
-    .filter((h) => (loc === 'con' ? h.daDem && h.ton > 0 : loc === 'het' ? !h.daDem || h.ton <= 0 : loc === 'thieu' ? h.thieu : loc === 'chua' ? !h.daDem : loc === 'nghi' ? !h.is_active : true)); if (xep) rows.sort(XEP_HANG[xep][1]);
-  
+  const q = String(req.query.q || '').trim().slice(0, 60); const von = duoc(req.user, 'von');
+  const loc = ['con', 'het', 'thieu', 'chua'].includes(req.query.loc) ? req.query.loc : ''; const kd = req.query.loc === 'nghi' || req.query.kd === 'nghi' ? 'nghi' : req.query.kd === 'tat' ? 'tat' : ''; // loc=nghi: đường dẫn cũ
+  const loai = ['mon', 'hop'].includes(req.query.loai) ? req.query.loai : ''; const xep = Object.hasOwn(XEP_HANG, String(req.query.xep)) ? req.query.xep : ''; const tg = locKy(req.query); const maNcc = Number(req.query.ncc) || 0; const mau = String(req.query.mau || '').slice(0, 30);
+  const [bang, cacNhom, dsNcc, gia, mua] = await Promise.all([kho.bang({ nghi: true, goc: true }), moiNhom(), duoc(req.user, 'ncc') ? db('nha_cung_cap').orderBy('ten').select('id', 'ten') : [], von ? lo.gia() : null, maNcc ? db('kho_so as k').join('phieu_nhap as n', 'n.phieu', 'k.phieu').where({ 'n.ncc_id': maNcc, 'n.da_huy': false, 'k.loai': 'nhap' }).distinct('k.product_id').pluck('k.product_id') : null]);
+  const nhom = tachNhom(req.query.nhom).filter((n) => cacNhom.includes(n)); const coMua = mua && new Set(mua); const cacMau = [...new Set(bang.filter((h) => h.cha_id && h.is_active).map((h) => h.mau))].filter(Boolean).sort((x, y) => x.localeCompare(y, 'vi'));
+  const moiLoai = gomMau(bang).filter((h) => (kd === 'tat' ? true : kd === 'nghi' ? !h.is_active : h.is_active)); const tat = moiLoai.filter((h) => !loai || h.loai === loai);
+  const rows = tat.filter((h) => (!nhom.length || nhom.includes(h.nhom)) && tg.trong(h.created_at) && (!mau || h.cac?.some((m) => m.mau === mau)) && (!coMua || coMua.has(h.id) || h.cac?.some((m) => coMua.has(m.id)))
+    && (loc === 'con' ? h.daDem && h.ton > 0 : loc === 'het' ? !h.daDem || h.ton <= 0 : loc === 'thieu' ? h.thieu : loc === 'chua' ? !h.daDem : true)).sort(xep ? XEP_HANG[xep][1] : (x, y) => y.id - x.id);
+
   // Mở trang có sẵn chữ tìm: xếp giống hệt lúc gõ trên máy khách, dòng không khớp vẫn có trong trang nhưng ẩn đi
-  const tenTim = (h) => (h.cac ? [h.name, ...h.cac.flatMap((m) => [m.mau, m.sku])].join(' ') : h.name); const cot = (h) => ({ ten: tenTim(h), ma: h.sku, nhom: h.nhom }); const { khop, gan } = q ? timHang.tao(rows, cot)(q) : { khop: rows, gan: [] }; const hien = new Set([...khop, ...gan]); const gon = (h) => [h.id, tenTim(h), h.sku || '', h.nhom || '', tonDt(h), h.giu];
-  const kia = moiLoai.filter((h) => h.loai !== loai); if (req.query.xuat) return gui(res, 'Danh-sach-hang-hoa', HANG(duoc(req.user, 'von')), khop.flatMap((h) => (h.cac ? [...(h.rieng.ton || h.rieng.giu ? [h.rieng] : []), ...h.cac] : [h])).map(dongHang));
-  res.render('hang-hoa', { title: loai === 'mon' ? 'Món lẻ' : 'Hàng hóa', rows: [...hien, ...rows.filter((h) => !hien.has(h))], khop, gan, hien, benKia: q ? timHang.tao(kia, cot)(q).khop.length : 0, duTim: { ds: rows.map(gon), khac: kia.map(gon) }, q, loc, loai, nhom, cacNhom, gia, xep, XEP_HANG, tong: { ton: khop.reduce((t, h) => t + tonDt(h), 0), giu: khop.reduce((t, h) => t + h.giu, 0) } });
+  const tenTim = (h) => (h.cac ? [h.name, ...h.cac.flatMap((m) => [m.mau, m.sku])].join(' ') : h.name); const cot = (h) => ({ ten: tenTim(h), ma: h.sku, nhom: h.nhom }); const { khop, gan } = q ? timHang.tao(rows, cot)(q) : { khop: rows, gan: [] }; const hien = new Set([...khop, ...gan]); const soMa = (h) => h.cac?.length || 1; const gon = (h) => [h.id, tenTim(h), h.sku || '', h.nhom || '', tonDt(h), h.giu, soMa(h)];
+  if (req.query.xuat) { const chon = new Set(docIds(req.query.ids)); return gui(res, 'Danh-sach-hang-hoa', HANG(von), khop.filter((h) => !chon.size || chon.has(h.id)).flatMap((h) => (h.cac ? [...(h.rieng.ton || h.rieng.giu ? [h.rieng] : []), ...h.cac] : [h])).map(dongHang)); }
+  const ct = von ? await dh.congThuc() : null; const tron = (n) => (n == null ? null : Math.round(n)); const giaVon = (h) => tron(h.loai === 'mon' ? gia.moi(h.id) : ct.get(h.id) ? dh.tamTinh(ct.get(h.id), gia) : h.cost_price_si ?? h.cost_price);
+  const kia = loai ? moiLoai.filter((h) => h.loai !== loai) : []; const cong = (f) => khop.reduce((t, h) => t + f(h), 0);
+  res.render('hang-hoa', { title: loai === 'mon' ? 'Món lẻ' : loai === 'hop' ? 'Hộp quà' : 'Hàng hóa', rows: [...hien, ...rows.filter((h) => !hien.has(h))], khop, gan, hien, benKia: q ? timHang.tao(kia, cot)(q).khop.length : 0, duTim: { ds: rows.map(gon), khac: kia.map(gon) }, q, loc, kd, loai, nhom, cacNhom, cacMau, mau, dsNcc, maNcc, tg, KY_LOC, giaVon, xep, coLoc: !!(loc || kd || loai || nhom.length || mau || maNcc || tg.ky !== 'tat'), tong: { ton: cong(tonDt), giu: cong((h) => h.giu), ma: cong(soMa) } });
+});
+/** Tích nhiều dòng rồi làm một việc: đổi nhóm, ngừng hoặc bán lại, xóa. Trả về đúng danh sách đang lọc. */
+/** Việc bấm ngay trong danh sách thì xong quay về đúng danh sách đang lọc. */
+const veDs = (req, goc, mac = goc) => { const v = String(req.body.ve || ''); return G + (v.startsWith(goc) && /^[\w/-]+(\?[^\s]*)?$/.test(v) ? v : mac); };
+const veHang = (v) => (/^\/hang-hoa(\/\d+)?(\?[^\s]*)?$/.test(String(v || '')) ? String(v) : '/hang-hoa'); const keTen = (ds) => `${ds.slice(0, 3).join(', ')}${ds.length > 3 ? ` và ${ds.length - 3} hàng khác` : ''}`;
+router.post('/hang-hoa/nhieu', async (req, res) => {
+  const ids = docIds(req.body.ids); const viec = String(req.body.viec || ''); let ve = veHang(req.body.ve); if (!ids.length) { bao(req, 'error', 'Chưa chọn hàng nào.'); return res.redirect(G + ve); }
+  if (viec === 'nhom') { const n = await hang.doiNhieu(ids, { nhom: req.body.nhom }); bao(req, 'success', `Đã chuyển ${n} hàng sang nhóm ${String(req.body.nhom || '').trim() || 'trống'}.`); }
+  else if (viec === 'ngung' || viec === 'ban') { const n = await hang.doiNhieu(ids, { is_active: viec === 'ban' }); bao(req, 'success', viec === 'ban' ? `Đã cho bán lại ${n} hàng.` : `Đã ngừng kinh doanh ${n} hàng. Xem lại ở ô lọc Trạng thái hàng hóa.`); }
+  else if (viec === 'xoa') {
+    const r = await hang.xoa(ids); const giu = r.giu.length ? `${keTen(r.giu)} đã có giao dịch hoặc đang dùng trong giỏ nên không xóa được. Không bán nữa thì bấm Ngừng kinh doanh.` : '';
+    bao(req, r.xoa.length ? 'success' : 'error', [r.xoa.length ? `Đã xóa ${keTen(r.xoa)}.` : '', giu].filter(Boolean).join(' ') || 'Không tìm thấy hàng này.'); if (r.xoa.length && /^\/hang-hoa\/\d/.test(ve)) ve = '/hang-hoa';
+  }
+  res.redirect(G + ve);
+});
+router.post('/hang-hoa/nhom', async (req, res) => {
+  const cu = tachNhom(req.body.cu)[0] || ''; const moi = tachNhom(req.body.ten)[0] || ''; const st = require('../lib/settings'); const co = await moiNhom(); const trung = moi && moi !== cu && co.find((n) => slugify(n) === slugify(moi));
+  const loi = !moi ? 'Ghi tên nhóm hàng.' : trung && !cu ? `Đã có nhóm ${trung}.` : cu && !co.includes(cu) ? 'Không tìm thấy nhóm này.' : ''; const them = tachNhom((await st.all()).nhom_hang).filter((n) => n !== cu);
+  if (!loi) { if (cu) await hang.doiNhom(cu, moi); await st.save({ nhom_hang: [...new Set([...them, moi])].join(TACH) }); }
+  if (req.get('x-hop')) return res.status(loi ? 422 : 200).json(loi ? { loi } : { nhom: moi, ds: await moiNhom() });
+  bao(req, loi ? 'error' : 'success', loi || (cu ? `Đã đổi tên nhóm ${cu} thành ${moi}.` : `Đã thêm nhóm ${moi}.`)); res.redirect(G + veHang(req.body.ve));
 });
 router.get('/hang-hoa/file-mau', (req, res) => gui(res, 'Mau-nhap-hang-hoa', HANG(duoc(req.user, 'von')).filter((x) => x && x.key !== 'giu'), [
   { lh: 'Hộp quà', nhom: 'Hộp Tết', sku: 'VIDU01', name: 'Hộp quà ví dụ (xóa dòng này)', price: 650000, gia_10: 600000, gia_50: 580000, gia_100: 550000, cost_price: 400000, cost_price_si: 380000, tonDem: 0, kd: 'Có' },
@@ -112,16 +141,32 @@ router.post('/hang-hoa/nhap-file', docFile, async (req, res) => {
   if (co('ghi') && !r.loi.length) bao(req, 'success', `Đã nhập file: thêm ${r.them} hàng, sửa ${r.sua} hàng${r.ton ? `, cập nhật tồn ${r.ton} hàng (phiếu ${r.phieu})` : ''}.`);
   res.json(r);
 });
-const docHang = (b) => ({ ...(b.mau !== undefined && { mau: b.mau }), nhom: b.nhom, name: b.name, sku: b.sku, anh: b.anh, bo_anh: b.bo_anh === '1', ma_tu: b.ma_tu === '1', loai: b.loai === 'mon' ? 'mon' : 'hop', don_vi: b.don_vi, co_han: b.co_han === '1', is_active: b.is_active === '1', ...Object.fromEntries(Object.keys(hang.GIA).map((k) => [k, so(b[k])])) });
+const docHang = (b) => ({ ...(b.mau !== undefined && { mau: b.mau }), nhom: b.nhom, name: b.name, sku: b.sku, anh: b.anh, bo_anh: b.bo_anh === '1', chep_anh: Number(b.chep_anh) || null, ma_tu: b.ma_tu === '1', loai: b.loai === 'mon' ? 'mon' : 'hop', don_vi: b.don_vi, co_han: b.co_han === '1', is_active: b.is_active === '1', ...Object.fromEntries(Object.keys(hang.GIA).map((k) => [k, so(b[k])])) });
+/** Hộp Tạo, Sửa hàng hóa. Hộp quà có thêm danh sách món để ghi hàng thành phần; món lẻ có các màu đang có. */
+async function trangSua(req, res, { h = null, mon, loi = null, ct = undefined, mauMoi = [], ton = '' }) {
+  const id = (h && h.id) || null; const xemGia = duoc(req.user, 'von'); let du = null; let cac = [];
+  if (mon) { if (id && !h.cha_id) cac = await db('products').where({ cha_id: id, is_active: true }).orderBy('id').select('id', 'mau', 'sku', 'image_id'); } else {
+    const cu = ct !== undefined ? ct : id ? (await dh.congThuc([id])).get(id) || null : null; const gia = await lo.gia(); const dang = new Set((cu?.ds || []).map((m) => m.id)); const ds = await db('products').where({ loai: 'mon' }).orderBy('name').select('id', 'sku', 'name', 'don_vi', 'nhom', 'image_id', 'price', 'is_active', 'cha_id');
+    const coMau = new Set(ds.filter((m) => m.cha_id && m.is_active).map((m) => m.cha_id)); du = { mon: ds.filter((m) => dang.has(m.id) || (m.is_active && !coMau.has(m.id))).map((m) => ({ id: m.id, ma: m.sku || '', ten: m.name, dv: m.don_vi || '', nhom: m.nhom || '', anh: m.image_id, ban: m.price || 0, gia: xemGia && gia.moi(m.id) != null ? Math.round(gia.moi(m.id)) : null })), ds: cu?.ds || [], cong: xemGia ? cu?.cong || 0 : 0 };
+  }
+  res.status(loi ? 422 : 200).render('hang-sua', { title: h && id ? h.name : 'Tạo hàng hóa', h, mon, loi, giaPhieu: await giaPhieu(id), cacNhom: await moiNhom(), du, cac, mauMoi, ton });
+}
 router.get('/hang-hoa/ma-goi-y', async (req, res) => res.json({ ma: await require('../lib/ma-mon').goiY(String(req.query.ten || '').slice(0, 200)) }));
-router.get('/hang-hoa/moi', (req, res) => res.render('hang-sua', { title: 'Thêm hàng', h: null, mon: req.query.loai === 'mon', loi: null, giaPhieu: null }));
+router.get('/hang-hoa/moi', async (req, res) => {
+  const goc = Number(req.query.chep) ? await db('products').where({ id: Number(req.query.chep) }).first() : null; if (!goc) return trangSua(req, res, { mon: req.query.loai === 'mon' });
+  const ten = goc.cha_id ? (await db('products').where({ id: goc.cha_id }).first('name')).name : goc.name; // sao chép: điền sẵn mọi thứ, trừ mã hàng và số tồn
+  return trangSua(req, res, { mon: goc.loai === 'mon', ct: goc.loai === 'mon' ? undefined : (await dh.congThuc([goc.id])).get(goc.id) || null, h: { ...goc, id: null, cha_id: null, mau: null, name: ten, sku: '', ma_tu: true, is_active: true, chep_anh: goc.image_id } });
+});
 router.get('/hang-hoa/:id', async (req, res, next) => {
   const tat = await kho.bang({ nghi: true, goc: true }); const id = Number(req.params.id); const nha = tat.find((x) => x.id === id)?.cha_id || id;
   const h = gomMau(tat.filter((x) => x.id === id || (nha === id && x.cha_id === id))).find((x) => x.id === id); if (!h) return next();
   const cac = tat.filter((x) => x.cha_id === nha && (x.is_active || x.ton || x.id === id)); const goc = h.cha_id ? tat.find((x) => x.id === nha) : h; // các màu cùng tên chung
   const caNha = [h.id, ...(h.cac || []).map((m) => m.id)]; const mon = h.loai === 'mon'; const gia = await lo.gia(); const ct = mon ? null : (await dh.congThuc([h.id])).get(h.id) || null;
-  const ten = new Map((await db('products').where({ loai: 'mon' }).select('id', 'name', 'don_vi')).map((m) => [m.id, m]));
-  res.render('the-kho', { title: h.name, h, mon, cac, goc, ls: await kho.lichSu(caNha), LOAI: kho.LOAI, ct: ct && { cong: ct.cong, von: dh.tamTinh(ct, gia), ds: ct.ds.map((m) => ({ ...m, ...ten.get(m.id), gia: gia.moi(m.id) })) },
+  const ten = new Map((await db('products').where({ loai: 'mon' }).select('id', 'sku', 'name', 'don_vi')).map((m) => [m.id, m]));
+  const ls = await kho.lichSu(caNha, req.query.xuat ? 5000 : 100); const von = duoc(req.user, 'von');
+  if (req.query.xuat) return gui(res, `The-kho-${h.sku || h.id}`, [c('Chứng từ', 'ma', 18), c('Thời gian', 'created_at', 17, 'datetime'), c('Loại giao dịch', 'lg', 18), c('Đối tác', 'doiTac', 28), h.cac && c('Màu', 'mau', 12), von && T('Giá GD', 'gd'), S('Số lượng', 'delta'), S('Tồn cuối', 'cuoi'), c('Ghi chú', 'note', 34)], ls.map((k) => ({ ...k, ma: k.code || k.phieu || '', lg: kho.LOAI[k.loai] || k.loai })));
+  const muaCuoi = mon ? await db('kho_so as k').join('phieu_nhap as n', 'n.phieu', 'k.phieu').join('nha_cung_cap as x', 'x.id', 'n.ncc_id').whereIn('k.product_id', caNha).where({ 'n.da_huy': false }).orderBy('k.id', 'desc').first('x.id', 'x.ten') : null;
+  res.render('the-kho', { title: h.name, h, mon, cac, goc, ls, muaCuoi, LOAI: kho.LOAI, ct: ct && { cong: ct.cong, von: dh.tamTinh(ct, gia), ds: ct.ds.map((m) => ({ ...m, ...ten.get(m.id), gia: gia.moi(m.id) })) },
     lots: mon ? (await lo.tonLo(caNha)).map((l) => ({ ...l, gia: gia.lo(l.id, l.han), ...(!h.cac ? {} : l.id === h.id ? { mau: lo.tach(l.han).mau, han: lo.ngay(l.han) } : { mau: h.cac.find((m) => m.id === l.id).mau }) })) : [], giaMua: mon ? gia.moi(h.id) : null, nay: todayVN(),
     trongHop: mon ? await db('cong_thuc as c').join('products as p', 'p.id', 'c.product_id').join('products as m', 'm.id', 'c.mon_id').whereIn('c.mon_id', caNha).orderBy('p.name').select('p.id', 'p.name', 'c.qty', 'c.mon_id', 'm.mau') : [] });
 });
@@ -129,15 +174,34 @@ router.get('/hang-hoa/:id', async (req, res, next) => {
 const giaPhieu = async (id) => (id ? (await lo.gia([Number(id)])).phieu(Number(id)) : null);
 router.get('/hang-hoa/:id/sua', async (req, res, next) => {
   const h = Number(req.params.id) ? await db('products').where({ id: Number(req.params.id) }).first() : null; if (h?.cha_id) h.name = (await db('products').where({ id: h.cha_id }).first('name')).name; // màu: ô tên là tên chung
-  return h ? res.render('hang-sua', { title: h.name, h, mon: h.loai === 'mon', loi: null, giaPhieu: await giaPhieu(h.id) }) : next();
+  return h ? trangSua(req, res, { h, mon: h.loai === 'mon' }) : next();
 });
-router.post(['/hang-hoa', '/hang-hoa/:id'], async (req, res) => {
-  const id = Number(req.params.id) || null; const moi = docHang(req.body);
+/** Lưu một hàng cùng lúc với màu mới, số tồn ban đầu và hàng thành phần: được hết hoặc không gì cả. */
+async function luuHang(req, id) {
+  const b = req.body; const moi = docHang(b); const nem = (x) => { throw Object.assign(new Error(x), { nguoiDung: true }); };
   // Người không được xem giá vốn thì không sửa được giá vốn: giữ số đang có
   if (!duoc(req.user, 'von')) Object.assign(moi, { cost_price: null, cost_price_si: null }, id ? await db('products').where({ id }).first('cost_price', 'cost_price_si') : null);
-  const r = await db.transaction((trx) => hang.luu(id, moi, trx));
-  if (r.error) return res.status(422).render('hang-sua', { title: 'Hàng hóa', h: { ...moi, id, cha_id: id && (await db('products').where({ id }).first('cha_id'))?.cha_id }, mon: moi.loai === 'mon', loi: r.error, giaPhieu: await giaPhieu(id) });
-  bao(req, 'success', `Đã lưu ${moi.name}.`);
+  const mauMoi = (docJson(b.mau_ds) || []).slice(0, 40).map((x) => ({ mau: String(x?.mau || ''), ton: so(x?.ton) })).filter((x) => x.mau.trim()); const ton = !id && !mauMoi.length ? so(b.ton) : 0;
+  const ct = b.ct === undefined ? null : docJson(b.ct); if ([ton, ...mauMoi.map((x) => x.ton)].some((n) => !Number.isInteger(n) || n < 0 || n > 100000)) return { moi, mauMoi, ton: b.ton, error: 'Số tồn kho không hợp lệ.' };
+  if (ton || mauMoi.some((x) => x.ton)) await kho.dongBoDon();
+  try {
+    const r = await db.transaction(async (trx) => {
+      const x = await hang.luu(id, moi, trx); if (x.error) nem(x.error); const dem = ton ? [{ id: x.id, sl: ton }] : [];
+      const cac = []; for (const m of mauMoi) { const p = await mauHang.them(trx, x.id, m.mau); cac.push(p.id); if (m.ton) dem.push({ id: p.id, sl: m.ton }); }
+      if (dem.length) { const k = await kiem.luu({ lines: dem.map((d) => ({ ...d, han: null })), note: 'Tồn kho lúc tạo hàng', by: req.user.ten, xong: true, trx }); if (k.error) nem(k.error); }
+      if (moi.loai === 'hop' && Array.isArray(ct)) { // hàng thành phần không đổi thì không đụng tới giá vốn của đơn đang chờ giao
+        const cu = (await dh.congThuc([x.id], trx)).get(x.id) || { ds: [], cong: 0 }; const cong = duoc(req.user, 'von') ? so(b.cong) : cu.cong; const ds = ct.map((m) => ({ id: Number(m?.id) || 0, sl: so(m?.sl) })); const xepCt = (y) => JSON.stringify(y.map((m) => [m.id, m.sl]).sort((p, q) => p[0] - q[0]));
+        if (xepCt(ds) !== xepCt(cu.ds) || (ds.length && cong !== cu.cong)) await dh.ghiCongThuc(trx, x.id, { ds, cong: ds.length ? cong : 0 });
+      }
+      return { id: x.id, cac };
+    }); return { moi, id: r.id, cac: r.cac };
+  } catch (e) { if (e.nguoiDung) return { moi, mauMoi, ton: b.ton, ct, error: e.message }; throw e; }
+}
+router.post(['/hang-hoa', '/hang-hoa/:id'], async (req, res) => {
+  const id = Number(req.params.id) || null; const r = await luuHang(req, id); const hop = req.get('x-hop');
+  if (r.error && hop) return res.status(422).json({ loi: r.error });
+  if (r.error) { const cu = id && await db('products').where({ id }).first('cha_id', 'image_id'); return trangSua(req, res, { h: { ...r.moi, id, cha_id: cu?.cha_id, image_id: cu?.image_id }, mon: r.moi.loai === 'mon', loi: r.error, mauMoi: r.mauMoi, ton: r.ton, ct: Array.isArray(r.ct) ? { ds: r.ct.map((m) => ({ id: Number(m?.id) || 0, sl: so(m?.sl) || 1 })), cong: so(req.body.cong) || 0 } : undefined }); }
+  if (hop && hop !== '2') return res.json({ id: r.id, ten: r.moi.name, cac: r.cac }); bao(req, 'success', `Đã lưu ${r.moi.name}.`); if (hop) return res.json({ id: r.id, ten: r.moi.name, cac: r.cac }); // 2: đóng hộp rồi tải lại trang nên có câu báo
   res.redirect(`${G}/hang-hoa/${r.id}`);
 });
 
@@ -169,14 +233,18 @@ async function hangPhieu(req, loai, ids = null) {
   });
 }
 /** cho: phiếu hàng mới về đang điền giá { phieu, ban, nguoi, luc }, số lượng đã có sẵn. */
-async function trangPhieu(req, res, duong, { san = [], loi = null, kk = null, note = '', cho = null, nccId = null } = {}) {
+async function trangPhieu(req, res, duong, { san = [], loi = null, kk = null, note = '', cho = null, nccId = null, tam = null, tien = {} } = {}) {
   const p = cho ? { ...PHIEU[duong], ten: 'Điền giá' } : PHIEU[duong]; const mau = await hangPhieu(req, p.loai); const thieu = new Set(san.map((l) => l.id)); mau.forEach((h) => thieu.delete(h.id));
   if (thieu.size) mau.push(...await hangPhieu(req, p.loai, thieu)); // hàng đã ngừng bán nhưng có trong phiếu tạm
-  res.status(loi ? 422 : 200).render('phieu-tao', { khongHan: p.loai === 'nhap' && !lo.HAN_NHAP, title: `${p.ten}: ${cho?.phieu || kk || 'tạo phiếu'}`, p, duong, cho, choGia: duong === 'nhap-hang' && !cho ? await hangVe.choGia() : [], hang: mau, san, loi, kk, note, ncc: p.loai === 'nhap' ? await db('nha_cung_cap').orderBy('ten') : [], nccId: nccId || Number(req.query.ncc || req.body?.ncc) || null, layHd: req.body?.lay_hd !== '0' });
+  const dsNcc = p.loai !== 'nhap' ? [] : duoc(req.user, 'ncc') ? (await ncc.danhSach()).map((n) => ({ id: n.id, ten: n.ten, ma: n.ma, sdt: n.phone || '', no: n.no })) : (await db('nha_cung_cap').orderBy('ten').select('id', 'ten')).map((n) => ({ ...n, ma: ncc.maNcc(n.id), sdt: '' }));
+  res.status(loi ? 422 : 200).render(p.loai === 'nhap' ? 'nhap-tao' : 'phieu-tao', { tam, tien, dsNcc, khongHan: p.loai === 'nhap' && !lo.HAN_NHAP, title: `${p.ten}: ${cho?.phieu || tam || kk || 'tạo phiếu'}`, p, duong, cho, choGia: duong === 'nhap-hang' && !cho ? await hangVe.choGia() : [], hang: mau, san, loi, kk, note, nccId: nccId || Number(req.query.ncc || req.body?.ncc) || null, layHd: tien.layHd ?? req.body?.lay_hd !== '0' });
 }
-const docDong = (v) => { const raw = docJson(v); return (Array.isArray(raw) ? raw : []).slice(0, kiem.TOI_DA + 1).map((l) => ({ id: Number(l?.id) || 0, han: String(l?.han || '').slice(0, 60) || null, nsx: String(l?.nsx || '').slice(0, 10) || null, sl: String(l?.sl ?? '').trim() === '' ? null : so(l.sl), gia: String(l?.gia ?? '').trim() === '' ? null : so(l.gia) })); };
+const docDong = (v) => { const raw = docJson(v); return (Array.isArray(raw) ? raw : []).slice(0, kiem.TOI_DA + 1).map((l) => ({ id: Number(l?.id) || 0, han: String(l?.han || '').slice(0, 60) || null, nsx: String(l?.nsx || '').slice(0, 10) || null, sl: String(l?.sl ?? '').trim() === '' ? null : so(l.sl), gia: String(l?.gia ?? '').trim() === '' ? null : so(l.gia), giam: so(l?.giam) || null })); };
 
-const thanhDong = (dong) => dong.map((l) => ({ productId: l.id, qty: l.sl ?? NaN, giaNhap: l.gia, han: l.han }));
+/** Dòng trên phiếu → dòng ghi sổ: giá nhập là giá sau khi trừ phần giảm của dòng. */
+const thanhDong = (dong) => dong.map((l) => ({ productId: l.id, qty: l.sl ?? NaN, giaNhap: l.gia == null ? null : l.gia - (l.giam || 0), giamDong: l.giam || null, han: l.han }));
+/** Dòng đã ghi sổ → dòng trên phiếu để sửa hoặc chép lại. */
+const dongPhieu = (d) => ({ id: d.product_id, han: d.han_dung || null, nsx: null, sl: d.delta, gia: d.gia_nhap == null ? null : d.gia_nhap + (d.giam_dong || 0), giam: d.giam_dong || null });
 /** Tiền và nhà cung cấp ghi trên phiếu nhập. Gõ tên nhà cung cấp mới thì thêm luôn, trùng tên thì dùng nơi đã có. */
 async function tienNhap(req) {
   const b = req.body; let nccId = Number(b.ncc) || null;
@@ -191,25 +259,20 @@ async function tienNhap(req) {
 const choHd = async (nccId, phieu) => { if (!nccId) return ''; await hdVat.soatLai(); return (await hdVat.phieuNhap(db, phieu))[0]?.tt === 'cho' ? ' Đang chờ hóa đơn VAT.' : ''; };
 
 for (const [duong, p] of Object.entries(PHIEU)) {
-  if (p.loai !== 'kiem') router.get(`/${duong}`, async (req, res) => {
-    const nhap = p.loai === 'nhap'; const von = duoc(req.user, 'von'); const q = nhap ? String(req.query.q || '').trim().slice(0, 60) : ''; const loc = nhap && ['cho', 'xong', 'huy'].includes(req.query.loc) ? req.query.loc : ''; const ky = nhap && Object.hasOwn(KY_TQ, String(req.query.ky)) ? req.query.ky : '';
-    let ds = await kho.dsPhieu(p.loai, req.query.xuat || q || loc || ky ? 100000 : 60);
-    if (loc) ds = ds.filter((x) => (x.nhap?.da_huy ? 'huy' : x.choGia ? 'cho' : 'xong') === loc);
-    if (ky) { const r = chonKy(ky); const tu = new Date(`${r.from}T00:00:00+07:00`); const den = new Date(new Date(`${r.to}T00:00:00+07:00`).getTime() + 86400000); ds = ds.filter((x) => { const d = toDate(x.created_at); return d >= tu && d < den; }); }
-    if (q) { const tu = slugify(q).split('-').filter(Boolean); ds = tu.length ? ds.filter((x) => { const chu = [x.phieu, x.nhap?.ten, x.note, ...x.dong.flatMap((d) => [d.name, d.sku])].map(slugify).join(' '); return tu.every((t) => chu.includes(t)); }) : []; }
-    if (req.query.xuat && p.loai === 'nhap') return gui(res, 'Danh-sach-nhap-hang', [c('Mã nhập hàng', 'phieu', 18), c('Thời gian', 'created_at', 17, 'datetime'), c('Nhà cung cấp', 'ten', 28), S('Số lượng', 'sl'), von && T('Tổng tiền hàng', 'tien'), von && T('Giảm giá', 'giam'), von && T('Cần trả NCC', 'can'), c('Trạng thái', 'tt', 16), c('Người tạo', 'created_by'), c('Ghi chú', 'note', 30)],
-      ds.map((x) => ({ ...x, ten: x.nhap?.ten, sl: x.tongSl, giam: x.nhap?.giam, can: x.nhap?.ncc_id ? x.nhap.tien_hang - x.nhap.giam : null, tt: x.nhap?.da_huy ? 'Đã hủy' : x.choGia ? 'Chờ giá' : 'Đã nhập hàng' })));
-    res.render('phieu', { title: p.ten, p, duong, ds, q, loc, ky, KY_TQ });
-  });
-  router.get(`/${duong}/tao`, async (req, res) => (p.loai === 'nhap' && req.query.ds ? res.json(await hangPhieu(req, p.loai)) : trangPhieu(req, res, duong))); // ?ds: phiếu đang mở hỏi lại danh sách món
+  if (p.loai === 'xuat') router.get(`/${duong}`, async (req, res) => res.render('phieu', { title: p.ten, p, duong, ds: await kho.dsPhieu(p.loai, 60) }));
+  router.get(`/${duong}/tao`, async (req, res) => {
+    if (p.loai === 'nhap' && req.query.ds) return res.json(await hangPhieu(req, p.loai));
+    const [cu] = p.loai === 'nhap' && req.query.chep && duoc(req.user, 'von') ? await motPhieu(req.query.chep) : []; return trangPhieu(req, res, duong, cu ? { san: cu.dong.map(dongPhieu), nccId: cu.nhap?.ncc_id || null, note: cu.note || '' } : {});
+  }); // ?ds: phiếu đang mở hỏi lại danh sách món
   if (p.loai !== 'xuat') router.post(`/${duong}/doc-file`, docFile, async (req, res) => {
     const r = await nhapFile.phieu(req.body, { loai: p.loai, them: req.query.them === '1' });
     res.json({ ...r, hang: r.dong.length ? await hangPhieu(req, p.loai, new Set(r.dong.map((l) => l.id))) : [] });
   });
   if (p.loai !== 'kiem') router.post(`/${duong}`, async (req, res) => {
-    const dong = docDong(req.body.data); const tien = p.loai === 'nhap' ? await tienNhap(req) : {};
-    const r = tien.error ? tien : dong.length > kiem.TOI_DA ? { error: LOI_DAI } : await kho.ghiPhieu({ loai: p.loai, lines: thanhDong(dong), note: req.body.note, by: req.user.ten, ...tien });
-    if (r.error) return trangPhieu(req, res, duong, { san: dong, loi: r.error, note: String(req.body.note || ''), nccId: tien.nccId }); // giữ nguyên các dòng đang gõ
+    const dong = docDong(req.body.data); const nhap = p.loai === 'nhap'; const tien = nhap ? await tienNhap(req) : {}; const tam = nhap && nhapTam.doc(req.body.phieu) ? String(req.body.phieu) : null; const luuTam = nhap && req.body.lam === 'tam'; const chung = { note: req.body.note, by: req.user.ten, ...tien };
+    const r = tien.error ? tien : dong.length > kiem.TOI_DA ? { error: LOI_DAI } : luuTam ? await nhapTam.luu({ phieu: tam, lines: dong, ...chung }) : tam ? await xongTam(tam, { loai: 'nhap', lines: thanhDong(dong), ...chung }) : await kho.ghiPhieu({ loai: p.loai, lines: thanhDong(dong), ...chung });
+    if (r.error) return trangPhieu(req, res, duong, { san: dong, loi: r.error, note: String(req.body.note || ''), nccId: tien.nccId, tam, tien: { giam: so(req.body.giam), tra: so(req.body.tra), cach: req.body.cach } }); // giữ nguyên các dòng đang gõ
+    if (luuTam) { bao(req, 'success', `Đã lưu tạm phiếu ${r.phieu}. Kho chưa thay đổi.`); return res.redirect(`${G}/${duong}?xong=${duong}`); }
     bao(req, 'success', `Đã lưu phiếu ${r.phieu}.${await choHd(tien.nccId, r.phieu)}`); res.redirect(`${G}/${duong}?xong=${duong}`);
   });
 }
@@ -250,17 +313,50 @@ router.post('/kiem-kho/:phieu/huy', async (req, res) => {
   res.redirect(`${G}/kiem-kho`);
 });
 
+/* Danh sách phiếu nhập: cột lọc, cột bảng và cách chọn dòng theo KiotViet */
+const TT_NHAP = [['tam', 'Phiếu tạm'], ['cho', 'Chờ giá'], ['xong', 'Đã nhập hàng'], ['huy', 'Đã hủy']]; const TT_MAC = 'tam.cho.xong'; const ttNhap = (x) => (x.tam ? 'tam' : x.nhap?.da_huy ? 'huy' : x.choGia ? 'cho' : 'xong'); const TEN_TT = Object.fromEntries(TT_NHAP);
+const canTraNcc = (x) => (x.choGia && !x.tien ? null : x.nhap?.ncc_id ? x.nhap.tien_hang - x.nhap.giam : x.tien);
+router.get('/nhap-hang', async (req, res) => {
+  const von = duoc(req.user, 'von'); const q = String(req.query.q || '').trim().slice(0, 60); const ids = String(req.query.ids || '').split(',').filter(Boolean); const loc = Object.hasOwn(TEN_TT, String(req.query.loc)) ? req.query.loc : ''; // loc: đường dẫn cũ, một trạng thái
+  const gom = [].concat(req.query.tt || []).join('.').split('.').filter((t) => Object.hasOwn(TEN_TT, t)); const tt = new Set(loc ? [loc] : gom.length ? gom : q ? Object.keys(TEN_TT) : TT_MAC.split('.')); const nguoi = String(req.query.nguoi || '').slice(0, 80); const tg = locKy(req.query, ids.length || loc || q ? 'tat' : 'thang-nay');
+  const [tam, that] = await Promise.all([nhapTam.danhSach(), kho.dsPhieu('nhap', 100000)]); const ca = [...tam, ...that].sort((x, y) => toDate(y.created_at) - toDate(x.created_at)); const tu = slugify(q).split('-').filter(Boolean);
+  const ds = ids.length ? ca.filter((x) => ids.includes(x.phieu)) : ca.filter((x) => tt.has(ttNhap(x)) && tg.trong(x.created_at) && (!nguoi || x.created_by === nguoi) && (!q || (tu.length && tu.every((t) => [x.phieu, x.nhap?.ten, x.note, ...x.dong.flatMap((d) => [d.name, d.sku])].map(slugify).join(' ').includes(t)))));
+  const dong = ds.map((x) => ({ ...x, tt: ttNhap(x), maNcc: x.nhap?.ten ? ncc.maNcc(x.nhap.ncc_id) : '', ten: x.nhap?.ten || '', giam: x.nhap?.ncc_id ? x.nhap.giam : null, can: canTraNcc(x) }));
+  if (req.query.xuat) return gui(res, 'Danh-sach-nhap-hang', [c('Mã nhập hàng', 'phieu', 18), c('Thời gian', 'created_at', 17, 'datetime'), c('Mã NCC', 'maNcc', 14), c('Nhà cung cấp', 'ten', 28), S('Số lượng', 'tongSl'), von && T('Tổng tiền hàng', 'tien'), von && T('Giảm giá', 'giam'), von && T('Cần trả NCC', 'can'), c('Trạng thái', 'chu', 16), c('Người tạo', 'created_by'), c('Ghi chú', 'note', 30)], dong.map((x) => ({ ...x, chu: TEN_TT[x.tt] })));
+  res.render('nhap-ds', { title: 'Nhập hàng', ds: dong, q, tt, TT_NHAP, TT_MAC, TEN_TT, tg, KY_LOC, nguoi, cacNguoi: [...new Set(ca.map((x) => x.created_by).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'vi')) });
+});
+/** Một phiếu nhập, tính cả phiếu lưu tạm. */
+const motPhieu = (phieu) => (nhapTam.doc(phieu) ? nhapTam.danhSach(String(phieu)) : kho.dsPhieu('nhap', 1, String(phieu)));
+/** Hoàn thành phiếu tạm: bỏ phiếu tạm và ghi phiếu nhập trong cùng một lần, lỗi thì phiếu tạm còn nguyên. */
+async function xongTam(phieu, y) {
+  await kho.dongBoDon(); let r;
+  try { await db.transaction(async (trx) => { r = await nhapTam.lay(phieu, trx) ? await kho.ghiPhieu({ ...y, trx }) : { error: `Phiếu tạm ${phieu} không còn, có thể đã hoàn thành hoặc đã hủy.` }; if (r.error) throw new Error(r.error); }); } catch (e) { if (!r?.error) throw e; return r; }
+  await kho.baoNhap({ phieu: r.phieu, lines: y.lines, nccId: y.nccId, tienHang: y.lines.reduce((t, l) => t + l.qty * (l.giaNhap || 0), 0), giam: y.giam, tra: y.tra, by: y.by }); return r;
+}
+router.get('/nhap-hang/:phieu/sua', async (req, res, next) => {
+  const t = await nhapTam.mot(req.params.phieu); if (!t) return next(); return trangPhieu(req, res, 'nhap-hang', { tam: t.phieu, san: t.dong, nccId: t.ncc_id, note: t.note || '', tien: { giam: t.giam, tra: t.tra, cach: t.cach, layHd: !!t.lay_hd } });
+});
+router.post('/nhap-hang/:phieu/ghi-chu', async (req, res) => {
+  const note = String(req.body.note || '').trim().slice(0, 200) || null; const { phieu } = req.params; const n = nhapTam.doc(phieu) ? await db('phieu_nhap_tam').where({ id: nhapTam.doc(phieu) }).update({ note }) : await db('kho_so').where({ phieu, loai: 'nhap' }).update({ note });
+  bao(req, n ? 'success' : 'error', n ? `Đã lưu ghi chú phiếu ${phieu}.` : 'Phiếu này không còn.'); res.redirect(veDs(req, '/nhap-hang', `/nhap-hang/${phieu}`));
+});
+/** Dòng hàng trên bản in và file Excel của một phiếu nhập. */
+const dongIn = (x, von) => x.dong.map((d) => ({ ma: d.sku || '', ten: d.name, han: lo.ngay(d.han_dung), h: d.han_dung ? ymd(d.han_dung) : '', sl: d.delta, don: von && d.gia_nhap != null ? d.gia_nhap + (d.giam_dong || 0) : null, giam: von ? d.giam_dong || 0 : null, gia: von ? d.gia_nhap : null, tt: von && d.gia_nhap != null ? d.gia_nhap * d.delta : null }));
+const phieuIn = (x, von) => ({ ma: x.phieu, luc: x.created_at, dau: [['Nhà cung cấp', x.nhap?.ten], ['Người tạo', x.created_by], ...(x.tam ? [['Trạng thái', 'Phiếu tạm']] : [])], note: x.note, tong: von ? x.tien : null, dong: dongIn(x, von) }); const cotIn = (von, ds) => [['Mã hàng', 'ma'], ['Tên hàng', 'ten'], ...(ds.some((x) => x.dong.some((d) => d.han_dung)) ? [['Hạn sử dụng', 'h']] : []), ['Số lượng', 'sl', 1], ...(von ? [['Giá nhập', 'gia', 1], ['Thành tiền', 'tt', 1]] : [])];
+router.get('/nhap-hang/in', async (req, res, next) => { // in nhiều phiếu đang tích
+  const ids = [...new Set(String(req.query.ids || '').split(',').filter(Boolean))].slice(0, 100); if (!ids.length) return res.redirect(`${G}/nhap-hang`); const ds = (await Promise.all(ids.map(motPhieu))).flat(); if (!ds.length) return next(); const von = duoc(req.user, 'von');
+  return res.render('in-phieu', { tieuDe: 'PHIẾU NHẬP HÀNG', ma: `${ds.length} phiếu nhập`, ve: `${G}/nhap-hang`, trong: 0, ky: ['Người giao', 'Người nhận'], cot: cotIn(von, ds), nhieu: ds.map((x) => phieuIn(x, von)) });
+});
 router.get('/nhap-hang/:phieu', async (req, res, next) => {
-  const [x] = await kho.dsPhieu('nhap', 1, req.params.phieu);
-  if (!x) return next(); const von = duoc(req.user, 'von'); const dong = x.dong.map((d) => ({ ma: d.sku || '', ten: d.name, han: lo.ngay(d.han_dung), h: d.han_dung ? ymd(d.han_dung) : '', sl: d.delta, gia: von ? d.gia_nhap : null, tt: von && d.gia_nhap != null ? d.gia_nhap * d.delta : null }));
-  if (req.query.xuat) return gui(res, `Nhap-hang-${x.phieu}`, [c('Mã hàng', 'ma'), c('Tên hàng', 'ten', 38), c('Hạn sử dụng', 'han', 14, 'date'), S('Số lượng', 'sl'), von && T('Đơn giá', 'gia'), von && T('Thành tiền', 'tt')], dong);
-  if (req.query.in) return res.render('in-phieu', { tieuDe: 'PHIẾU NHẬP HÀNG', ma: x.phieu, luc: x.created_at, ve: `${G}/nhap-hang/${x.phieu}`, dau: [['Nhà cung cấp', x.nhap?.ten], ['Người tạo', x.created_by]], note: x.note, trong: 0, ky: ['Người giao', 'Người nhận'], tong: von ? x.tien : null,
-    cot: [['Mã hàng', 'ma'], ['Tên hàng', 'ten'], ['Hạn sử dụng', 'h'], ['Số lượng', 'sl', 1], ...(von ? [['Đơn giá', 'gia', 1], ['Thành tiền', 'tt', 1]] : [])], dong });
-  const [vat] = duoc(req.user, 'ncc') ? await hdVat.phieuNhap(db, x.phieu) : [];
-  res.render('phieu-nhap', { title: `Phiếu nhập ${x.phieu}`, x, vat: vat || null, hd: hdVat, quaHd: false, coHang: true, dien: duoc(req.user, 'kho') && hangVe.suaDuoc(x, von) ? (x.choGia ? 'Điền giá' : 'Ghi nhà cung cấp') : '' });
+  const [x] = await motPhieu(req.params.phieu);
+  if (!x) return next(); const von = duoc(req.user, 'von'); const dong = dongIn(x, von);
+  if (req.query.xuat) return gui(res, `Nhap-hang-${x.phieu}`, [c('Mã hàng', 'ma'), c('Tên hàng', 'ten', 38), c('Hạn sử dụng', 'han', 14, 'date'), S('Số lượng', 'sl'), von && T('Đơn giá', 'don'), von && T('Giảm giá', 'giam'), von && T('Giá nhập', 'gia'), von && T('Thành tiền', 'tt')], dong);
+  if (req.query.in) return res.render('in-phieu', { ...phieuIn(x, von), tieuDe: 'PHIẾU NHẬP HÀNG', ve: `${G}/nhap-hang/${x.phieu}`, trong: 0, ky: ['Người giao', 'Người nhận'], cot: cotIn(von, [x]) });
+  const [vat] = duoc(req.user, 'ncc') && !x.tam ? await hdVat.phieuNhap(db, x.phieu) : []; const tra = duoc(req.user, 'ncc') && x.nhap?.ncc_id && !x.tam ? (await db('expenses').where({ loai: 'nhap_hang', ncc_id: x.nhap.ncc_id }).where('note', 'like', `%${x.phieu}%`).orderBy('id')).map((e) => ({ ...e, ma: `PC${quy.so6(e.id)}` })) : [];
+  res.render('phieu-nhap', { title: `Phiếu nhập ${x.phieu}`, x, vat: vat || null, hd: hdVat, quaHd: false, coHang: true, tra, dien: duoc(req.user, 'kho') && hangVe.suaDuoc(x, von) ? (x.choGia ? 'Điền giá' : 'Ghi nhà cung cấp') : '' });
 });
 /* Điền giá cho hàng mới về: người nhận hàng đã ghi số lượng, hàng đã vào kho, ở đây chỉ thêm tiền */
-const dangCho = async (req) => { const [x] = await kho.dsPhieu('nhap', 1, req.params.phieu); return x && { x, duoc: hangVe.suaDuoc(x, duoc(req.user, 'von')), cho: { phieu: x.phieu, ban: hangVe.dau(x.dong), nguoi: x.created_by, luc: x.created_at }, san: x.dong.map((d) => ({ id: d.product_id, han: d.han_dung || null, nsx: null, sl: d.delta, gia: d.gia_nhap, cu: true })) }; };
+const dangCho = async (req) => { const [x] = await kho.dsPhieu('nhap', 1, req.params.phieu); return x && { x, duoc: hangVe.suaDuoc(x, duoc(req.user, 'von')), cho: { phieu: x.phieu, ban: hangVe.dau(x.dong), nguoi: x.created_by, luc: x.created_at }, san: x.dong.map((d) => ({ ...dongPhieu(d), cu: true })) }; };
 router.get('/nhap-hang/:phieu/gia', async (req, res, next) => {
   const d = await dangCho(req); if (!d) return next(); if (!d.duoc) return res.redirect(`${G}/nhap-hang/${d.x.phieu}`); // đã điền giá rồi thì mở phiếu ra xem
   return trangPhieu(req, res, 'nhap-hang', { cho: d.cho, san: d.san, note: d.x.note || '' });
@@ -271,13 +367,14 @@ router.post('/nhap-hang/:phieu/gia', async (req, res, next) => {
   if (!r.error) { bao(req, 'success', `Đã ghi giá phiếu ${phieu}.${r.giu.length ? ` ${r.giu.length} mặt hàng đã kiểm sau khi hàng về nên giữ nguyên số tồn.` : ''}${await choHd(tien.nccId, phieu)}`); return res.redirect(`${G}/nhap-hang`); }
   const m = await dangCho(req); if (!m?.duoc) { bao(req, 'error', r.error); return res.redirect(`${G}/nhap-hang/${phieu}`); }
   // Người nhận hàng vừa sửa số: lấy số mới, giữ giá đang gõ
-  const doi = m.cho.ban !== b.ban; const gia = new Map(dong.map((l) => [lo.khoa(l.id, l.han), l.gia])); const cu = new Set(m.san.map((l) => lo.khoa(l.id, l.han)));
-  return trangPhieu(req, res, 'nhap-hang', { cho: m.cho, loi: r.error, note: String(b.note || ''), nccId: tien.nccId, san: doi ? m.san.map((l) => ({ ...l, gia: gia.get(lo.khoa(l.id, l.han)) ?? l.gia })) : dong.map((l) => ({ ...l, cu: cu.has(lo.khoa(l.id, l.han)) })) });
+  const doi = m.cho.ban !== b.ban; const gia = new Map(dong.map((l) => [lo.khoa(l.id, l.han), l])); const cu = new Set(m.san.map((l) => lo.khoa(l.id, l.han)));
+  return trangPhieu(req, res, 'nhap-hang', { cho: m.cho, loi: r.error, note: String(b.note || ''), nccId: tien.nccId, san: doi ? m.san.map((l) => { const g = gia.get(lo.khoa(l.id, l.han)); return { ...l, gia: g?.gia ?? l.gia, giam: g ? g.giam : l.giam }; }) : dong.map((l) => ({ ...l, cu: cu.has(lo.khoa(l.id, l.han)) })) });
 });
 router.post('/nhap-hang/:phieu/huy', async (req, res) => {
+  if (nhapTam.doc(req.params.phieu)) { const n = await nhapTam.xoa(req.params.phieu); bao(req, n ? 'success' : 'error', n ? `Đã hủy phiếu tạm ${req.params.phieu}.` : 'Phiếu tạm này không còn.'); return res.redirect(veDs(req, '/nhap-hang')); }
   const r = await kho.huyNhap(req.params.phieu, req.user.ten); if (!r.error) await hdVat.soatLai();
   bao(req, r.error ? 'error' : 'success', r.error || `Đã hủy phiếu ${req.params.phieu}.${r.giu.length ? ` ${r.giu.length} mẫu đã kiểm kho sau phiếu này nên giữ nguyên số tồn.` : ''} Tiền đã trả nhà cung cấp (nếu có) vẫn còn trong Sổ quỹ.`);
-  res.redirect(`${G}/nhap-hang`);
+  return res.redirect(veDs(req, '/nhap-hang'));
 });
 
 /* ---------- Nhà cung cấp ---------- */
@@ -296,6 +393,7 @@ router.get('/nha-cung-cap/:id', async (req, res, next) => {
 router.post(['/nha-cung-cap', '/nha-cung-cap/:id'], async (req, res) => {
   const b = req.body; const id = Number(req.params.id) || null;
   const r = await ncc.luu(id, { ten: b.ten, phone: b.phone, address: b.address, note: b.note, noDau: so(b.no_dau), mst: b.mst }, req.user.ten);
+  if (req.get('x-hop')) { if (r.error) return res.status(422).json({ loi: r.error }); await hdVat.soatLai(); const n = (await ncc.danhSach()).find((x) => x.id === (r.id || id)); return res.json({ id: n.id, ten: n.ten, ma: n.ma, sdt: n.phone || '', no: n.no }); } // thêm ngay trong phiếu nhập
   bao(req, r.error ? 'error' : 'success', r.error || `Đã lưu nhà cung cấp ${b.ten}.`); if (!r.error) await hdVat.soatLai();
   res.redirect(`${G}/nha-cung-cap${r.id || id ? `/${r.id || id}` : ''}`);
 });

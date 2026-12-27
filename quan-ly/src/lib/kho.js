@@ -55,7 +55,7 @@ async function dongBoMotDon(orderId) {
 async function bang({ nghi = false, nhuCau = null, goc = false } = {}) {
   await dongBoDon();
   const [prods, ton, daDem, mo, nc, dot] = await Promise.all([
-    db('products').orderBy('name').select('id', 'sku', 'name', 'price', 'gia_10', 'gia_50', 'gia_100', 'cost_price', 'cost_price_si', 'is_active', 'image_id', 'nhom', 'loai', 'don_vi', 'co_han', 'cong_dong', 'cha_id', 'mau'),
+    db('products').orderBy('name').select('id', 'sku', 'name', 'price', 'gia_10', 'gia_50', 'gia_100', 'cost_price', 'cost_price_si', 'is_active', 'image_id', 'nhom', 'loai', 'don_vi', 'co_han', 'cong_dong', 'cha_id', 'mau', 'created_at'),
     db('kho_so').groupBy('product_id').select('product_id').sum({ n: 'delta' }),
     db('kho_so').whereIn('loai', ['nhap', 'xuat', 'kiem', 'dong']).distinct('product_id'),
     db('order_items as i').join('orders as o', 'o.id', 'i.order_id').whereNotNull('i.product_id').whereIn('o.status', CHUA_DI)
@@ -91,7 +91,7 @@ async function soatPhieu({ loai, lines, nccId = null, giam = 0, tra = 0, cu = ne
   if (new Set(lines.map((l) => lo.khoa(l.productId, l.han))).size !== lines.length) return { error: 'Có mẫu bị trùng dòng trong phiếu.' };
   for (const l of lines) {
     if (!Number.isInteger(l.qty) || l.qty < 0 || l.qty > 100000 || (loai !== 'kiem' && l.qty === 0)) return { error: 'Có dòng số lượng không hợp lệ.' };
-    if (l.giaNhap != null && (!Number.isInteger(l.giaNhap) || l.giaNhap < 0 || l.giaNhap > 100000000)) return { error: 'Có dòng giá nhập không hợp lệ.' };
+    if (l.giaNhap != null && (!Number.isInteger(l.giaNhap) || l.giaNhap < 0 || l.giaNhap > 100000000)) return { error: l.giamDong > 0 && l.giaNhap < 0 ? 'Có dòng giảm giá lớn hơn đơn giá.' : 'Có dòng giá nhập không hợp lệ.' };
   }
   const sp = new Map((await q('products').whereIn('id', lines.map((l) => l.productId)).select('id', 'name', 'loai', 'co_han')).map((p) => [p.id, p]));
   for (const l of lines) {
@@ -120,7 +120,7 @@ async function baoNhap({ phieu, lines, nccId, tienHang, giam, tra, by }) {
     tien: !can ? 'Chưa ghi giá' : `${tb.so(can)}, ${!n ? 'chưa chọn nhà cung cấp nên chưa trừ Sổ quỹ' : tra >= can ? 'đã trả đủ' : tra ? `đã trả ${tb.so(tra)}, còn nợ ${tb.so(can - tra)}` : 'chưa trả tiền'}` });
 }
 
-/** Lưu 1 phiếu nhiều dòng (tất cả hoặc không gì). Kiểm: qty = số đếm được trên kệ. lines: [{ productId, qty, giaNhap, han }]; han: lô hạn sử dụng của món lẻ.
+/** Lưu 1 phiếu nhiều dòng (tất cả hoặc không gì). Kiểm: qty = số đếm được trên kệ. lines: [{ productId, qty, giaNhap, giamDong, han }]; giaNhap: giá sau giảm của dòng, giamDong: số đã giảm; han: lô hạn sử dụng của món lẻ.
  *  Phiếu nhập: nccId, layHd (có lấy hóa đơn VAT), giam (giảm giá), tra (tiền trả ngay), cach (cash | bank).
  *  trx, ma: ghi chung giao dịch với phiếu kiểm (lib/kiem.js), hàng mới về (lib/hang-ve.js); nơi gọi tự dongBoDon trước và tự báo chuông. → { phieu, truoc: tồn trước khi ghi theo lô } */
 async function ghiPhieu({ loai, lines, note, by, nccId = null, layHd = false, giam = 0, tra = 0, cach = 'bank', trx: san = null, ma = null, khongHan = false }) {
@@ -148,7 +148,7 @@ async function ghiPhieu({ loai, lines, note, by, nccId = null, layHd = false, gi
         if (loai === 'xuat' && l.qty > truoc) throw Object.assign(new Error(`${p.name}${han ? ` hạn ${ymd(han)}` : ''} chỉ còn ${truoc} trong kho, không xuất ${l.qty} được.`), { nguoiDung: true });
         truocKhi.set(lo.khoa(p.id, han), truoc);
         const delta = loai === 'nhap' ? l.qty : loai === 'xuat' ? -l.qty : l.qty - truoc;
-        const [dongDau] = await trx('kho_so').insert({ product_id: p.id, loai, delta, phieu: phieu || maTam(), han_dung: han, gia_nhap: loai === 'nhap' ? l.giaNhap ?? null : loai === 'xuat' && laMon && gia.lo(p.id, han) != null ? Math.round(gia.lo(p.id, han)) : null, note: String(note || '').trim().slice(0, 200) || null, created_by: by || null });
+        const [dongDau] = await trx('kho_so').insert({ product_id: p.id, loai, delta, phieu: phieu || maTam(), han_dung: han, gia_nhap: loai === 'nhap' ? l.giaNhap ?? null : loai === 'xuat' && laMon && gia.lo(p.id, han) != null ? Math.round(gia.lo(p.id, han)) : null, giam_dong: loai === 'nhap' && l.giamDong ? l.giamDong : null, note: String(note || '').trim().slice(0, 200) || null, created_by: by || null });
         if (loai !== 'xuat' && l.qty) await mau.bat(trx, [p.id]);
         if (!phieu) { phieu = maSo(DAU_PHIEU[loai], dongDau); await trx('kho_so').where({ id: dongDau }).update({ phieu }); }
       }
@@ -212,11 +212,15 @@ async function dsPhieu(loai, limit = 60, phieu = null) {
   });
 }
 
-/** productId: một mã, hoặc danh sách mã khi xem chung các màu của một món. */
+/** productId: một mã, hoặc danh sách mã khi xem chung các màu của một món. cuoi: tồn ngay sau giao dịch đó; doiTac: khách hoặc nhà cung cấp; gd: giá giao dịch. */
 async function lichSu(productId, limit = 100) {
-  return db('kho_so as k').join('products as p', 'p.id', 'k.product_id').leftJoin('orders as o', 'o.id', 'k.order_id').whereIn('k.product_id', [productId].flat()).whereNot('k.loai', 'dau_ky')
-    .andWhere((w) => w.whereNull('k.note').orWhereNot('k.note', 'Trước khi dùng sổ kho'))
-    .orderBy('k.id', 'desc').limit(limit).select('k.*', 'o.code', 'o.customer_name', 'p.mau');
+  const ids = [productId].flat();
+  const rows = await db('kho_so as k').join('products as p', 'p.id', 'k.product_id').leftJoin('orders as o', 'o.id', 'k.order_id').leftJoin('phieu_nhap as n', 'n.phieu', 'k.phieu').leftJoin('nha_cung_cap as c', 'c.id', 'n.ncc_id').whereIn('k.product_id', ids)
+    .orderBy('k.id', 'desc').select('k.*', 'o.code', 'o.customer_name', 'p.mau', 'c.ten as ncc_ten');
+  const don = [...new Set(rows.map((r) => r.order_id).filter(Boolean))]; const ban = new Map(); // giá bán trên đơn: bình quân nếu một mẫu có nhiều dòng
+  for (let i = 0; i < don.length; i += 400) for (const x of await db('order_items').whereIn('order_id', don.slice(i, i + 400)).whereIn('product_id', ids).select('order_id', 'product_id', 'qty', 'line_total')) { const k = `${x.order_id}|${x.product_id}`; const y = ban.get(k) || [0, 0]; ban.set(k, [y[0] + x.qty, y[1] + x.line_total]); }
+  let cuoi = rows.reduce((t, r) => t + r.delta, 0); for (const r of rows) { r.cuoi = cuoi; cuoi -= r.delta; const b = ban.get(`${r.order_id}|${r.product_id}`); r.gd = r.loai === 'nhap' ? r.gia_nhap : b?.[0] ? Math.round(b[1] / b[0]) : null; r.doiTac = r.customer_name || r.ncc_ten || ''; }
+  return rows.filter((r) => r.loai !== 'dau_ky' && r.note !== 'Trước khi dùng sổ kho').slice(0, limit);
 }
 
 /** Tiền vốn món lẻ xuất bỏ (hỏng, hết hạn, cho tặng) trong kỳ: trừ vào lợi nhuận, không tính vào giá vốn của đơn nào. */

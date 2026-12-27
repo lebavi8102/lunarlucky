@@ -78,7 +78,7 @@ async function dungMa(q, lines) {
 }
 
 /** Xếp các dòng của kho.bang() theo nhà: gốc có `cac` = các màu đang dùng. */
-function gom(rows) { const con = new Map(); for (const h of rows) if (h.cha_id) con.set(h.cha_id, [...(con.get(h.cha_id) || []), h]); return con; }
+function gom(rows) { const con = new Map(); for (const h of rows) if (h.cha_id) con.set(h.cha_id, [...(con.get(h.cha_id) || []), h]); for (const ds of con.values()) ds.sort((x, y) => x.id - y.id); return con; } // màu xếp theo thứ tự lúc thêm
 /** Tên dòng gốc khi đứng cạnh các màu của nó: còn hàng thì là tên chung, hết hàng thì chỉ hiện vì có giỏ chưa chọn màu. */
 const tenGoc = (h) => (h.ton > 0 ? h.name : `${h.name} (chưa chọn màu)`);
 /** Vừa đếm riêng một màu mà được nhiều hơn sổ: số cũ ghi gộp ở tên chung không còn dùng. dem: [{ id, sl }] → các lô gộp cần đưa về 0 */
