@@ -11,15 +11,15 @@ let dat = 0; let loi = 0; const ok = (c, t) => { c ? dat++ : loi++; console.log(
 const doc = (f) => fs.readFileSync(path.join(__dirname, '..', 'scripts', f), 'utf8');
 
 // ---- bảng tính giả + chạy đúng mã Google Sheet thật
-const o = Array.from({ length: 30 }, () => Array(16).fill('')); let rong = 16; let quyTac = ['hồng'];
+const o = Array.from({ length: 30 }, () => Array(16).fill('')); let rong = 16; const bam1 = []; let quyTac = ['hồng'];
 const R = (r, c, n = 1, m = 1) => new Proxy({ getValues: () => Array.from({ length: n }, (_, i) => Array.from({ length: m }, (_, j) => o[r - 1 + i]?.[c - 1 + j] ?? '')),
   setValues: (v) => { v.forEach((h, i) => h.forEach((x, j) => { o[r - 1 + i][c - 1 + j] = x; })); return R(r, c, n, m); },
-  setValue: (v) => { o[r - 1][c - 1] = v; return R(r, c, n, m); } }, { get: (t, k) => t[k] || (k === 'setFormulas' ? (v) => { v.forEach((h, i) => { o[r - 1 + i][c - 1] = h[0]; }); } : () => R(r, c, n, m)) });
+  setValue: (v) => { o[r - 1][c - 1] = v; return R(r, c, n, m); } }, { get: (t, k) => t[k] || (k === 'setRichTextValue' ? (v) => { o[r - 1][c - 1] = v.s; bam1.push(...v.links); } : k === 'setFormulas' ? (v) => { v.forEach((h, i) => { o[r - 1 + i][c - 1] = h[0]; }); } : () => R(r, c, n, m)) });
 const sh = { getRange: (...a) => R(...a), getLastRow: () => o.findLastIndex((h) => h.slice(0, 16).some((x) => x !== '')) + 1, getLastColumn: () => o[3].findLastIndex((x) => x !== '') + 1,
   getMaxColumns: () => rong, getMaxRows: () => 30, insertColumnsAfter: (_, n) => { rong += n; }, setColumnWidth() {}, getConditionalFormatRules: () => quyTac, setConditionalFormatRules: (q) => { quyTac = q; } };
 'Ngày,Thu / Chi,Nhóm,Nội dung,Số tiền,Người,TK,Có HĐ,Thuế suất,Số HĐ,NCC,Ghi chú,Tháng,Tiền VAT,Lãi,Kiểm tra'.split(',').forEach((x, i) => { o[3][i] = x; });
 const luat = () => { const x = { ct: '', whenFormulaSatisfied: (f) => { x.ct = f; return x; }, setBackground: (m) => { x.mau = m; return x; }, setRanges: () => x, build: () => x }; return x; };
-const sheetVm = vm.createContext({ console, LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) }, SpreadsheetApp: { getActive: () => ({ getSheetByName: (t) => (t === 'Nhập thu chi' ? sh : null) }), newConditionalFormatRule: luat },
+const sheetVm = vm.createContext({ console, LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) }, SpreadsheetApp: { getActive: () => ({ getSheetByName: (t) => (t === 'Nhập thu chi' ? sh : null) }), newConditionalFormatRule: luat, newRichTextValue: () => { const x = { links: [], setText: (s) => { x.s = s; return x; }, setLinkUrl: (i, j, u) => { x.links.push([x.s.slice(i, j), u]); return x; }, build: () => x }; return x; } },
   ContentService: { createTextOutput: (s) => ({ setMimeType: () => s }), MimeType: {} } });
 vm.runInContext(doc('google-sheet-ke-toan.gs').replace('THAY_BANG_KHOA', 'khoa-thu'), sheetVm);
 
@@ -77,8 +77,10 @@ const nhan = (m) => tg.handleUpdate({ update_id: ++n, message: { message_id: ++n
 
   // 1 lần chuyển, 2 hóa đơn
   const g = await them(10000000, 'CONG TY TNHH AN KHANG', '2026-12-22');
-  for (const [so, tong, thue] of [['1', 6000000, 444444], ['2', 4000000, 296296]]) { r = await hd.nhanXml(xml({ so, ban: 'CÔNG TY TNHH AN KHANG', mst: '04', tong, thue })); await bam(`kt:hd:t:${r.id}:${g}`); await bam(`kt:hd:ok:${r.id}`); if (so === '1') ok(/còn thiếu 4\.000\.000/.test(dong(g)[18]), 'Hóa đơn mới được 6/10tr → báo còn thiếu 4tr'); }
+  for (const [so, tong, thue] of [['1', 6000000, 444444], ['2', 4000000, 296296]]) { r = await hd.nhanXml(xml({ so, ban: 'CÔNG TY TNHH AN KHANG', mst: '04', tong, thue }), `https://drive.google.com/hd${so}`); await bam(`kt:hd:t:${r.id}:${g}`); await bam(`kt:hd:ok:${r.id}`); if (so === '1') ok(/còn thiếu 4\.000\.000/.test(dong(g)[18]), 'Hóa đơn mới được 6/10tr → báo còn thiếu 4tr'); }
   ok((await kh(g)).vat_amount === 740740 && dong(g)[18] === 'Đã hóa đơn' && (await kh(g)).invoice_no === 'C26TTM-1, C26TTM-2', '1 lần chuyển trả 2 hóa đơn → đủ, xanh');
+
+  ok(dong(g)[9] === 'C26TTM-1, C26TTM-2' && JSON.stringify(bam1.slice(-2)) === JSON.stringify([['C26TTM-1', 'https://drive.google.com/hd1'], ['C26TTM-2', 'https://drive.google.com/hd2']]), 'Ô Số hóa đơn: bấm số nào mở đúng hóa đơn đó');
 
   // hóa đơn về trước, tiền chuyển sau
   await hd.nhanXml(xml({ so: '77', ban: 'CÔNG TY CỔ PHẦN SÔNG XANH', mst: '05', tong: 1512000, thue: 112000 })); const h = await them(1512000, 'CTY CO PHAN SONG XANH', '2026-12-26');
@@ -110,5 +112,8 @@ const nhan = (m) => tg.handleUpdate({ update_id: ++n, message: { message_id: ++n
   for (const q of gui) await http(JSON.parse(q.payload), q.headers['x-hoa-don-key']);
   ok((await kh(p1)).has_invoice && dong(p1)[18] === 'Đã hóa đơn' && dong(p1)[17].includes('m1'), 'Từ email → khớp sổ → tô xanh Sheet, có link hóa đơn');
   const t1 = tin.length; ok(/không kèm file XML/.test(tin.at(-1).text), 'Thư chỉ có PDF → báo người xem, không đoán số'); await http(JSON.parse(gui[1].payload), ma); ok(tin.length === t1, 'Không báo lại thư cũ');
+  thu.push({ getId: () => 'm4', getSubject: () => '2 hóa đơn', getFrom: () => 'n', getDate: () => new Date(Date.UTC(2026, 11, 28)), getAttachments: () => [tep('hd2.pdf', ''), tep('hd1.xml', xml({ so: '601', tong: 1000, thue: 74 })), tep('hd2.xml', xml({ so: '602', tong: 2000, thue: 148 }))] });
+  gui.length = 0; chay(); const lk = gui.map((q) => JSON.parse(q.payload).thu.link);
+  ok(lk.length === 2 && lk[0].endsWith('hd1.xml') && lk[1].endsWith('hd2.pdf'), '1 thư có 2 hóa đơn → mỗi hóa đơn đúng file của nó');
   sv.close();
 })().catch((err) => { loi++; console.error(err); }).finally(async () => { console.log(`\n${dat} đạt, ${loi} lỗi`); await db.destroy(); process.exit(loi ? 1 : 0); });

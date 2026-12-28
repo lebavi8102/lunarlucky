@@ -55,25 +55,28 @@ function boQuaLoi(kho, id) {
 }
 
 function xuLy(m) {
-  const xml = []; let pdf = null; let goc = null;
+  const xml = []; const pdf = [];
   m.getAttachments({ includeInlineImages: false }).forEach(function (f) {
     let trong = [f];
     if (/\.zip$/i.test(f.getName())) { try { trong = Utilities.unzip(f.copyBlob().setContentType('application/zip')); } catch (e) { trong = []; } }
     trong.forEach(function (b) {
-      if (/\.pdf$/i.test(b.getName() || '') && !pdf) pdf = b;
+      if (/\.pdf$/i.test(b.getName() || '')) pdf.push(b);
       if (!/\.xml$/i.test(b.getName() || '')) return;
       const s = b.getDataAsString('UTF-8');
       if (s.indexOf('DLHDon') < 0) return;
-      goc = goc || b;
-      xml.push(gonXml(s));
+      xml.push({ file: b, s: gonXml(s) });
     });
   });
   // không có XML: chỉ quan tâm thư nói về hóa đơn có kèm PDF, thư khác bỏ qua
-  if (!xml.length && !(pdf && /h[oó]a\s*đơn|hoa\s*don|invoice/i.test((m.getSubject() + ' ' + pdf.getName()).normalize('NFC')))) return true;
-  const link = luuFile(pdf || goc, m);
-  const goi = xml.length ? xml.map(function (x) { return [x]; }) : [[]]; // mỗi hóa đơn gửi 1 lần cho nhẹ
+  if (!xml.length && !(pdf.length && /h[oó]a\s*đơn|hoa\s*don|invoice/i.test((m.getSubject() + ' ' + pdf[0].getName()).normalize('NFC')))) return true;
+  // Mỗi hóa đơn gửi 1 lần, kèm đúng bản PDF của nó: cùng tên file, hoặc thư chỉ có 1 hóa đơn. Không chắc PDF nào thì lấy file XML.
+  const ten = function (b) { return String(b.getName()).replace(/^.*\//, '').replace(/\.\w+$/, '').toLowerCase(); };
+  const goi = xml.length ? xml.map(function (x) {
+    const p = pdf.filter(function (b) { return ten(b) === ten(x.file); })[0] || (xml.length === 1 && pdf[0]) || x.file;
+    return { file: p, xml: [x.s] };
+  }) : [{ file: pdf[0], xml: [] }];
   return goi.every(function (x) {
-    const r = gui({ thu: { id: m.getId(), tu: m.getFrom(), tieuDe: m.getSubject(), link: link, xml: x } });
+    const r = gui({ thu: { id: m.getId(), tu: m.getFrom(), tieuDe: m.getSubject(), link: luuFile(x.file, m), xml: x.xml } });
     if (r.getResponseCode() !== 200) console.error('Web trả về ' + r.getResponseCode() + ' với thư: ' + m.getSubject());
     return r.getResponseCode() === 200;
   });

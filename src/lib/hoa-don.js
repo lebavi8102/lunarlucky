@@ -116,12 +116,12 @@ async function go(hid) {
 
 /** Chữ ở cột "Đối soát hóa đơn" của khoản đã khớp. Bắt đầu bằng "Đã hóa đơn" thì Sheet tô xanh. */
 async function doiSoat(eid) {
-  const k = await noi([eid]); if (!k.length) return { chu: '', link: '' };
+  const k = await noi([eid]); if (!k.length) return { chu: '', link: '', ds: [] };
   const hids = [...new Set(k.map((h) => h.hoa_don_id))];
   const tra = await db('expenses').whereIn('id', db('ke_toan_hoa_don_khoan').whereIn('hoa_don_id', hids).select('expense_id')).select('amount');
   const lech = cong(k, 'tong') - cong(tra, 'amount');
   const chuTT = lech > SAI ? `Đã hóa đơn, còn phải trả ${money(lech)}` : lech < -SAI ? `Hóa đơn còn thiếu ${money(-lech)}` : 'Đã hóa đơn';
-  return { chu: chuTT, link: k.map((h) => h.link).filter(Boolean)[0] || '' };
+  return { chu: chuTT, link: k.map((h) => h.link).filter(Boolean)[0] || '', ds: k.map((h) => ({ so: so(h), link: h.link || '' })) };
 }
 
 /** Gửi thông tin hóa đơn của các khoản vừa đổi sang Google Sheet. */
@@ -129,7 +129,7 @@ async function dayLenSheet() {
   const ds = await db('expenses').where({ source: 'telegram', sheet_ok: true, hoa_don_sheet_ok: false }).orderBy('id').limit(100);
   if (!ds.length) return { ok: true, so: 0 };
   const hoaDon = [];
-  for (const x of ds) { const s = await doiSoat(x.id); hoaDon.push({ ma: x.id, coHoaDon: !!x.has_invoice, thueSuat: x.has_invoice && x.vat_rate != null ? `${x.vat_rate}%` : '', soHoaDon: x.invoice_no || '', doiSoat: s.chu, link: s.link }); }
+  for (const x of ds) { const s = await doiSoat(x.id); hoaDon.push({ ma: x.id, coHoaDon: !!x.has_invoice, thueSuat: x.has_invoice && x.vat_rate != null ? `${x.vat_rate}%` : '', soHoaDon: x.invoice_no || '', doiSoat: s.chu, link: s.link, cacHD: s.ds }); }
   const r = await require('./ke-toan-sheet').post({ hoaDon });
   if (r && r.ok && r.hoaDon != null) { await db('expenses').whereIn('id', ds.map((x) => x.id)).update({ hoa_don_sheet_ok: true }); return { ok: true, so: ds.length }; }
   return { ok: false, chuaKetNoi: r && r.chuaKetNoi, loi: (r && r.loi) || 'mã trên Google Sheet là bản cũ, cần dán bản mới' };

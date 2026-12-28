@@ -100,6 +100,16 @@ function cotHoaDon(sh) {
   return c;
 }
 
+/** Ô "Số hóa đơn": bấm vào số nào thì mở đúng hóa đơn đó. */
+function ghiSoHoaDon(o, chu, ds) {
+  if (!ds.some(function (h) { return h.link; })) { o.setValue(chu); return; }
+  chu = ds.map(function (h) { return h.so; }).join(', ');
+  const b = SpreadsheetApp.newRichTextValue().setText(chu);
+  let i = 0;
+  ds.forEach(function (h) { if (h.link) b.setLinkUrl(i, i + h.so.length, h.link); i += h.so.length + 2; });
+  o.setRichTextValue(b.build());
+}
+
 /** Điền hóa đơn bot đã khớp vào đúng dòng của khoản. */
 function ghiHoaDon(sh, c, ds) {
   const cuoi = Math.max(sh.getLastRow(), DONG_DAU);
@@ -111,7 +121,7 @@ function ghiHoaDon(sh, c, ds) {
     if (!r) return; // dòng đã bị xóa khỏi Sheet
     const suat = ['8%', '10%', '0%'].indexOf(x.thueSuat) >= 0 ? x.thueSuat : ''; // ô chọn chỉ nhận 3 mức này
     sh.getRange(r, 8, 1, 2).setValues([[x.coHoaDon ? 'Có' : 'Không', suat]]);
-    sh.getRange(r, 10).setNumberFormat('@').setValue(x.soHoaDon || '');
+    ghiSoHoaDon(sh.getRange(r, 10).setNumberFormat('@'), x.soHoaDon || '', x.cacHD || []);
     sh.getRange(r, c + 1, 1, 2).setValues([[x.link || '', x.doiSoat || '']]);
     so++;
   });
