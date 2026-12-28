@@ -2,6 +2,7 @@
  * Mã dán vào file Google Sheet "Thu chi Lunar Lucky" (Tiện ích mở rộng → Apps Script) — 04/12/2026.
  * Bot kế toán Telegram gửi mỗi khoản đã ✅ Lưu sang đây → thêm 1 dòng vào trang "Nhập thu chi",
  * ảnh hóa đơn lưu vào thư mục Drive "Chứng từ Lunar Lucky" (link ở cột Ghi chú).
+ * 28/12/2026: bot gửi hóa đơn đã khớp → điền số hóa đơn, thuế suất, link và TÔ XANH cả dòng đã có hóa đơn.
  * Mỗi tối bot gửi thêm DOANH THU bán hàng từng ngày (2 dòng: Bán lẻ / Bán doanh nghiệp, cập nhật nếu đổi).
  * Thay KHOA bên dưới bằng khóa bot đưa (giữ trong dấu nháy). Triển khai: Ứng dụng web, chạy với tư cách TÔI, ai cũng truy cập.
  */
@@ -16,17 +17,19 @@ function doPost(e) {
   try {
     const d = JSON.parse(e.postData.contents || '{}');
     if (d.khoa !== KHOA) return tra({ ok: false, loi: 'Sai khóa' });
-    if (d.ping) return tra({ ok: true, trang: TRANG });
-    if (d.congNo) return tra(ghiCongNo(d.congNo));
     const sh = SpreadsheetApp.getActive().getSheetByName(TRANG);
     if (!sh) return tra({ ok: false, loi: 'Không thấy trang "' + TRANG + '"' });
+    const cot = cotHoaDon(sh);
+    if (d.ping) return tra({ ok: true, trang: TRANG });
+    if (d.congNo) return tra(ghiCongNo(d.congNo));
+    if (d.hoaDon) return tra(ghiHoaDon(sh, cot, d.hoaDon));
     const r = d.dong;
     const nhan = 'Bot #' + r.ma;
     // đã có dòng của khoản này → không ghi trùng
     const cuoi = Math.max(sh.getLastRow(), DONG_DAU);
     const ghiChu = sh.getRange(DONG_DAU, 12, cuoi - DONG_DAU + 1, 1).getValues();
     for (let i = 0; i < ghiChu.length; i++) {
-      if (String(ghiChu[i][0]).indexOf(nhan) !== 0) continue;
+      if (maDong(ghiChu[i][0]) !== String(r.ma)) continue;
       // dòng doanh thu theo ngày (capNhat) → cập nhật số tiền mới; khoản chi đã ghi → giữ nguyên
       if (r.capNhat) sh.getRange(DONG_DAU + i, 5).setValue(r.soTien);
       return tra({ ok: true, trung: true, dong: DONG_DAU + i });
@@ -56,6 +59,63 @@ function doPost(e) {
   } finally {
     lock.releaseLock();
   }
+}
+
+/** "Bot #25 · ghi bởi…" → "25" */
+function maDong(ghiChu) { const m = /^Bot #([\w-]+)/.exec(String(ghiChu)); return m ? m[1] : ''; }
+
+function chuCot(n) { let s = ''; while (n > 0) { s = String.fromCharCode(65 + (n - 1) % 26) + s; n = Math.floor((n - 1) / 26); } return s; }
+
+/**
+ * 3 cột đối soát hóa đơn ở cuối bảng, chưa có thì tự tạo + tô màu:
+ * xanh đậm = đã hóa đơn · vàng = có nhưng thiếu số / thiếu tiền · giữ màu hồng = chưa hóa đơn.
+ */
+const COT_HD = ['Đối soát hóa đơn', 'Link hóa đơn', 'Bot khớp hóa đơn'];
+function cotHoaDon(sh) {
+  const n = sh.getLastColumn();
+  const co = sh.getRange(DONG_DAU - 1, 1, 1, n).getValues()[0].indexOf(COT_HD[0]);
+  if (co >= 0) return co + 1;
+  const c = n + 1;
+  const thieu = c + 2 - sh.getMaxColumns();
+  if (thieu > 0) sh.insertColumnsAfter(sh.getMaxColumns(), thieu);
+  sh.getRange(DONG_DAU - 1, c, 1, 3).setValues([COT_HD]).setFontWeight('bold').setFontColor('#ffffff').setBackground('#2e7d32')
+    .setWrap(true).setHorizontalAlignment('center').setVerticalAlignment('middle');
+  sh.setColumnWidth(c, 190); sh.setColumnWidth(c + 1, 220); sh.setColumnWidth(c + 2, 190);
+  const soDong = sh.getMaxRows() - DONG_DAU + 1;
+  const d = DONG_DAU; // công thức viết cho dòng 5, thay số dòng ở dưới
+  const bot = '$' + chuCot(c + 2) + d;
+  const khongCan = ['Lương', 'Nộp thuế VAT', 'Nộp thuế khác, phí', 'Tạm ứng', 'Trả nợ vay', 'Chia lãi', 'Chuyển giữa tài khoản']
+    .map(function (x) { return '$C' + d + '="' + x + '"'; }).join(';');
+  const mauCT = '=IF(OR($E' + d + '="";$B' + d + '<>"Chi";' + khongCan + ');"";IF(' + bot + '<>"";' + bot
+    + ';IF($H' + d + '="Có";IF($J' + d + '<>"";"Đã hóa đơn";"Có, thiếu số hóa đơn");"Chưa hóa đơn")))';
+  const ct = [];
+  for (let r = d; r < d + soDong; r++) ct.push([mauCT.replace(/(\$[A-Z]+)5\b/g, '$1' + r)]);
+  sh.getRange(d, c, soDong, 1).setFormulas(ct);
+  const tt = '$' + chuCot(c) + d;
+  const vung = [sh.getRange(d, 1, soDong, 12), sh.getRange(d, c, soDong, 3)];
+  const mau = function (dau, nen) {
+    return SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=LEFT(' + tt + ';' + dau.length + ')="' + dau + '"').setBackground(nen).setRanges(vung).build();
+  };
+  sh.setConditionalFormatRules([mau('Đã hóa đơn', '#93d48f'), mau('Có, thiếu số', '#ffe699'), mau('Hóa đơn còn thiếu', '#ffe699')].concat(sh.getConditionalFormatRules()));
+  return c;
+}
+
+/** Điền hóa đơn bot đã khớp vào đúng dòng của khoản. */
+function ghiHoaDon(sh, c, ds) {
+  const cuoi = Math.max(sh.getLastRow(), DONG_DAU);
+  const viTri = {};
+  sh.getRange(DONG_DAU, 12, cuoi - DONG_DAU + 1, 1).getValues().forEach(function (x, i) { const m = maDong(x[0]); if (m) viTri[m] = DONG_DAU + i; });
+  let so = 0;
+  ds.forEach(function (x) {
+    const r = viTri[String(x.ma)];
+    if (!r) return; // dòng đã bị xóa khỏi Sheet
+    const suat = ['8%', '10%', '0%'].indexOf(x.thueSuat) >= 0 ? x.thueSuat : ''; // ô chọn chỉ nhận 3 mức này
+    sh.getRange(r, 8, 1, 2).setValues([[x.coHoaDon ? 'Có' : 'Không', suat]]);
+    sh.getRange(r, 10).setNumberFormat('@').setValue(x.soHoaDon || '');
+    sh.getRange(r, c + 1, 1, 2).setValues([[x.link || '', x.doiSoat || '']]);
+    so++;
+  });
+  return { ok: true, hoaDon: so };
 }
 
 /** Thêm giá trị mới vào trang Danh mục (cột Tài khoản) để ô chọn không báo lỗi. */

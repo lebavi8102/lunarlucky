@@ -172,4 +172,4 @@ async function syncDebts(force = false) {
   return { ...r, so: rows.length };
 }
 
-module.exports = { toRow, ping, push, syncPending, syncRevenue, revenueDay, debtRows, syncDebts, cfg, NHOM_CHI };
+module.exports = { post, toRow, ping, push, syncPending, syncRevenue, revenueDay, debtRows, syncDebts, cfg, NHOM_CHI };

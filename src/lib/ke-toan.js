@@ -418,9 +418,20 @@ async function downloadPhoto(msg) {
 
 const personName = (from) => [from && from.first_name, from && from.last_name].filter(Boolean).join(' ') || (from && from.username) || 'ai đó';
 
+/** File XML hóa đơn thả vào nhóm → khớp sổ (không dùng AI). */
+async function nhanFileXml(doc) {
+  if (doc.file_size > 5e6) return 'File XML quá lớn.';
+  const file = await notify.tgApi('getFile', { file_id: doc.file_id });
+  const r = await fetch(`https://api.telegram.org/file/bot${config.telegram.token}/${file.file_path}`, { signal: AbortSignal.timeout(20000) });
+  if (!r.ok) return `⚠️ Không tải được file (${r.status}).`;
+  const k = await require('./hoa-don').nhanXml(Buffer.from(await r.arrayBuffer()).toString('utf8'));
+  return k.boQua ? `Bỏ qua: ${k.boQua}.` : k.trung ? 'Hóa đơn này bot đã nhận rồi.' : k.khop ? '✅ Đã nhận và khớp hóa đơn.' : 'Đã nhận hóa đơn, chọn khoản ở thẻ bên trên.';
+}
+
 /** Tin thường (không phải lệnh) trong chủ đề KẾ TOÁN. */
 async function onMessage(msg) {
   const text = String(msg.text || msg.caption || '').trim();
+  if (msg.document && /\.xml$/i.test(msg.document.file_name || '')) return reply(msg, await nhanFileXml(msg.document));
   let image = null;
   try { image = await downloadPhoto(msg); } catch (err) { return reply(msg, `⚠️ ${e(err.message)}`); }
   if (!text && !image) return null;
@@ -587,6 +598,7 @@ async function congTyNoText() {
 
 /** Bấm nút trên thẻ nháp. Trả về chữ hiện trên màn hình. */
 async function onCallback(cb) {
+  if (cb.data.startsWith('kt:hd:')) return require('./hoa-don').onCallback(cb);
   const m = /^kt:(ok|x|L|N|P|h|b|l|n|p):(\d+)(?::(\w+))?$/.exec(cb.data);
   if (!m) return 'Lệnh không hợp lệ.';
   const [, act, id, arg] = m;
@@ -618,7 +630,8 @@ async function onCallback(cb) {
     await edit(cardText(d, { saved: eid, by, them: no }));
     if (sua) { soatTiep({ ...cb.message, from: cb.from }).catch((err) => console.error('[kế toán] soát tiếp lỗi:', err.message)); return eid > 0 ? 'Đã sửa.' : 'Khoản này đã bị xóa khỏi sổ.'; }
     // Ghi thêm sang Google Sheet để chủ shop đối chiếu (không chặn nút; lỗi → báo trong nhóm, gõ /dongbosheet gửi lại)
-    require('./ke-toan-sheet').push(eid).then((r) => {
+    require('./ke-toan-sheet').push(eid).then(async (r) => {
+      await require('./hoa-don').sauKhiGhi(eid).catch((err) => console.error('[hóa đơn] khớp lỗi:', err.message)); // hóa đơn về trước, tiền chuyển sau
       if (r && (r.ok || r.chuaKetNoi)) return null;
       return notify.tgApi('sendMessage', { chat_id: cb.message.chat.id, text: `⚠️ Khoản #${eid} đã vào sổ nhưng CHƯA ghi sang Google Sheet: ${e((r && r.loi) || 'lỗi')}. Gõ /dongbosheet để gửi lại.`, parse_mode: 'HTML',
         ...(cb.message.message_thread_id ? { message_thread_id: cb.message.message_thread_id } : {}) });
@@ -791,6 +804,8 @@ const HELP = [
   '<code>/xuatketoan</code> tháng này · <code>/xuatketoan quytruoc</code> → file Excel + ảnh chứng từ gửi kế toán',
   '<code>/phapnhan</code> đơn nào của Thành Anh Gift / công ty Lunar · <code>/phapnhan MÃĐƠN lunar</code> · <code>/phapnhan tu 15/12</code>',
   '<code>/dongbosheet</code> gửi lại các khoản chưa sang Google Sheet',
+  '<code>/hoadon</code> khoản nào chưa có hóa đơn · <code>/hoadon 25 0000123 8</code> tự ghi hóa đơn cho khoản #25',
+  '<code>/noihoadon</code> lấy mã nối email nhận hóa đơn',
   '<code>/noiphanmem</code> lấy mã để phần mềm quản lý tự nhận các khoản này',
   '',
   'Tự động: báo cáo tuần tối Chủ nhật · nhắc hạn nộp VAT trước 7 ngày và 1 ngày.',
@@ -882,6 +897,8 @@ async function command(cmd, args, msg) {
     const cn = await sh.syncDebts(true).catch((err) => ({ ok: false, loi: err.message }));
     if (!cn.ok) return reply(msg, `⚠️ Chưa cập nhật được trang Công nợ khách: ${e(cn.loi || 'lỗi')}${/congNo|Không thấy/.test(String(cn.loi)) ? '' : ' (mã trên Google Sheet có thể là bản cũ — cần cập nhật)'}`);
     const sy = await sh.syncPending();
+    const hd = await require('./hoa-don').dayLenSheet().catch((err) => ({ ok: false, loi: err.message }));
+    if (!hd.ok) return reply(msg, `⚠️ Chưa ghi được hóa đơn sang Google Sheet: ${e(hd.loi)}`);
     if (!sy.tong) return reply(msg, '✅ Mọi khoản đã có trên Google Sheet (doanh thu 7 ngày gần nhất đã cập nhật).');
     return reply(msg, sy.loi ? `⚠️ Gửi được ${sy.ok}/${sy.tong} khoản, dừng vì: ${e(sy.loi)}` : `✅ Đã gửi ${sy.ok}/${sy.tong} khoản sang Google Sheet.`);
   }
@@ -892,6 +909,14 @@ async function command(cmd, args, msg) {
     const ma = `chi-${require('crypto').randomBytes(16).toString('hex')}`;
     await settings.save({ ke_toan_phan_mem: require('../routes/cong-chi-phi').bam(ma) });
     return reply(msg, `🔑 Mã nối phần mềm quản lý (bấm vào để chép):\n<code>${ma}</code>\n\nMở phần mềm → <b>Cài đặt</b> → <b>Chi phí từ bot Telegram</b> → dán vào. Dán xong thì xóa tin này.\nGõ lại lệnh là mã cũ hết dùng được. Ngắt hẳn: <code>/noiphanmem tat</code>`);
+  }
+  if (cmd === 'hoadon') return reply(msg, await require('./hoa-don').lenh(args));
+  if (cmd === 'noihoadon') {
+    if (String((await settings.all()).telegram_ketoan_chat_id || '') !== String(msg.chat.id)) return reply(msg, 'Lệnh này chỉ dùng trong nhóm tài chính riêng.');
+    if (a === 'tat' || a === 'tắt') { await settings.save({ ke_toan_hoa_don_key: '' }); return reply(msg, '✅ Đã ngắt email nhận hóa đơn.'); }
+    const ma = `hd-${require('crypto').randomBytes(16).toString('hex')}`;
+    await settings.save({ ke_toan_hoa_don_key: require('../routes/cong-chi-phi').bam(ma) });
+    return reply(msg, `🔑 Mã nối email nhận hóa đơn (bấm vào để chép):\n<code>${ma}</code>\n\nDán vào dòng <b>MA_NOI</b> trong mã Apps Script của email. Dán xong thì xóa tin này.\nGõ lại lệnh là mã cũ hết dùng được. Ngắt hẳn: <code>/noihoadon tat</code>`);
   }
   if (cmd === 'congtyno') return reply(msg, await congTyNoText());
   if (cmd === 'soatchi') { if (!process.env.ANTHROPIC_API_KEY) return reply(msg, '⚠️ Chưa cài khóa Claude nên bot chưa đọc lại được ảnh.'); const ids = (String(args || '').match(/\d+/g) || []).map(Number).slice(0, 30); if (ids.length && !(await moLai(ids))) return reply(msg, 'Không thấy khoản nào có số này.'); soatTiep(msg).catch((err) => console.error('[kế toán] soát lỗi:', err.message)); return null; }
@@ -948,6 +973,7 @@ async function tick() {
     const p = await clamp(period('tuan', today));
     await notify.telegram(`${reportText(await summary(p), 'Báo cáo tuần')}\n\n${await congNoText()}`, null, { topic: 'ketoan' });
   }
+  await require('./hoa-don').dayLenSheet().catch((err) => console.error('[hóa đơn] ghi Sheet lỗi:', err.message)); // gửi lại phần còn sót
   // Mỗi lượt (30 phút): cập nhật trang "Công nợ khách" của Sheet nếu danh sách đơn chưa thu đủ thay đổi
   if (s.ke_toan_sheet_url) await require('./ke-toan-sheet').syncDebts().catch((err) => console.error('[kế toán] công nợ Sheet lỗi:', err.message));
   // 23h: ghi doanh thu bán hàng 4 ngày gần nhất sang Google Sheet (cập nhật cả đơn trả tiền muộn)

@@ -573,7 +573,7 @@ async function aiSwitchMarkup() {
     : { text: '🟢 Bật AI Fanpage', callback_data: 'ai:set:1' }], row] } };
 }
 
-const KE_TOAN_CMDS = ['ketoan', 'baocao', 'vat', 'congno', 'xuatketoan', 'phapnhan', 'ketnoisheet', 'dongbosheet', 'noiphanmem', 'congtyno', 'nguoichi', 'soatchi', 'stk'];
+const KE_TOAN_CMDS = ['ketoan', 'baocao', 'vat', 'congno', 'xuatketoan', 'phapnhan', 'ketnoisheet', 'dongbosheet', 'noiphanmem', 'congtyno', 'nguoichi', 'soatchi', 'stk', 'hoadon', 'noihoadon'];
 
 /** Nhóm làm kế toán: nhóm TÀI CHÍNH riêng (/chonketoan gõ ở nhóm khác) hoặc nhóm đơn hàng. */
 async function keToanChatId() {

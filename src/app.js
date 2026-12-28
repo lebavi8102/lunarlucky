@@ -184,6 +184,8 @@ app.use(require('./routes/product-sync'));
 
 // Phần mềm quản lý riêng lấy các khoản bot kế toán đã ghi (chỉ đọc, có mã nối). Đặt trước session.
 app.use(require('./routes/cong-chi-phi').router);
+// Email nhận hóa đơn đẩy file XML về để khớp sổ (có mã nối)
+app.use(require('./routes/cong-hoa-don').router);
 
 app.use(
   session({
