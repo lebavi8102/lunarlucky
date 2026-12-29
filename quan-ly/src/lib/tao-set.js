@@ -1,4 +1,4 @@
-/** Tạo set quà: chọn món cho 1 giỏ × số giỏ → món nào đủ, món nào phải mua; rồi lưu thành mẫu hoặc thành đơn trong 1 lần ghi. */
+/** Tạo set quà: chọn món cho 1 giỏ × số giỏ → món nào đủ, món nào phải mua; rồi ra đơn (set chỉ nằm trong đơn đó, không hiện ở Hàng hóa) hoặc lưu làm mẫu để bán lại. */
 const db = require('../db');
 const kho = require('./kho');
 const dh = require('./dong-hop');
@@ -6,6 +6,7 @@ const hang = require('./hang');
 const { tenGoc, gom } = require('./mau');
 const { taoDon, chu } = require('./don-moi');
 const { todayVN } = require('./format');
+const vat = require('./vat');
 
 const loiND = (m) => Object.assign(new Error(m), { nguoiDung: true });
 const gon = (s) => String(s || '').normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
@@ -18,10 +19,10 @@ async function conTuDo() {
 }
 
 /** Món để bấm chọn vào giỏ. Mỗi màu một dòng; tên chung chỉ gửi kèm khi mẫu còn ghi tên chung (cac: các màu để chọn), món ngừng bán chỉ gửi khi đang có trong mẫu (an). x: conTuDo(); gia: lo.gia() hoặc null khi không được xem.
- *  khoa: giá nhập lấy theo phiếu nhập hàng nên không gõ lại ở đây. giu: mã món đang chọn dở. */
-function monChon(x, gia, giu = []) {
+ *  khoa: giá nhập lấy theo phiếu nhập hàng nên không gõ lại ở đây. giu: mã món đang chọn dở. hd: vat.vao() → thuế trên hóa đơn mua vào (hdk: theo phiếu nhập), ruou: rượu bia. */
+function monChon(x, gia, giu = [], hd = null) {
   const dung = new Set([...giu, ...x.mau.flatMap((m) => m.ct.ds.map((c) => c.id))]); const cac = gom(x.mon.filter((m) => m.is_active));
-  return x.mon.filter((m) => m.is_active || dung.has(m.id)).map((m) => ({ id: m.id, ma: m.sku || '', ten: m.name.replace(' (chưa chọn màu)', ''), dv: m.don_vi || '', nhom: m.nhom || '', anh: m.image_id, lo: m.lo, gia: gia ? gia.moi(m.id) : null, ...(gia && gia.phieu(m.id) != null && { khoa: 1 }), ...(!m.is_active && { an: 1 }), ...(cac.has(m.id) && { cac: cac.get(m.id).map((y) => ({ id: y.id, mau: y.mau })) }) }));
+  return x.mon.filter((m) => m.is_active || dung.has(m.id)).map((m) => ({ id: m.id, ma: m.sku || '', ten: m.name.replace(' (chưa chọn màu)', ''), dv: m.don_vi || '', nhom: m.nhom || '', anh: m.image_id, lo: m.lo, gia: gia ? gia.moi(m.id) : null, ...(gia && gia.phieu(m.id) != null && { khoa: 1 }), ...(hd && vat.laRuou(m) && { ruou: 1 }), ...(hd && { hd: hd(m.id).muc, ...(hd(m.id).khoa && { hdk: 1 }) }), ...(!m.is_active && { an: 1 }), ...(cac.has(m.id) && { cac: cac.get(m.id).map((y) => ({ id: y.id, mau: y.mau })) }) }));
 }
 
 /** Giá nhập gõ lúc chọn món: ghi vào món đó, các màu cùng tên thì cùng giá. Chỗ còn trống thì điền; doi: sửa cả giá đang có. */
@@ -31,7 +32,7 @@ async function ghiGia(trx, id, gia, doi = false) {
 }
 /** Món gõ mới thì thêm vào Món lẻ; trùng tên món đã có thì dùng luôn món đó. Có giá nhập (gia) thì ghi luôn vào món. */
 async function docMon(trx, mon) {
-  const co = await trx('products').where({ loai: 'mon' }).select('id', 'name'); const ds = [];
+  const co = await trx('products').where({ loai: 'mon' }).select('id', 'name'); const ds = []; const doiHd = [];
   for (const m of mon) {
     let { id } = m;
     if (!id) {
@@ -39,8 +40,9 @@ async function docMon(trx, mon) {
       id = co.find((x) => gon(x.name) === gon(ten))?.id;
       if (!id) { const r = await hang.luu(null, { name: ten, loai: 'mon', don_vi: m.dv }, trx); if (r.error) throw loiND(r.error); id = r.id; co.push({ id, name: ten }); }
     }
-    if (Number.isInteger(m.gia)) await ghiGia(trx, id, m.gia, true); ds.push({ id, sl: m.sl });
+    if (Number.isInteger(m.gia)) await ghiGia(trx, id, m.gia, true); if (m.hd != null) { await vat.ghiVao(trx, id, m.hd); doiHd.push(id); } ds.push({ id, sl: m.sl });
   }
+  await vat.lamMoi(trx, doiHd);
   return ds;
 }
 async function mauMoi(trx, d) {
@@ -55,6 +57,7 @@ async function tao(d, by) {
   if (!d.mon.length) return { error: 'Chọn món cho giỏ quà.' };
   if (d.mon.some((m) => !Number.isInteger(m.sl) || m.sl < 1 || m.sl > 1000)) return { error: 'Có món chưa ghi đúng số lượng.' };
   if (d.mon.some((m) => m.gia != null && (!Number.isInteger(m.gia) || m.gia < 0 || m.gia > 100000000))) return { error: 'Có giá nhập không hợp lệ.' };
+  if (d.mon.some((m) => m.hd != null && !vat.MUC_VAO.includes(m.hd))) return { error: 'Mức thuế trên hóa đơn mua vào không hợp lệ.' };
   if (!d.don) {
     if (d.mau) return { error: 'Mẫu này đã có. Đổi tên nếu muốn lưu thành set mới.' };
     try { return { productId: await db.transaction((trx) => mauMoi(trx, d)) }; } catch (e) { if (e.nguoiDung) return { error: e.message }; throw e; }
@@ -63,15 +66,19 @@ async function tao(d, by) {
   if (d.mau && !(await dh.congThuc([d.mau])).size) return { error: 'Mẫu này không còn công thức, chọn lại.' };
   return taoDon({ hang: [{ id: d.mau || 'khac', ten: d.ten, sl: d.sl, gia: d.gia }], banNgay: false, giam: 0, ship: 0, ...d.don }, by, async (trx, orderId) => {
     if (d.mau) { await dh.ghiCongThuc(trx, d.mau, { ds: await docMon(trx, d.mon), cong: d.cong, orderId }); return null; }
-    const id = await mauMoi(trx, d);
+    const { code } = await trx('orders').where({ id: orderId }).first('code'); const id = await gioCuaDon(trx, { ten: d.ten, code, gia: d.gia, ds: await docMon(trx, d.mon), cong: d.cong });
     await trx('order_items').where({ order_id: orderId }).update({ product_id: id }); await dh.capNhatVon(trx, orderId, id); return null;
   });
 }
-/* ---------- Giỏ khách tự chọn món, bán ngay ở màn Bán hàng ----------
- * Giỏ chỉ dùng cho đúng đơn đó: vẫn là một dòng hàng có công thức (để đóng hộp, trừ kho, tính lãi như giỏ thường) nhưng để ngừng kinh doanh và mang mã đơn trong tên,
+/* ---------- Giỏ chỉ dùng cho một đơn: Giỏ khách tự chọn ở màn Bán hàng, set làm mới ở Tạo set quà ----------
+ * vẫn là một dòng hàng có công thức (để đóng hộp, trừ kho, tính lãi như giỏ thường) nhưng để ngừng kinh doanh và mang mã đơn trong tên,
  * nên không hiện ở Hàng hóa, Bán hàng, Báo giá. Dòng trong đơn thì ghi tên anh đặt, hoặc tên chung. */
 const TEN_TU = 'Giỏ quà tự chọn';
 const cuaDon = (ten, code) => !!code && String(ten).includes(` ${code}`);
+async function gioCuaDon(trx, { ten, code, gia, ds, cong = 0, thu = 0 }) {
+  const [id] = await trx('products').insert({ name: `${chu(ten, 170)} ${code}${thu ? ` (${thu + 1})` : ''}`, loai: 'hop', price: gia, is_active: false });
+  await dh.ghiCongThuc(trx, id, { ds, cong }); return id;
+}
 
 /** d: như taoDon, dòng nào là giỏ tự chọn thì có mon: [{ id|null, ten, dv, sl, gia }]. Bán lấy ngay thì đóng luôn để kho trừ món. → như taoDon, kèm chuaTru: lý do kho chưa trừ được. */
 async function ban(d, by) {
@@ -85,9 +92,8 @@ async function ban(d, by) {
   const r = await taoDon({ ...d, hang: d.hang.map((l) => (l.mon ? { id: 'khac', ten: chu(l.ten, 170) || TEN_TU, sl: l.sl, gia: l.gia } : l)) }, by, async (trx, orderId) => {
     const { code } = await trx('orders').where({ id: orderId }).first('code'); const dong = await trx('order_items').where({ order_id: orderId }).orderBy('id').select('id', 'name');
     for (const [l, i] of tu) {
-      const gop = new Map(); for (const [k, m] of (await docMon(trx, l.mon.map((m) => ({ ...m, gia: null })))).entries()) { gop.set(m.id, (gop.get(m.id) || 0) + m.sl); if (l.mon[k].gia) await ghiGia(trx, m.id, l.mon[k].gia); } const ds = [...gop].map(([id, sl]) => ({ id, sl })); // món gõ mới trùng món đã chọn thì cộng lại
-      const [id] = await trx('products').insert({ name: `${dong[i].name} ${code}${gio.length ? ` (${gio.length + 1})` : ''}`, loai: 'hop', price: l.gia, is_active: false });
-      await dh.ghiCongThuc(trx, id, { ds, cong: 0 });
+      const gop = new Map(); for (const [k, m] of (await docMon(trx, l.mon.map((m) => ({ ...m, gia: null, hd: null })))).entries()) { gop.set(m.id, (gop.get(m.id) || 0) + m.sl); if (l.mon[k].gia) await ghiGia(trx, m.id, l.mon[k].gia); } const ds = [...gop].map(([id, sl]) => ({ id, sl })); // món gõ mới trùng món đã chọn thì cộng lại
+      const id = await gioCuaDon(trx, { ten: dong[i].name, code, gia: l.gia, ds, thu: gio.length });
       await trx('order_items').where({ id: dong[i].id }).update({ product_id: id }); await dh.capNhatVon(trx, orderId, id); gio.push({ id, sl: l.sl });
     }
     return null;

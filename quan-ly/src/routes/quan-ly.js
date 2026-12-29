@@ -22,6 +22,7 @@ const { c, T, S, gui, HANG, dongHang, KIEM } = require('../lib/xuat-file');
 const { loHan } = require('./dong-hop');
 const { TINH, laSoDt, chu } = require('../lib/don-moi');
 const taoSet = require('../lib/tao-set');
+const vat = require('../lib/vat');
 const botChi = require('../lib/bot-chi');
 const { ky: chonKy, laNgay, NHOM_CHI_PHI, KY_LOC, locKy } = require('../lib/ky');
 const { bao } = require('../lib/bao');
@@ -564,9 +565,9 @@ router.get('/don-hang/:id', async (req, res, next) => {
     const am = raKho > daDong && nc.can.find((c) => !c.order_id && c.product_id === id); // đã giao mà quên ghi đóng
     dong.push({ id, ten: cua[0].name, qty, daDong, can: x + (am ? Math.min(am.can, raKho - daDong) : 0), rieng: !!(await db('cong_thuc_don').where({ order_id: order.id, product_id: id }).first('id')), von: cua[0].unit_cost });
   }
-  const [lai] = dong.length ? await tt.gan([order]) : [null];
+  const xemVon = duoc(req.user, 'von'); const [lai] = xemVon ? await tt.gan([order]) : [null]; const vatMon = xemVon ? await vat.monCuaDon(order.id) : [];
   const anh = new Map((await db('products').whereIn('id', data.items.map((i) => i.product_id).filter(Boolean)).select('id', 'sku', 'image_id')).map((p) => [p.id, p]));
-  res.render('hoa-don', { title: `Hóa đơn ${order.code}`, ...data, anh, trongGio: await taoSet.trongGio(order, data.items), khoaKhach: tt.soDt(order.phone) || 'le', dong, giao: g, baoGia: await db('bao_gia').where({ order_id: order.id }).first('id', 'code'), lai, tt_tinh: tt.tinh, doiMon: dh.CHUA_DI.includes(order.status), daThu: tt.daThu(order), conNo: tt.conNo(order), ls: await tt.lichSu(order), tra: await traHang.danhSach({ orderId: order.id }), traDuoc: !traHang.khongTraDuoc(order), homNay: todayVN(), TINH, tk: await vietqr.taiKhoan() });
+  res.render('hoa-don', { title: `Hóa đơn ${order.code}`, ...data, anh, vatMon, MUC_VAO: vat.MUC_VAO, trongGio: await taoSet.trongGio(order, data.items), khoaKhach: tt.soDt(order.phone) || 'le', dong, giao: g, baoGia: await db('bao_gia').where({ order_id: order.id }).first('id', 'code'), lai, tt_tinh: tt.tinh, doiMon: dh.CHUA_DI.includes(order.status), daThu: tt.daThu(order), conNo: tt.conNo(order), ls: await tt.lichSu(order), tra: await traHang.danhSach({ orderId: order.id }), traDuoc: !traHang.khongTraDuoc(order), homNay: todayVN(), TINH, tk: await vietqr.taiKhoan() });
 });
 /** Mã QR để khách chuyển khoản. ?tien= số khách trả lần này, không quá số còn nợ */
 router.get('/don-hang/:id/qr', async (req, res) => {
@@ -589,6 +590,9 @@ router.post('/don-hang/:id/sua', async (req, res) => {
   const r = phone && !laSoDt(phone) ? { error: 'Số điện thoại chưa đúng (VD: 0912 345 678).' } : b.delivery_date && !laNgay(b.delivery_date) ? { error: 'Ngày giao không hợp lệ.' }
     : await don.suaThongTin(Number(req.params.id), { customer_name: chu(b.customer_name, 120), phone, address: chu(b.address, 300), province: TINH.includes(b.province) ? b.province : null, delivery_date: b.delivery_date || null, note: chu(b.note, 500) }, req.user.ten);
   veDon(req, res, r, 'Đã lưu thông tin đơn.');
+});
+router.post('/don-hang/:id/vat', async (req, res) => {
+  const hd = Object.entries(req.body).map(([k, v]) => [Number(/^hd_(\d+)$/.exec(k)?.[1]) || 0, so(v)]).filter(([id]) => id); const r = await vat.luu(Number(req.params.id) || 0, { xuat: req.body.xuat === '1', hd }, req.user.ten); veDon(req, res, r, r.xuat ? 'Đã tính VAT cho đơn này.' : 'Đơn này không xuất VAT.');
 });
 router.post('/don-hang/:id/dieu-chinh', async (req, res) => {
   const r = await don.dieuChinh(Number(req.params.id), { soTien: so(req.body.so_tien) * (req.body.huong === 'bot' ? -1 : 1), lyDo: chu(req.body.ly_do, 200) }, req.user.ten);

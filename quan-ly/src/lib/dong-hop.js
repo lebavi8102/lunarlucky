@@ -52,7 +52,7 @@ async function capNhatVon(trx, orderId, productId) {
   for (const p of await trx('phieu_dong').where({ order_id: orderId, product_id: productId, da_huy: false }).orderBy('id')) { const sl = Math.min(con, p.qty); con -= sl; tien += sl * p.gia_von; }
   const tam = con ? await vonChuaDong(productId, ct, await lo.gia(ct.ds.map((m) => m.id), trx), trx) : 0;
   const von = tam != null ? Math.round((tien + con * tam) / tong) : con < tong ? Math.round(tien / (tong - con)) : null;
-  await trx('order_items').where({ order_id: orderId, product_id: productId }).update({ unit_cost: von });
+  await trx('order_items').where({ order_id: orderId, product_id: productId }).update({ unit_cost: von }); await require('./vat').ghiDong(trx, orderId, productId, ct, von);
 }
 
 /** ds: [{ id, sl }] số món trong 1 hộp. Có orderId: chỉ đổi cho đơn đó. ds rỗng: bỏ công thức. */

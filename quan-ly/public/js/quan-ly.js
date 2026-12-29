@@ -614,47 +614,55 @@
     // Hàng dùng được: còn hạn tới ngày giao cộng số ngày tối thiểu ở Cài đặt, giống lúc đóng hộp
     const con = (m) => { const nay = du.homNay; const d = new Date(e.ngay.value > nay ? e.ngay.value : nay); d.setDate(d.getDate() + du.them); const tu = d.toISOString().slice(0, 10); return Math.max(0, m.lo.filter((l) => !l.han || l.han >= tu).reduce((t, l) => t + l.ton, 0)); };
     const cungMau = () => mau && bo(e.ten.value.trim()) === bo(mau.ten); const cuaMon = (m) => ds.find((l) => (m.id ? l.id === m.id : !l.id && bo(l.ten) === bo(m.ten)));
-    const giaCua = (l) => { const m = mon.get(l.id); return !l.gia ? m?.gia ?? null : l.gia.value === '' ? null : so(l.gia.value); }; const giaMoi = (l) => (l.gia && l.gia.value !== '' && so(l.gia.value) !== mon.get(l.id)?.gia ? so(l.gia.value) : null);
-    const goi = () => ds.map((l) => ({ id: l.id, ten: l.id ? '' : l.ten, dv: l.dv, sl: l.sl.value, gia: giaMoi(l) })); const quen = () => { try { localStorage.removeItem(KHO_SET); } catch (_) { /* máy không cho lưu */ } };
+    const giaCua = (l) => { const m = mon.get(l.id); return !l.gia ? m?.gia ?? null : l.gia.value === '' ? null : so(l.gia.value); }; const hdCua = (l) => (l.hd ? Number(l.hd.value) : mon.get(l.id)?.hd || 0); const hdMoi = (l) => (l.hd && Number(l.hd.value) !== (mon.get(l.id)?.hd || 0) ? Number(l.hd.value) : null); const giaMoi = (l) => (l.gia && l.gia.value !== '' && so(l.gia.value) !== mon.get(l.id)?.gia ? so(l.gia.value) : null);
+    const goi = () => ds.map((l) => ({ id: l.id, ten: l.id ? '' : l.ten, dv: l.dv, sl: l.sl.value, gia: giaMoi(l), hd: hdMoi(l) })); const quen = () => { try { localStorage.removeItem(KHO_SET); } catch (_) { /* máy không cho lưu */ } };
     // Đang làm dở mà lỡ thoát ra thì lần sau mở lại vẫn còn
-    const nho = () => { if (!xong) return; try { if (ds.length) localStorage.setItem(KHO_SET, JSON.stringify({ ten: e.ten.value, mau: mau?.id, giaTay, sl: e.sl.value, gia: e.gia.value, cong: e.cong?.value, ds: goi() })); else quen(); } catch (_) { /* máy không cho lưu */ } };
+    const nho = () => { if (!xong) return; try { if (ds.length) localStorage.setItem(KHO_SET, JSON.stringify({ ten: e.ten.value, mau: mau?.id, giaTay, sl: e.sl.value, gia: e.gia.value, cong: e.cong?.value, ngay: e.ngay.value, xuat: e.xuat.checked, ds: goi() })); else quen(); } catch (_) { /* máy không cho lưu */ } };
     const buoc = (b) => { sf.dataset.b = b; if (dt.matches) scrollTo(0, 0); };
     const chuaMau = () => ds.filter((l) => mon.get(l.id)?.cac);
+    // Ghi nhầm số của cả đơn vào ô 1 set: món nào cũng chia hết cho cùng một số từ 10 trở lên → số đó chính là số set
+    const caDon = () => { if (ds.length < 2) return 0; const k = ds.reduce((x, l) => { let y = so(l.sl.value); while (y) [x, y] = [y, x % y]; return x; }, 0); return k >= 10 && ds.every((l) => so(l.sl.value)) ? k : 0; };
     const tinh = () => {
-      const n = so(e.sl.value); let thieu = 0; let mua = 0; let tong = 0; let chuaGia = 0; let lam = Infinity;
+      const n = so(e.sl.value); let thieu = 0; let mua = 0; let tong = 0; let chuaGia = 0; let lam = Infinity; let ruou = 0; let vaoSo = 0;
       for (const l of ds) {
         const m = mon.get(l.id); const sl = so(l.sl.value); const co = m ? con(m) : 0; const them = Math.max(0, sl * n - co); const g = giaCua(l);
-        l.kho.className = them ? 'do' : ''; l.kho.textContent = `Còn: ${tien(co)}${them ? `, thiếu ${tien(them)}` : ''}`; l.tt.textContent = g == null ? '--' : tien(Math.round(sl * g)); l.gia?.classList.toggle('thieu', g == null);
-        if (them) thieu++; if (g == null) chuaGia++; if (sl) lam = Math.min(lam, Math.floor(co / sl)); mua += them * (g || 0); tong += sl * (g || 0);
+        l.kho.className = them ? 'do' : ''; l.kho.textContent = n > 1 ? `Cần ${tien(sl * n)}, còn ${tien(co)}${them ? `, thiếu ${tien(them)}` : ''}` : `Còn: ${tien(co)}${them ? `, thiếu ${tien(them)}` : ''}`; l.tt.textContent = g == null ? '--' : tien(Math.round(sl * g)); l.gia?.classList.toggle('thieu', g == null);
+        if (them) thieu++; if (g == null) chuaGia++; if (sl) lam = Math.min(lam, Math.floor(co / sl)); mua += them * (g || 0); tong += sl * (g || 0); if (m ? m.ruou : /(^|[\s,])(rượu|bia)(?=$|[\s,])/.test(l.ten.normalize('NFC').toLowerCase())) ruou += sl * (g || 0); vaoSo += (sl * (g || 0) * hdCua(l)) / (100 + hdCua(l));
       }
       const cu = cungMau(); e.mau.value = cu ? mau.id : ''; if (mau && cu && !giaTay) e.gia.value = fmt.format(giaMau(n));
-      const gia = so(e.gia.value); const von = ds.length && !chuaGia ? Math.round(tong) + so(e.cong?.value) : null; const lai = von != null && gia ? gia - von : null; const cot = (v, k) => (v == null ? '--' : `${v < 0 ? '-' : ''}${tien(Math.abs(v) * k)}`); const lo = lai == null ? '' : lai < 0 ? 'do' : 'la';
+      const gia = so(e.gia.value); const von = ds.length && !chuaGia ? Math.round(tong) + so(e.cong?.value) : null; const co = e.xuat.checked; sf.classList.toggle('co-vat', co);
+      // VAT: giống src/lib/vat.js. Giá đã gồm thuế; giỏ có rượu thì chia giá bán theo giá nhập từng món
+      const V = du.vat; const muc = e.ngay.value > V.het8 ? V.sau : 8; const tach = (g, r) => g - Math.round((g * 100) / (100 + r)); const G = gia * n; const gr = muc === V.ruou || !tong ? 0 : Math.round(G * (ruou / tong)); const tinhThue = co && von != null && gia; const ra = tinhThue ? tach(G - gr, muc) + tach(gr, V.ruou) : 0; const vao1 = tinhThue ? Math.round(vaoSo) : 0; const ra1 = n ? Math.round(ra / n) : 0; const nop1 = ra1 - vao1; const nop = ra - vao1 * n;
+      const lai1 = von != null && gia ? gia - von - nop1 : null; const lai = lai1 == null ? null : G - von * n - nop; const cot = (v, k) => (v == null ? '--' : `${v < 0 ? '-' : ''}${tien(Math.abs(v) * k)}`); const lo = lai == null ? '' : lai < 0 ? 'do' : 'la'; const thue = (k, v1, v) => { chu(`[data-${k}1]`, tinhThue ? cot(v1, 1) : '--'); chu(`[data-${k}]`, tinhThue ? cot(v, 1) : '--'); };
       $('[data-kq]', sf).classList.toggle('mot', n < 2); chu('[data-n-set]', `${tien(n)} set`); chu('[data-tong1]', cot(von, 1));
-      chu('[data-ban1]', cot(gia, 1)); chu('[data-ban]', cot(gia, n)); chu('[data-von1]', cot(von, 1)); chu('[data-von]', cot(von, n)); chu('[data-lai1]', cot(lai, 1), lo); chu('[data-lai]', cot(lai, n), lo); chu('[data-lai-dt]', cot(lai, n), lo);
+      chu('[data-ban1]', cot(gia, 1)); chu('[data-ban]', cot(gia, n)); chu('[data-von1]', cot(von, 1)); chu('[data-von]', cot(von, n)); chu('[data-lai1]', cot(lai1, 1), lo); chu('[data-lai]', cot(lai, 1), lo); chu('[data-lai-dt]', cot(lai, 1), lo);
+      thue('ra', ra1, ra); thue('vao', vao1, vao1 * n); thue('nop', Math.abs(nop1), Math.abs(nop)); chu('[data-nop-ten]', nop < 0 ? 'Thuế còn được trừ' : 'Thuế phải đóng'); chu('[data-muc]', `${muc}%${ruou && muc !== V.ruou ? `, rượu bia ${V.ruou}%` : e.ngay.value > V.het8 ? ', giao từ 01/01/2027' : ''}`);
       const cm = chuaMau(); const kho1 = cm.length ? `Chọn màu cho ${cm.length} món` : thieu ? `Thiếu ${thieu} món cho ${tien(n)} set` : `Kho đủ làm ${tien(lam)} set`;
       const k = $('[data-kho]', sf); k.hidden = !ds.length; k.textContent = kho1; k.className = `ts-kho-du ${cm.length || thieu ? 'do' : 'la'}`; const tg = $('[data-thieu-gia]', sf); if (tg) { tg.hidden = !chuaGia; tg.textContent = `${chuaGia} món chưa có giá nhập`; const mm = $('[data-mua-o]', sf); mm.hidden = !thieu || !!chuaGia; chu('[data-mua]', tien(Math.round(mua))); }
       const t = $('[data-tiep]', sf); t.hidden = !ds.length; $('[data-tom]', sf).replaceChildren(el('b', { textContent: `${ds.length} món` }), el('small', { textContent: kho1 }));
-      const gm = $('[data-ghi-mau]', sf); gm.hidden = !mau; gm.textContent = !mau ? '' : cu ? `Đổi món ở đây chỉ áp dụng cho đơn này.${mau.san ? ` Kho có ${tien(mau.san)} set đóng sẵn, chưa tính vào đây.` : ''}` : 'Tên khác mẫu cũ nên sẽ lưu thành set mới.';
+      const gm = $('[data-ghi-mau]', sf); gm.hidden = !cu; gm.textContent = cu ? `Đổi món ở đây chỉ áp dụng cho đơn này.${mau.san ? ` Kho có ${tien(mau.san)} set đóng sẵn, chưa tính vào đây.` : ''}` : '';
+      const c = caDon(); const nc = $('[data-chia]', sf); nc.hidden = !c; nc.textContent = c ? `Số lượng này là của cả ${tien(c)} set? Bấm để chia lại` : '';
       $('[data-ca-mau]', sf).replaceChildren(...caCungMau(cm.map((l) => mon.get(l.id).cac), 'set', (x) => { cm.forEach((l) => { const y = mon.get(l.id).cac.find((z) => z.mau === x); if (y) doiMau(l, y); }); tinh(); }));
-      $('[data-luu-mau]', sf).hidden = !!cu; $('[data-trong]', sf).hidden = ds.length > 0; $('[data-bang]', sf).hidden = !ds.length; $('[data-lam-lai]', sf).hidden = !ds.length; kho.dem(); nho(); return { n, thieu };
+      $('[data-luu-mau]', sf).hidden = !!cu || !ds.length; $('[data-trong]', sf).hidden = ds.length > 0; $('[data-bang]', sf).hidden = !ds.length; $('[data-lam-lai]', sf).hidden = !ds.length; kho.dem(); nho(); return { n, thieu };
     };
     const boDong = (l) => { ds = ds.filter((y) => y !== l); l.tr.remove(); };
     const them = (m0, x = {}) => {
       const m = mon.get(m0.id); const l = { id: m ? m.id : null, ten: m ? m.ten : m0.ten, dv: m0.dv || '', kho: el('small'), tt: el('td', { className: 'r ts-tt' }) }; const dat = (n) => { if (n < 1) boDong(l); else l.sl.value = Math.min(1000, n); tinh(); };
       l.sl = el('input', { inputMode: 'numeric', value: x.sl ?? 1, maxLength: 4, ariaLabel: `Số ${l.ten} trong 1 set` }); l.sl.addEventListener('focus', () => l.sl.select()); const bot = nutChu('−', `Bớt ${l.ten}`); const tang = nutChu('+', `Thêm ${l.ten}`); bot.addEventListener('click', () => dat(so(l.sl.value) - 1)); tang.addEventListener('click', () => dat(so(l.sl.value) + 1));
       let gia = []; if (du.von && m?.khoa) gia = [el('span', { textContent: tien(Math.round(m.gia)) })]; else if (du.von) { const g = x.gia ?? m?.gia; l.gia = el('input', { inputMode: 'numeric', value: g == null ? '' : fmt.format(g), placeholder: 'Ghi giá', ariaLabel: `Giá nhập ${l.ten}` }); l.gia.dataset.tienO = ''; gia = [l.gia]; }
+      let hd = []; if (du.von && m?.hdk) hd = [el('span', { textContent: m.hd ? `${m.hd}%` : 'Không' })]; else if (du.von) { l.hd = el('select', { ariaLabel: `Hóa đơn VAT lúc mua ${l.ten}` }, ...[0, 5, 8, 10].map((v) => el('option', { value: v, textContent: v ? `${v}%` : 'Không' }))); l.hd.value = String(x.hd ?? m?.hd ?? 0); hd = [l.hd]; }
       const mau1 = m?.cac ? [el('div', { className: 'cm-mau' }, ...m.cac.map((y) => nutMau(`${y.mau} (${tien(mon.has(y.id) ? con(mon.get(y.id)) : 0)})`, `${l.ten} màu ${y.mau}`, () => { doiMau(l, y); tinh(); })))] : []; const xoa = nutChu('×', `Bỏ ${l.ten}`, 'xoa'); xoa.addEventListener('click', () => dat(0));
-      l.tr = el('tr', {}, el('td', { className: 'ts-m' }, anhHang(m || {}, 44), el('span', {}, el('b', { textContent: l.ten }), l.kho, ...mau1)), el('td', { className: 'ts-sl' }, el('div', { className: 'cm-sl' }, bot, l.sl, tang)), ...(du.von ? [el('td', { className: 'r ts-g' }, el('span', { className: 'dt', textContent: 'Giá nhập' }), ...gia), l.tt] : []), el('td', { className: 'ts-x' }, xoa));
+      l.tr = el('tr', {}, el('td', { className: 'ts-m' }, anhHang(m || {}, 44), el('span', {}, el('b', { textContent: l.ten }), l.kho, ...mau1)), el('td', { className: 'ts-sl' }, el('div', { className: 'cm-sl' }, bot, l.sl, tang)), ...(du.von ? [el('td', { className: 'r ts-g' }, el('span', { className: 'dt', textContent: 'Giá nhập' }), ...gia), el('td', { className: 'ts-hd' }, el('span', { className: 'dt', textContent: 'Hóa đơn vào' }), ...hd), l.tt] : []), el('td', { className: 'ts-x' }, xoa));
       body.append(l.tr); ds.push(l); return l;
     };
-    const doiMau = (l, y) => { const m = mon.get(y.id); if (!m) return; const da = cuaMon(m); if (da) da.sl.value = so(da.sl.value) + (so(l.sl.value) || 1); else { const moi = them(m, { sl: l.sl.value, gia: giaMoi(l) }); l.tr.before(moi.tr); ds.splice(ds.indexOf(l), 0, ds.pop()); } boDong(l); };
+    const doiMau = (l, y) => { const m = mon.get(y.id); if (!m) return; const da = cuaMon(m); if (da) da.sl.value = so(da.sl.value) + (so(l.sl.value) || 1); else { const moi = them(m, { sl: l.sl.value, gia: giaMoi(l), hd: hdMoi(l) }); l.tr.before(moi.tr); ds.splice(ds.indexOf(l), 0, ds.pop()); } boDong(l); };
     const kho = chonMon({ ds: $('[data-ds]', sf), tim: o, chips: $('[data-nhom]', sf), con, da: (m) => so(cuaMon(m)?.sl.value), gia: (m) => (m.gia == null ? '' : tien(Math.round(m.gia))),
       dat: (m, n) => { const l = cuaMon(m); const moi = !l && n > 0 ? them(m, { sl: n }) : null; if (l) { if (n < 1) boDong(l); else l.sl.value = Math.min(1000, n); } tinh(); if (moi?.gia && !moi.gia.value && !dt.matches) moi.gia.focus(); } }); // bảng hiện ra rồi mới đưa con trỏ sang ô giá được
     const layMau = (id) => { mau = du.mau.find((m) => m.id === id) || null; if (!mau) return; [...ds].forEach(boDong); giaTay = false; e.ten.value = mau.ten; if (e.cong) e.cong.value = mau.cong ? fmt.format(mau.cong) : ''; mau.ds.forEach((c) => { if (mon.has(c.id)) them(mon.get(c.id), c); }); tinh(); buoc('set'); };
     const ch = $('[data-lay-mau]', sf);
     if (ch) { du.mau.forEach((m) => ch.append(el('option', { value: m.id, textContent: m.ten }))); ch.addEventListener('change', async () => { const id = Number(ch.value); ch.value = ''; if (id && (!ds.length || await hoiLai('Thay các món đang chọn bằng món của mẫu này?', 'Thay'))) layMau(id); }); }
     let cu = null; if (!du.san.length && !du.mauChon) try { cu = JSON.parse(localStorage.getItem(KHO_SET)); } catch (_) { /* máy không cho lưu */ }
-    if (cu?.ds?.length) { for (const k of ['ten', 'sl', 'gia', 'cong']) if (e[k] && cu[k] != null) e[k].value = cu[k]; giaTay = !!cu.giaTay; }
+    if (cu?.ds?.length) { for (const k of ['ten', 'sl', 'gia', 'cong', 'ngay']) if (e[k] && cu[k] != null) e[k].value = cu[k]; if (cu.xuat != null) e.xuat.checked = cu.xuat; giaTay = !!cu.giaTay; }
     const san = du.san.length ? du.san : cu?.ds || []; kho.nap(du.mon);
     if (san.length) { mau = du.mau.find((m) => m.id === (du.san.length ? du.mauChon : cu.mau)) || null; san.forEach((x) => { if (!x.id || mon.has(x.id)) them(mon.get(x.id) || x, x); }); buoc(ds.length ? 'set' : 'chon'); } else if (du.mauChon) layMau(du.mauChon);
     xong = true; tinh(); if (!dt.matches) o.focus();
@@ -662,20 +670,22 @@
     sf.querySelectorAll('[data-so-set]').forEach((b) => b.addEventListener('click', () => { e.sl.value = Math.max(1, Math.min(10000, so(e.sl.value) + Number(b.dataset.soSet))); tinh(); })); e.sl.addEventListener('focus', () => e.sl.select());
     $('[data-tiep]', sf).addEventListener('click', () => buoc('set')); sf.querySelectorAll('[data-them-mon]').forEach((b) => b.addEventListener('click', () => buoc('chon')));
     $('.dt-tron [data-lui]')?.addEventListener('click', (ev) => { if (sf.dataset.b === 'set' && dt.matches) { ev.preventDefault(); ev.stopPropagation(); buoc('chon'); } });
-    $('[data-lam-lai]', sf).addEventListener('click', async () => { if (!await hoiLai('Bỏ hết món đang chọn?', 'Bỏ hết')) return; [...ds].forEach(boDong); mau = null; giaTay = false; for (const k of ['ten', 'gia', 'cong']) if (e[k]) e[k].value = ''; e.sl.value = 1; tinh(); buoc('chon'); });
+    $('[data-lam-lai]', sf).addEventListener('click', async () => { if (!await hoiLai('Bỏ hết món đang chọn?', 'Bỏ hết')) return; [...ds].forEach(boDong); mau = null; giaTay = false; for (const k of ['ten', 'gia', 'cong', 'ngay']) if (e[k]) e[k].value = ''; e.sl.value = 1; tinh(); buoc('chon'); });
     $('[data-thieu-gia]', sf)?.addEventListener('click', () => { const l = ds.find((x) => giaCua(x) == null); l?.gia?.scrollIntoView({ block: 'center' }); l?.gia?.focus(); });
+    $('[data-chia]', sf).addEventListener('click', () => { const k = caDon(); if (!k) return; ds.forEach((l) => { l.sl.value = so(l.sl.value) / k; }); e.sl.value = k; tinh(); });
     e.gia.addEventListener('input', () => { giaTay = !!e.gia.value; }); sf.addEventListener('input', (ev) => { if (ev.target !== o) tinh(); }); e.ngay.addEventListener('change', () => { kho.moi(); tinh(); });
     document.addEventListener('keydown', (ev) => { if (ev.key === 'F3') { ev.preventDefault(); o.focus(); } });
     sf.addEventListener('keydown', (ev) => { if (ev.key !== 'Enter' || ev.target.tagName !== 'INPUT' || ev.target === o) return; ev.preventDefault(); const l = ds.find((x) => x.sl === ev.target || x.gia === ev.target); if (!l) return; if (ev.target === l.sl && l.gia && !l.gia.value) l.gia.focus(); else if (dt.matches) ev.target.blur(); else { o.focus(); o.select(); } });
     const sai = (don) => {
       if (!ds.length) { buoc('chon'); return [o, 'Chọn món cho set.']; } const cm = chuaMau()[0]; if (cm) { cm.tr.scrollIntoView({ block: 'center' }); cm.tr.classList.add('hut'); return [$('.cm-mau button', cm.tr), 'Chọn màu.']; }
       const s = ds.find((l) => !so(l.sl.value) || so(l.sl.value) > 1000); if (s) return [s.sl, 'Ghi số lượng từ 1 đến 1000.']; if (don && !so(e.sl.value)) return [e.sl, 'Ghi số set.'];
-      if (!e.ten.value.trim()) return [e.ten, 'Đặt tên cho set quà.']; if (so(e.gia.value) < 1000) return [e.gia, 'Ghi giá bán 1 set.']; return null;
+      if (!e.ten.value.trim()) return [e.ten, 'Đặt tên cho set quà.']; if (so(e.gia.value) < 1000) return [e.gia, 'Ghi giá bán 1 set.']; if (don && !e.ngay.value) return [e.ngay, 'Chọn ngày giao.']; return null;
     };
     const tomTat = () => { const { n, thieu } = tinh(); chu('[data-tom-tat]', `${tien(n)} set × ${e.gia.value} = ${tien(n * so(e.gia.value))}${thieu ? `. Thiếu ${thieu} món, máy ghi vào Món cần mua.` : ''}`); }; e.ngay.addEventListener('change', tomTat);
-    $('[data-tao-don]', sf).addEventListener('click', () => { const x = sai(true); if (x) { baoLoi(...x); return; } tomTat(); $('#set-don').showModal(); });
+    $('[data-tao-don]', sf).addEventListener('click', () => { const x = sai(true); if (x) { baoLoi(...x); return; } tomTat(); e.lam.value = 'don'; $('#set-don').showModal(); });
+    $('[data-luu-mau]', sf).addEventListener('click', async () => { const x = sai(false); if (x) { baoLoi(...x); return; } if (!await hoiLai('Lưu set này vào Hàng hóa để bán lại? Lưu mẫu thì chưa có đơn nào.', 'Lưu làm mẫu')) return; e.lam.value = 'mau'; sf.requestSubmit(); });
     sf.addEventListener('submit', (ev) => {
-      const don = ev.submitter?.value !== 'mau'; const x = sai(don) || (don && !e.khach.value.trim() ? [e.khach, 'Ghi tên khách.'] : don && so(e.dt.value) === 0 ? [e.dt, 'Ghi số điện thoại.'] : don && !e.ngay.value ? [e.ngay, 'Chọn ngày giao.'] : null);
+      const don = e.lam.value !== 'mau'; const x = sai(don) || (don && !e.khach.value.trim() ? [e.khach, 'Ghi tên khách.'] : don && so(e.dt.value) === 0 ? [e.dt, 'Ghi số điện thoại.'] : null);
       if (x) { ev.preventDefault(); baoLoi(...x); return; }
       e.data.value = JSON.stringify(goi()); quen(); setTimeout(() => sf.querySelectorAll('[type=submit]').forEach((b) => { b.disabled = true; }));
     });

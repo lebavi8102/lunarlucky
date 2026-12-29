@@ -7,7 +7,7 @@ const LOAI = 'lunar-quan-ly';
 const BANG = ['users', 'settings', 'media', 'nha_cung_cap', 'khach_hang', 'products', 'orders', 'order_items', 'phieu_nhap', 'phieu_nhap_tam', 'hoa_don_vat', 'thu_vat', 'phieu_dong', 'phieu_kiem', 'kho_so', 'thu_tien', 'tra_hang', 'tra_hang_dong', 'expenses', 'cong_thuc', 'cong_thuc_don', 'bao_gia', 'giao_dot', 'giao_dot_dong', 'thong_bao', 'da_nhac'];
 const SO_SACH = ['orders', 'kho_so', 'thu_tien', 'expenses', 'phieu_kiem', 'bao_gia', 'nha_cung_cap', 'khach_hang', 'cong_thuc', 'hoa_don_vat', 'thu_vat', 'phieu_nhap_tam'];
 const THEM_SAU = ['phieu_nhap_tam']; // bảng có sau, bản sao làm từ trước chưa có thì coi như trống
-const NAP_DUOC = ['20261225_012_mau_hang.js', '20261225_013_ma_mau.js', '20261225_014_chia_mau.js', '20261227_015_nhap_tam.js']; // nâng cấp nhỏ: bản sao làm từ trước đó vẫn nạp được, nạp xong thì chia màu lại
+const NAP_DUOC = ['20261225_012_mau_hang.js', '20261225_013_ma_mau.js', '20261225_014_chia_mau.js', '20261227_015_nhap_tam.js', '20261229_016_vat_ban_ra.js']; // nâng cấp nhỏ: bản sao làm từ trước đó vẫn nạp được, nạp xong thì chia màu lại
 const phienBan = async (q = db) => (await q('knex_migrations').orderBy('id').pluck('name')).join();
 const laLuc = (kieu) => /timestamp|datetime/i.test(kieu);
 // SQLite lưu giờ khi thì số, khi thì chữ giờ quốc tế; bản sao luôn ghi bằng số mili giây

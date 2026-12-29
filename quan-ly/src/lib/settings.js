@@ -4,6 +4,7 @@ const DEFAULTS = {
   shop_name: 'Lunar Lucky', shop_phone: '091 800 09 10', // in trên hóa đơn
   don_si_tu: '10', // từ bao nhiêu hộp là đơn sỉ (dùng giá nhập sỉ)
   han_toi_thieu: '90', // món đóng hộp phải còn hạn ít nhất bấy nhiêu ngày sau ngày giao
+  vat_tu_2027: '10', // VAT bán ra của món thường khi giao từ 01/01/2027; nhà nước gia hạn giảm thuế thì chủ đổi về 8
   sap_het: '10', // còn từ bấy nhiêu trở xuống thì nhắc sắp hết
   quy_tu_ngay: '', quy_dau_tien_mat: '0', quy_dau_ngan_hang: '0',
   web_bat: '0', web_tu_ngay: '', web_moc: '0', web_day_du: '0', web_lan_cuoi: '0', web_loi: '',

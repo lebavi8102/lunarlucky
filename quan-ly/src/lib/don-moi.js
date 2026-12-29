@@ -12,7 +12,7 @@ const chu = (v, n) => String(v ?? '').normalize('NFC').trim().slice(0, n);
 const nguyen = (n, max) => Number.isInteger(n) && n >= 0 && n <= max;
 
 /** hang: [{ id | 'khac', ten, sl, gia, von }]; tien: số đã đổi ra number. kem(trx, id): việc ghi chung giao dịch, trả về câu lỗi thì không tạo đơn. */
-async function taoDon({ hang, banNgay, ten, dt, tinh, dc, ngay, ghiChu, giam, ship, tra, cach }, by, kem = null) {
+async function taoDon({ hang, banNgay, ten, dt, tinh, dc, ngay, ghiChu, giam, ship, tra, cach, xuatVat = false }, by, kem = null) {
   if (!hang.length || hang.length > 100) return { error: 'Chưa chọn hàng nào.' };
   const sp = new Map((await db('products').whereIn('id', hang.map((l) => l.id).filter(Number.isInteger))).map((p) => [p.id, p]));
   let dong = [];
@@ -41,7 +41,7 @@ async function taoDon({ hang, banNgay, ten, dt, tinh, dc, ngay, ghiChu, giam, sh
   const don = {
     code: `tam-${require('crypto').randomUUID().slice(0, 24)}`, source: 'other', customer_name, phone: phone || null, address: chu(dc, 300) || (banNgay ? 'Nhận tại cửa hàng' : null), province: TINH.includes(tinh) ? tinh : 'Hà Nội',
     delivery_date: banNgay ? todayVN() : ngay, note: chu(ghiChu, 500) || null, payment_status, status: banNgay ? 'completed' : 'confirmed',
-    subtotal, discount: giam, shipping_fee: ship, total, deposit_amount: payment_status === 'deposit' ? tra : 0,
+    subtotal, discount: giam, shipping_fee: ship, total, deposit_amount: payment_status === 'deposit' ? tra : 0, xuat_vat: !!xuatVat,
     paid_at: payment_status === 'paid' ? luc : null, deposit_paid_at: payment_status === 'deposit' ? luc : null, completed_at: banNgay ? luc : null,
     handled_log: themLog({}, 'Tạo đơn', by), created_by: by || null, created_at: luc, updated_at: luc,
   };
@@ -51,7 +51,7 @@ async function taoDon({ hang, banNgay, ten, dt, tinh, dc, ngay, ghiChu, giam, sh
     await trx('orders').where({ id }).update({ code });
     await trx('order_items').insert(dong.map((l) => ({ ...l, order_id: id })));
     if (tra) await trx('thu_tien').insert({ order_id: id, amount: tra, paid_on: todayVN(), method: cach === 'cash' ? 'cash' : 'bank', note: banNgay ? null : 'Đặt cọc', created_by: by || null });
-    const loi = kem && await kem(trx, id); if (loi) throw Object.assign(new Error(loi), { nguoiDung: true });
+    const loi = kem && await kem(trx, id); if (loi) throw Object.assign(new Error(loi), { nguoiDung: true }); if (xuatVat) await require('./vat').ghiDon(trx, id);
     return { order: { ...don, id, code } };
   }); } catch (e) { if (e.nguoiDung) return { error: e.message }; throw e; }
   await tb.ghi('don', { ten: `Đơn mới: ${customer_name}`, chu: `${tb.so(dong.reduce((t, l) => t + l.qty, 0))} hộp, ${tb.so(total)}, ${tra >= total ? 'đã trả đủ' : `còn nợ ${tb.so(total - tra)}`}`, href: `/don-hang/${r.order.id}`, by }); if (!banNgay) require('./nhac').thieuCho(r.order); return r;

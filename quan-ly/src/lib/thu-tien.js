@@ -91,10 +91,11 @@ async function gan(orders) {
       if (c == null) x.thieuVon = true;
     }
   }
+  const vat = await require('./vat').cuaDon(orders); // đơn có xuất hóa đơn VAT: lãi là số còn lại sau khi đóng thuế
   return orders.map((o) => {
-    const x = by.get(o.id);
+    const x = by.get(o.id); const v = vat.get(o.id) || null;
     const thu = Number(o.subtotal) - Number(o.discount) + (Number(o.adjustment) || 0) + Number(o.shipping_fee);
-    return { ...o, ...x, qty: x.qty - x.qtyTra, si: x.qty >= minSi, doanhThu: thu, lai: thu - x.von, daThu: daThu(o), no: conNo(o) };
+    return { ...o, ...x, qty: x.qty - x.qtyTra, si: x.qty >= minSi, doanhThu: thu, vat: v, lai: thu - x.von - (v ? v.nop - Number(o.vat_fee || 0) : 0), daThu: daThu(o), no: conNo(o) };
   });
 }
 
@@ -160,7 +161,7 @@ async function baoCao(from, to) {
   // SQLite (máy local) lưu ngày giờ dạng chữ nên không so sánh ngày bằng câu truy vấn được → lọc lại bằng toDate
   const trongKy = await db('orders').where({ status: 'completed' }).modify((q) => db.isMysql && q.where((w) => w.whereNull('completed_at').orWhere((x) => x.where('completed_at', '>=', start).andWhere('completed_at', '<', end))));
   const rows = await gan(trongKy.filter((o) => { const t = ngayXong(o); return t >= start && t < end && tinh(o); }).sort((a, b) => ngayXong(b) - ngayXong(a) || b.id - a.id));
-  const cong = (ds) => ds.reduce((t, o) => ({ don: t.don + 1, qty: t.qty + o.qty, doanhThu: t.doanhThu + o.doanhThu, von: t.von + o.von, lai: t.lai + o.lai, no: t.no + o.no }), { don: 0, qty: 0, doanhThu: 0, von: 0, lai: 0, no: 0 });
+  const cong = (ds) => ds.reduce((t, o) => ({ don: t.don + 1, qty: t.qty + o.qty, doanhThu: t.doanhThu + o.doanhThu, von: t.von + o.von, lai: t.lai + o.lai, no: t.no + o.no, thue: t.thue + (o.vat ? o.vat.nop - Number(o.vat_fee || 0) : 0) }), { don: 0, qty: 0, doanhThu: 0, von: 0, lai: 0, no: 0, thue: 0 });
   const dayKey = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
   const ngay = new Map();
   for (let t = start.getTime(); t < end.getTime(); t += 86400000) ngay.set(dayKey.format(new Date(t)), 0);

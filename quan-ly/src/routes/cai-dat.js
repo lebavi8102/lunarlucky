@@ -18,9 +18,9 @@ const ve = (req, res, r, xong) => { bao(req, r.error ? 'error' : 'success', r.er
 
 router.get('/cai-dat', async (req, res) => (!duoc(req.user, 'chu') ? res.render('tai-khoan', { title: 'Tài khoản', VAI }) : res.render('cai-dat', { VAI, title: 'Cài đặt', nguoi: await db('users').orderBy('id'), noi: web.daNoi(), khoaAi: await gemini.duoiKhoa(), noiGmail: await thuVat.daNoi(), noiBot: await botChi.daNoi(), homNay: todayVN(), ck: await vietqr.taiKhoan(), NGAN_HANG: vietqr.NGAN_HANG, trong: await banSao.conTrong(), soMau: Number((await db('products').count({ n: '*' }).first()).n) })));
 router.post('/cai-dat', async (req, res) => {
-  const b = req.body; const si = Number(b.don_si_tu); const han = Number(b.han_toi_thieu ?? 90); const it = Number(b.sap_het ?? (await settings.all()).sap_het); const ten = String(b.shop_name || '').trim().slice(0, 80);
-  const error = !ten ? 'Ghi tên cửa hàng.' : !Number.isInteger(si) || si < 2 || si > 1000 ? 'Số hộp tính là đơn sỉ phải từ 2 đến 1000.' : !Number.isInteger(han) || han < 0 || han > 1000 ? 'Số ngày còn hạn phải từ 0 đến 1000.' : !Number.isInteger(it) || it < 0 || it > 10000 ? 'Mức nhắc sắp hết phải từ 0 đến 10000.' : null;
-  if (!error) await settings.save({ shop_name: ten, shop_phone: String(b.shop_phone || '').trim().slice(0, 40), don_si_tu: si, han_toi_thieu: han, sap_het: it });
+  const b = req.body; const si = Number(b.don_si_tu); const han = Number(b.han_toi_thieu ?? 90); const it = Number(b.sap_het ?? (await settings.all()).sap_het); const ten = String(b.shop_name || '').trim().slice(0, 80); const vat = Number(b.vat_tu_2027 ?? (await settings.all()).vat_tu_2027);
+  const error = !ten ? 'Ghi tên cửa hàng.' : !Number.isInteger(si) || si < 2 || si > 1000 ? 'Số hộp tính là đơn sỉ phải từ 2 đến 1000.' : !Number.isInteger(han) || han < 0 || han > 1000 ? 'Số ngày còn hạn phải từ 0 đến 1000.' : !Number.isInteger(it) || it < 0 || it > 10000 ? 'Mức nhắc sắp hết phải từ 0 đến 10000.' : ![8, 10].includes(vat) ? 'Mức VAT là 8 hoặc 10.' : null;
+  if (!error) await settings.save({ vat_tu_2027: vat, shop_name: ten, shop_phone: String(b.shop_phone || '').trim().slice(0, 40), don_si_tu: si, han_toi_thieu: han, sap_het: it });
   ve(req, res, { error }, 'Đã lưu.');
 });
 /* Tài khoản nhận tiền: làm mã QR cho khách chuyển khoản. Chỉ chủ xem và sửa trang này */
