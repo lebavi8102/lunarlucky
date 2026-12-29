@@ -20,7 +20,8 @@ const nhapFile = require('../lib/nhap-file');
 const hdVat = require('../lib/hoa-don-vat');
 const { c, T, S, gui, HANG, dongHang, KIEM } = require('../lib/xuat-file');
 const { loHan } = require('./dong-hop');
-const { taoDon, TINH, laSoDt, chu } = require('../lib/don-moi');
+const { TINH, laSoDt, chu } = require('../lib/don-moi');
+const taoSet = require('../lib/tao-set');
 const botChi = require('../lib/bot-chi');
 const { ky: chonKy, laNgay, NHOM_CHI_PHI, KY_LOC, locKy } = require('../lib/ky');
 const { bao } = require('../lib/bao');
@@ -565,7 +566,7 @@ router.get('/don-hang/:id', async (req, res, next) => {
   }
   const [lai] = dong.length ? await tt.gan([order]) : [null];
   const anh = new Map((await db('products').whereIn('id', data.items.map((i) => i.product_id).filter(Boolean)).select('id', 'sku', 'image_id')).map((p) => [p.id, p]));
-  res.render('hoa-don', { title: `Hóa đơn ${order.code}`, ...data, anh, khoaKhach: tt.soDt(order.phone) || 'le', dong, giao: g, baoGia: await db('bao_gia').where({ order_id: order.id }).first('id', 'code'), lai, tt_tinh: tt.tinh, doiMon: dh.CHUA_DI.includes(order.status), daThu: tt.daThu(order), conNo: tt.conNo(order), ls: await tt.lichSu(order), tra: await traHang.danhSach({ orderId: order.id }), traDuoc: !traHang.khongTraDuoc(order), homNay: todayVN(), TINH, tk: await vietqr.taiKhoan() });
+  res.render('hoa-don', { title: `Hóa đơn ${order.code}`, ...data, anh, trongGio: await taoSet.trongGio(order, data.items), khoaKhach: tt.soDt(order.phone) || 'le', dong, giao: g, baoGia: await db('bao_gia').where({ order_id: order.id }).first('id', 'code'), lai, tt_tinh: tt.tinh, doiMon: dh.CHUA_DI.includes(order.status), daThu: tt.daThu(order), conNo: tt.conNo(order), ls: await tt.lichSu(order), tra: await traHang.danhSach({ orderId: order.id }), traDuoc: !traHang.khongTraDuoc(order), homNay: todayVN(), TINH, tk: await vietqr.taiKhoan() });
 });
 /** Mã QR để khách chuyển khoản. ?tien= số khách trả lần này, không quá số còn nợ */
 router.get('/don-hang/:id/qr', async (req, res) => {
@@ -574,8 +575,8 @@ router.get('/don-hang/:id/qr', async (req, res) => {
 });
 const veDon = (req, res, r, xong) => { bao(req, r.error ? 'error' : 'success', r.error || xong); res.redirect(`${G}/don-hang/${Number(req.params.id) || r.orderId || ''}`); };
 router.post('/don-hang/:id/trang-thai', async (req, res) => {
-  const st = String(req.body.status || '');
-  veDon(req, res, await don.doiTrangThai(Number(req.params.id), st, { by: req.user.ten, hoan: req.body.hoan === '1' }), `Đơn đã chuyển sang "${don.ORDER_STATUS[st]}".`);
+  const st = String(req.body.status || ''); const r = await don.doiTrangThai(Number(req.params.id), st, { by: req.user.ten, hoan: req.body.hoan === '1' }); if (!r.error && st === 'cancelled') await taoSet.thao(Number(req.params.id), req.user.ten);
+  veDon(req, res, r, `Đơn đã chuyển sang "${don.ORDER_STATUS[st]}".`);
 });
 router.post('/don-hang/:id/hoan-tien', async (req, res) => veDon(req, res, await don.hoanTien(Number(req.params.id), req.user.ten), 'Đã ghi trả lại tiền cho khách.'));
 router.post('/don-hang/:id/thu', async (req, res) => {
@@ -644,12 +645,18 @@ router.get('/bao-cao', async (req, res) => {
 /* ---------- Màn bán hàng ---------- */
 router.get('/ban-hang', async (req, res) => {
   const [bang, ds] = await Promise.all([kho.bang(), tt.khachHang()]);
-  const vua = Number(req.query.xong) ? await db('orders').where({ id: Number(req.query.xong) }).first() : null; const ck = await vietqr.taiKhoan(); const xong = vua && { order: vua, conNo: tt.conNo(vua), tk: ck };
+  const vua = Number(req.query.xong) ? await db('orders').where({ id: Number(req.query.xong) }).first() : null; const ck = await vietqr.taiKhoan(); const xong = vua && { order: vua, conNo: tt.conNo(vua), tk: ck, nhac: res.locals.flash }; if (vua) res.locals.flash = null; // đơn đã lưu: câu báo nằm trong hộp "Đã lưu đơn"
   res.render('ban-hang', {
     title: 'Bán hàng', xong, tab: String(req.query.tab || '').slice(0, 30), provinces: TINH,
-    du: { uid: req.user.id, chu: duoc(req.user, 'chu'), ck: ck && { nganHang: ck.nganHang, so: ck.so, ten: ck.ten }, hang: bang.filter((h) => h.is_active && h.loai === 'hop').map((h) => ({ id: h.id, ma: h.sku || '', ten: h.name, nhom: h.nhom || '', le: h.price, t10: h.gia_10, t50: h.gia_50, t100: h.gia_100, anh: h.image_id, con: h.daDem ? h.trong : null })),
+    du: { uid: req.user.id, chu: duoc(req.user, 'chu'), von: duoc(req.user, 'von'), tenTu: taoSet.TEN_TU, ck: ck && { nganHang: ck.nganHang, so: ck.so, ten: ck.ten }, hang: bang.filter((h) => h.is_active && h.loai === 'hop').map((h) => ({ id: h.id, ma: h.sku || '', ten: h.name, nhom: h.nhom || '', le: h.price, t10: h.gia_10, t50: h.gia_50, t100: h.gia_100, anh: h.image_id, con: h.daDem ? h.trong : null })),
       homNay: todayVN(), khach: ds.filter((k) => k.key !== 'le').map((k) => ({ key: k.key, ten: k.ten, dt: k.phone, dc: k.address, tinh: k.province, no: k.no })) },
   });
+});
+/** Món lẻ để ghép giỏ khách tự chọn: số còn đã trừ phần dành cho đơn khác. */
+router.get('/ban-hang/mon', async (req, res) => {
+  const [x, gia] = await Promise.all([taoSet.conTuDo(), duoc(req.user, 'von') ? lo.gia() : null]); 
+  res.set('Cache-Control', 'no-store').json({ them: x.them, mon: taoSet.monChon(x, gia),
+    mau: x.mau.map((m) => ({ id: m.id, ten: m.name, le: m.price, ds: m.ct.ds })) });
 });
 /** Mã QR lúc thanh toán, khi đơn chưa lưu: nội dung là tên hoặc số điện thoại khách */
 router.get('/ban-hang/qr', async (req, res) => {
@@ -658,11 +665,13 @@ router.get('/ban-hang/qr', async (req, res) => {
 });
 router.post('/ban-hang', async (req, res) => {
   const d = docJson(req.body.data); const banNgay = !!d && d.kieu !== 'dat';
-  const r = !d || !Array.isArray(d.hang) ? { error: 'Đơn không hợp lệ, thử lại.' } : await taoDon({
-    hang: d.hang.map((l) => ({ id: l.id === 'khac' ? 'khac' : Number(l.id), ten: l.ten, sl: Number(l.sl), gia: Number(l.gia), von: String(l.von ?? '').trim() === '' ? null : so(l.von) })),
+  const r = !d || !Array.isArray(d.hang) ? { error: 'Đơn không hợp lệ, thử lại.' } : await taoSet.ban({
+    hang: d.hang.map((l) => ({ id: l.id === 'khac' ? 'khac' : Number(l.id), ten: l.ten, sl: Number(l.sl), gia: Number(l.gia), von: String(l.von ?? '').trim() === '' ? null : so(l.von),
+      ...(l.id === 'tu' && { mon: (Array.isArray(l.mon) ? l.mon : []).slice(0, 61).map((m) => ({ id: Number(m?.id) || null, ten: String(m?.ten || ''), dv: String(m?.dv || ''), sl: Number(m?.sl), gia: duoc(req.user, 'von') ? so(m?.gia) : 0 })) }) })),
     banNgay, ten: d.ten, dt: d.dt, tinh: d.tinh, dc: d.dc, ngay: d.ngay, ghiChu: d.ghiChu, giam: so(d.giam), ship: so(d.ship), tra: so(d.tra), cach: d.cach,
   }, req.user.ten);
   if (r.error) { bao(req, 'error', r.error); return res.redirect(`${G}/ban-hang`); } // đơn đang gõ vẫn còn trong máy
+  if (r.chuaTru) bao(req, 'error', `Kho chưa trừ món của giỏ tự chọn. ${r.chuaTru}`);
   res.redirect(`${G}/ban-hang?xong=${r.order.id}&tab=${encodeURIComponent(String(d.tab || ''))}`);
 });
 router.get('/hoa-don/:id/in', async (req, res, next) => {

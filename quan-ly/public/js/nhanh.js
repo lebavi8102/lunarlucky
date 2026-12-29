@@ -22,7 +22,7 @@
     const nghi = Date.now() - luc; return nghi < yen || !!document.querySelector('dialog[open],[data-khung-chat]:not([hidden]),[data-xong]:disabled') || !!String(getSelection() || '')
       || (goc !== null && nghi < 60000 && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || ''));
   };
-  const trangGhi = () => !!document.querySelector('form.lap,form.quay'); // đang lập đơn, lập phiếu: khỏi nhắc giữa chừng, lúc lưu máy chủ tự kiểm lại
+  const trangGhi = () => !!document.querySelector('form.lap,form.quay,form.ts'); // đang lập đơn, lập phiếu: khỏi nhắc giữa chừng, lúc lưu máy chủ tự kiểm lại
   const tuNhan = !!document.querySelector('form.lap[data-phieu=nhap]'); // phiếu nhập tự nhận món mới (js/quan-ly.js): không mời tải lại, kẻo mất các dòng đang ghi
 
   // Tải lại đúng trang này từ máy chủ; 5 giây một lần là nhiều nhất

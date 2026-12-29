@@ -3,8 +3,9 @@ const db = require('../db');
 const kho = require('./kho');
 const dh = require('./dong-hop');
 const hang = require('./hang');
-const { tenGoc } = require('./mau');
+const { tenGoc, gom } = require('./mau');
 const { taoDon, chu } = require('./don-moi');
+const { todayVN } = require('./format');
 
 const loiND = (m) => Object.assign(new Error(m), { nguoiDung: true });
 const gon = (s) => String(s || '').normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
@@ -16,7 +17,19 @@ async function conTuDo() {
   return { them, mon: bang.filter((h) => h.loai === 'mon' && (!h.soMau || h.ton || dung.has(h.id))).map((h) => ({ ...h, ...(h.soMau ? { name: tenGoc(h) } : {}), lo: lo.get(h.id) || [] })), mau: bang.filter((h) => h.loai === 'hop' && h.is_active && ct.has(h.id)).map((h) => ({ ...h, ct: ct.get(h.id) })) };
 }
 
-/** Món gõ mới thì thêm vào Món lẻ; trùng tên món đã có thì dùng luôn món đó. */
+/** Món để bấm chọn vào giỏ. Mỗi màu một dòng; tên chung chỉ gửi kèm khi mẫu còn ghi tên chung (cac: các màu để chọn), món ngừng bán chỉ gửi khi đang có trong mẫu (an). x: conTuDo(); gia: lo.gia() hoặc null khi không được xem.
+ *  khoa: giá nhập lấy theo phiếu nhập hàng nên không gõ lại ở đây. giu: mã món đang chọn dở. */
+function monChon(x, gia, giu = []) {
+  const dung = new Set([...giu, ...x.mau.flatMap((m) => m.ct.ds.map((c) => c.id))]); const cac = gom(x.mon.filter((m) => m.is_active));
+  return x.mon.filter((m) => m.is_active || dung.has(m.id)).map((m) => ({ id: m.id, ma: m.sku || '', ten: m.name.replace(' (chưa chọn màu)', ''), dv: m.don_vi || '', nhom: m.nhom || '', anh: m.image_id, lo: m.lo, gia: gia ? gia.moi(m.id) : null, ...(gia && gia.phieu(m.id) != null && { khoa: 1 }), ...(!m.is_active && { an: 1 }), ...(cac.has(m.id) && { cac: cac.get(m.id).map((y) => ({ id: y.id, mau: y.mau })) }) }));
+}
+
+/** Giá nhập gõ lúc chọn món: ghi vào món đó, các màu cùng tên thì cùng giá. Chỗ còn trống thì điền; doi: sửa cả giá đang có. */
+async function ghiGia(trx, id, gia, doi = false) {
+  const p = await trx('products').where({ id }).first('id', 'cha_id', 'cost_price'); const goc = p.cha_id || p.id;
+  await trx('products').where((w) => w.where({ id: goc }).orWhere({ cha_id: goc })).where((w) => { w.whereNull('cost_price').orWhere({ cost_price: 0 }); if (doi) { w.orWhere({ id }); if (p.cost_price) w.orWhere({ cost_price: p.cost_price }); } }).update({ cost_price: gia });
+}
+/** Món gõ mới thì thêm vào Món lẻ; trùng tên món đã có thì dùng luôn món đó. Có giá nhập (gia) thì ghi luôn vào món. */
 async function docMon(trx, mon) {
   const co = await trx('products').where({ loai: 'mon' }).select('id', 'name'); const ds = [];
   for (const m of mon) {
@@ -26,7 +39,7 @@ async function docMon(trx, mon) {
       id = co.find((x) => gon(x.name) === gon(ten))?.id;
       if (!id) { const r = await hang.luu(null, { name: ten, loai: 'mon', don_vi: m.dv }, trx); if (r.error) throw loiND(r.error); id = r.id; co.push({ id, name: ten }); }
     }
-    ds.push({ id, sl: m.sl });
+    if (Number.isInteger(m.gia)) await ghiGia(trx, id, m.gia, true); ds.push({ id, sl: m.sl });
   }
   return ds;
 }
@@ -37,10 +50,11 @@ async function mauMoi(trx, d) {
   await dh.ghiCongThuc(trx, r.id, { ds: await docMon(trx, d.mon), cong: d.cong }); return r.id;
 }
 
-/** d: { ten, mau, mon: [{ id|null, ten, dv, sl }], cong, gia, sl, don }. mau: dùng mẫu có sẵn, món đổi chỉ áp dụng cho đơn này. don = null: chỉ lưu mẫu. */
+/** d: { ten, mau, mon: [{ id|null, ten, dv, sl, gia }], cong, gia, sl, don }. mau: dùng mẫu có sẵn, món đổi chỉ áp dụng cho đơn này. don = null: chỉ lưu mẫu. */
 async function tao(d, by) {
   if (!d.mon.length) return { error: 'Chọn món cho giỏ quà.' };
   if (d.mon.some((m) => !Number.isInteger(m.sl) || m.sl < 1 || m.sl > 1000)) return { error: 'Có món chưa ghi đúng số lượng.' };
+  if (d.mon.some((m) => m.gia != null && (!Number.isInteger(m.gia) || m.gia < 0 || m.gia > 100000000))) return { error: 'Có giá nhập không hợp lệ.' };
   if (!d.don) {
     if (d.mau) return { error: 'Mẫu này đã có. Đổi tên nếu muốn lưu thành set mới.' };
     try { return { productId: await db.transaction((trx) => mauMoi(trx, d)) }; } catch (e) { if (e.nguoiDung) return { error: e.message }; throw e; }
@@ -53,4 +67,48 @@ async function tao(d, by) {
     await trx('order_items').where({ order_id: orderId }).update({ product_id: id }); await dh.capNhatVon(trx, orderId, id); return null;
   });
 }
-module.exports = { conTuDo, tao };
+/* ---------- Giỏ khách tự chọn món, bán ngay ở màn Bán hàng ----------
+ * Giỏ chỉ dùng cho đúng đơn đó: vẫn là một dòng hàng có công thức (để đóng hộp, trừ kho, tính lãi như giỏ thường) nhưng để ngừng kinh doanh và mang mã đơn trong tên,
+ * nên không hiện ở Hàng hóa, Bán hàng, Báo giá. Dòng trong đơn thì ghi tên anh đặt, hoặc tên chung. */
+const TEN_TU = 'Giỏ quà tự chọn';
+const cuaDon = (ten, code) => !!code && String(ten).includes(` ${code}`);
+
+/** d: như taoDon, dòng nào là giỏ tự chọn thì có mon: [{ id|null, ten, dv, sl, gia }]. Bán lấy ngay thì đóng luôn để kho trừ món. → như taoDon, kèm chuaTru: lý do kho chưa trừ được. */
+async function ban(d, by) {
+  const tu = d.hang.map((l, i) => [l, i]).filter(([l]) => l.mon); if (!tu.length) return taoDon(d, by);
+  for (const [l] of tu) {
+    if (!l.mon.length) return { error: 'Giỏ tự chọn chưa có món nào.' };
+    if (l.mon.some((m) => !Number.isInteger(m.sl) || m.sl < 1 || m.sl > 1000)) return { error: 'Có món chưa ghi đúng số lượng.' };
+    if (l.mon.some((m) => m.gia && (!Number.isInteger(m.gia) || m.gia > 100000000))) return { error: 'Có giá nhập không hợp lệ.' };
+  }
+  const gio = [];
+  const r = await taoDon({ ...d, hang: d.hang.map((l) => (l.mon ? { id: 'khac', ten: chu(l.ten, 170) || TEN_TU, sl: l.sl, gia: l.gia } : l)) }, by, async (trx, orderId) => {
+    const { code } = await trx('orders').where({ id: orderId }).first('code'); const dong = await trx('order_items').where({ order_id: orderId }).orderBy('id').select('id', 'name');
+    for (const [l, i] of tu) {
+      const gop = new Map(); for (const [k, m] of (await docMon(trx, l.mon.map((m) => ({ ...m, gia: null })))).entries()) { gop.set(m.id, (gop.get(m.id) || 0) + m.sl); if (l.mon[k].gia) await ghiGia(trx, m.id, l.mon[k].gia); } const ds = [...gop].map(([id, sl]) => ({ id, sl })); // món gõ mới trùng món đã chọn thì cộng lại
+      const [id] = await trx('products').insert({ name: `${dong[i].name} ${code}${gio.length ? ` (${gio.length + 1})` : ''}`, loai: 'hop', price: l.gia, is_active: false });
+      await dh.ghiCongThuc(trx, id, { ds, cong: 0 });
+      await trx('order_items').where({ id: dong[i].id }).update({ product_id: id }); await dh.capNhatVon(trx, orderId, id); gio.push({ id, sl: l.sl });
+    }
+    return null;
+  });
+  if (r.error || !d.banNgay) return r;
+  for (const g of gio) { const k = await dh.dong({ productId: g.id, orderId: r.order.id, sl: g.sl, hanTu: todayVN(), by }); if (k.error) r.chuaTru ||= k.error; }
+  return r;
+}
+/** Hủy đơn: giỏ tự chọn đã đóng không bán cho ai khác được, tháo ra trả món về kho. → số phiếu đã tháo */
+async function thao(orderId, by) {
+  const o = await db('orders').where({ id: orderId }).first('code', 'status'); if (o?.status !== 'cancelled') return 0; let n = 0;
+  for (const p of await dh.danhSach({ orderId, limit: 1000 })) if (!p.da_huy && cuaDon(p.name, o.code) && !(await dh.huy(p.phieu, by)).error) n++;
+  return n;
+}
+/** Trong từng giỏ tự chọn của đơn có gì: Map(mã hàng → "Bánh A, Trà B ×2"). Đơn có đổi món thì theo món đã đổi. */
+async function trongGio(order, items) {
+  const ids = items.map((i) => i.product_id).filter(Boolean); const ra = new Map(); if (!ids.length) return ra;
+  for (const p of await db('products').whereIn('id', ids).where({ is_active: false, loai: 'hop' }).select('id', 'name')) {
+    const ct = cuaDon(p.name, order.code) && await dh.congThucDon(order.id, p.id); if (!ct) continue;
+    const ten = new Map((await db('products').whereIn('id', ct.ds.map((m) => m.id)).select('id', 'name')).map((m) => [m.id, m.name])); ra.set(p.id, ct.ds.map((m) => `${ten.get(m.id)}${m.sl > 1 ? ` ×${m.sl}` : ''}`).join(', '));
+  }
+  return ra;
+}
+module.exports = { conTuDo, monChon, tao, ban, thao, trongGio, cuaDon, TEN_TU };

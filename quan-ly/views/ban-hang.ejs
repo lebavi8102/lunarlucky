@@ -7,12 +7,13 @@
     <div class="tabs" data-tabs></div>
     <a class="an-dt" href="<%= G %>/don-hang" aria-label="Xem hóa đơn"><svg class="ic"><use href="#i-file"/></svg></a><a class="an-dt" href="<%= G %>/" aria-label="Về trang quản lý"><svg class="ic"><use href="#i-menu"/></svg></a>
   </header>
+  <button class="dt bh-tu" type="button" data-gio-tu><i><svg class="ic" aria-hidden="true"><use href="#i-bag"/></svg></i><span><b>Giỏ khách tự chọn</b><small>Chọn từng món theo ý khách</small></span><svg class="ic" aria-hidden="true"><use href="#i-them"/></svg></button>
   <section class="dt bh-ds" data-bh-ds aria-label="Chọn hàng"></section>
   <div class="dt bh-gio" data-bh-gio hidden><button type="button" data-buoc-gio><span><b data-bh-sl></b><small data-bh-tien></small></span><strong>Tiếp tục</strong></button></div>
   <section class="gio">
     <div class="ds" data-dong></div>
     <div class="duoi"><label class="ghi-chu"><svg class="ic"><use href="#i-pen"/></svg><textarea rows="1" data-f="ghiChu" placeholder="Ghi chú đơn hàng" aria-label="Ghi chú đơn hàng" maxlength="500"></textarea></label>
-      <label class="bg">Bảng giá<select data-banggia><option value="si">Tự theo số lượng</option><option value="le">Giá lẻ</option></select></label><button type="button" class="nut xam" data-khac>+ Hàng khác</button>
+      <label class="bg">Bảng giá<select data-banggia><option value="si">Tự theo số lượng</option><option value="le">Giá lẻ</option></select></label><button type="button" class="nut vien" data-gio-tu>+ Giỏ khách tự chọn</button><button type="button" class="nut xam" data-khac>+ Hàng khác</button>
       <div class="tong-duoi">Tổng tiền hàng <span data-sl>0</span><b data-hang-tien>0</b></div></div>
   </section>
   <section class="chon-hang the-pos"><div data-cho="thuong"></div><div class="luoi" data-luoi></div>
@@ -39,9 +40,10 @@
   </aside>
   <footer class="che" role="group" aria-label="Chế độ bán"><button type="button" data-che="nhanh"><i><svg class="ic"><use href="#i-sparkle"/></svg></i><span class="an-dt">Bán nhanh</span><span class="dt">Bán hàng</span></button><button type="button" data-che="thuong" class="an-dt"><i><svg class="ic"><use href="#i-clock"/></svg></i>Bán thường</button><button type="button" data-che="giao"><i><svg class="ic"><use href="#i-truck"/></svg></i><span class="an-dt">Bán giao hàng</span><span class="dt">Đặt hàng</span></button></footer>
 </form>
-<% if (xong) { const { order, tk, conNo } = xong; %><dialog id="ban-xong" class="hop ban-xong" aria-labelledby="ban-xong-ten"><form method="dialog">
+<% if (xong) { const { order, tk, conNo, nhac } = xong; %><dialog id="ban-xong" class="hop ban-xong" aria-labelledby="ban-xong-ten"><form method="dialog">
   <h2 id="ban-xong-ten"><i class="tich"><svg class="ic" aria-hidden="true"><use href="#i-xong"/></svg></i>Đã lưu đơn <%= order.code %></h2>
   <dl class="ca tong-xong"><div><dt><%= order.customer_name %></dt><dd><%= vnd(order.total) %></dd></div><% if (conNo) { %><div><dt>Còn phải thu</dt><dd class="do"><%= vnd(conNo) %></dd></div><% } %></dl>
+  <% if (nhac) { %><p class="flash ca <%= nhac.type %>"><%= nhac.message %></p><% } %>
   <% if (conNo && tk) { %><%- include('_qr', { order, tk, tien: conNo }) %><% } %>
   <div class="ca viec-xong"><button class="nut xam" type="button" data-gui-hd="<%= order.id %>" data-js="<%= asset('/js/gui-hd.js') %>"><svg class="ic" aria-hidden="true"><use href="#i-gui"/></svg>Gửi hóa đơn</button><a class="nut xam" href="<%= G %>/hoa-don/<%= order.id %>/in" target="_blank" rel="noopener"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg>In</a><a class="nut xam" href="<%= G %>/don-hang/<%= order.id %>"><svg class="ic" aria-hidden="true"><use href="#i-mat"/></svg>Xem đơn</a></div>
   <div class="nut-duoi"><button class="nut" autofocus>Đơn mới</button></div></form></dialog><% } %>

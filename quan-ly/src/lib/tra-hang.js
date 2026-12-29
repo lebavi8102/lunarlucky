@@ -85,6 +85,7 @@ async function tao(orderId, { lines, phi = 0, ngay, method, nhapKho = true, note
       const d = t.dong.find((i) => i.id === l.id);
       await trx('tra_hang_dong').insert({ tra_hang_id: id, order_item_id: d.id, qty: l.sl });
       if (!nhapKho || !d.product_id) continue;
+      await trx('products').where({ id: d.product_id, is_active: false }).where('name', 'like', `% ${o.code}%`).update({ is_active: true }); // giỏ khách tự chọn bị trả lại: hiện ra để bán tiếp như giỏ có sẵn
       await trx('kho_so').insert({ product_id: d.product_id, order_id: o.id, loai: 'tra', delta: l.sl, phieu: ma, note: 'Khách trả hàng', created_by: by || null });
     }
     await trx('orders').where({ id: o.id }).update({
