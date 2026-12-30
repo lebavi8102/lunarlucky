@@ -931,7 +931,7 @@
   function veDs() {
     if (!dt.matches) return; const q = $('[data-tim]', f).value.trim(); const co = new Map(d().hang.map((l) => [l.id, l.sl])); const x = q ? timDs(q) : { khop: du.hang, gan: [] };
     const ds = [...x.khop, ...x.gan].map((h) => { const r = dongDt(h); r.dat(co.get(h.id) || 0); return r; }); if (x.gan.length) ds.splice(x.khop.length, 0, nhanGan); const box = $('[data-bh-ds]', f);
-    if (!ds.length) box.replaceChildren(el('p', { className: 'trong', textContent: 'Không thấy hàng nào khớp.' })); else if (ds.length !== box.children.length || ds.some((r, i) => r !== box.children[i])) box.replaceChildren(...ds);
+    if (!ds.length) box.replaceChildren(el('p', { className: 'trong', textContent: 'Không có hộp quà nào khớp. Bán món lẻ thì bấm Giỏ khách tự chọn.' })); else if (ds.length !== box.children.length || ds.some((r, i) => r !== box.children[i])) box.replaceChildren(...ds);
   }
 
   function veTien() {

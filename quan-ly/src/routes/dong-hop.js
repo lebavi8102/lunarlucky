@@ -50,7 +50,7 @@ router.get('/dong-hop/tao', async (req, res) => {
   const chon = sp && await dh.congThucDon(don && don.id, sp);
   if (req.query.sp && !chon) { bao(req, 'error', 'Mẫu này chưa có công thức.'); return res.redirect('/dong-hop'); }
   const x = sp && nc.can.find((c) => c.product_id === sp && c.order_id === (don ? don.id : null));
-  res.render('dong-hop-tao', { title: 'Đóng hộp: tạo phiếu', chuaMau: chon ? chon.ds.map((m) => mon.get(m.id)).filter((m) => m.cac).map((m) => m.name) : [], ngay: x?.ngay || don?.delivery_date, don, sp, chon, sl: x ? x.can : '', hanTu: lo.congNgay(dh.ngayGiao(x ? x.ngay : don && don.delivery_date), them),
+  res.render('dong-hop-tao', { title: 'Đóng hộp: tạo phiếu', chuaMau: chon ? chon.ds.map((m) => mon.get(m.id)).filter((m) => m.cac).map((m) => m.name) : [], ngay: x?.ngay || don?.delivery_date, don, sp, chon, sl: so(req.query.sl) || (x ? x.can : ''), hanTu: lo.congNgay(dh.ngayGiao(x ? x.ngay : don && don.delivery_date), them),
     hop: hop.filter((h) => ct.has(h.id)).map((h) => ({ ...h, can: nc.can.reduce((t, c) => t + (c.product_id === h.id ? c.can : 0), 0) })).sort((a, b) => b.can - a.can),
     du: { ct: chon ? { cong: duoc(req.user, 'von') ? chon.cong : 0, mon: chon.ds.map((m) => ({ ten: tenMon(mon.get(m.id)), dv: mon.get(m.id).don_vi || '', sl: m.sl, gia: gia.moi(m.id), lo: lots.filter((l) => l.id === m.id && l.ton > 0).map((l) => ({ han: l.han, ton: l.ton, gia: gia.lo(m.id, l.han) })) })) } : null } });
 });
@@ -58,7 +58,7 @@ router.post('/dong-hop', async (req, res) => {
   const b = req.body; const productId = Number(b.sp) || 0; const orderId = Number(b.don) || null;
   const r = !laNgay(b.han_tu) ? { error: 'Chọn hạn sử dụng tối thiểu.' } : await dh.dong({ productId, orderId, sl: so(b.sl), hanTu: b.han_tu < todayVN() ? todayVN() : b.han_tu, note: b.note, by: req.user.ten });
   bao(req, r.error ? 'error' : 'success', r.error || `Đã đóng ${so(b.sl)} hộp.${duoc(req.user, 'von') ? ` Giá vốn thật ${res.locals.vnd(r.giaVon)} một hộp.` : ''}`);
-  res.redirect(r.error ? `/dong-hop/tao?sp=${productId}${orderId ? `&don=${orderId}` : ''}` : `/dong-hop/${r.phieu}`);
+  res.redirect(r.error ? `/dong-hop/tao?sp=${productId}${orderId ? `&don=${orderId}` : ''}&sl=${so(b.sl) || ''}` : `/dong-hop/${r.phieu}`);
 });
 router.get('/dong-hop/:phieu', async (req, res, next) => {
   const [x] = await dh.danhSach({ phieu: req.params.phieu, limit: 1 });
@@ -73,7 +73,8 @@ router.post('/dong-hop/:phieu/huy', async (req, res) => {
 /* ---------- Món cần mua ---------- */
 router.get('/can-mua', async (req, res) => {
   const [ds, gia] = await Promise.all([kho.bang(), layGia(req)]);
-  const rows = ds.filter((h) => h.loai === 'mon' && h.giu).map((h) => ({ ...h, gia: gia.moi(h.id) })).sort((a, b) => Number(b.thieu > 0) - Number(a.thieu > 0));
+  const mau = new Map(); for (const h of ds) if (h.cha_id) mau.set(h.cha_id, (mau.get(h.cha_id) || 0) + Math.max(0, h.ton - h.giu)); const chung = new Set(ds.filter((h) => h.giu).map((h) => h.id)); // đơn chưa chọn màu thì màu nào cũng dùng được: tồn là các màu cộng lại, trừ phần đơn khác đã chọn đúng màu
+  const rows = ds.filter((h) => h.loai === 'mon' && h.giu).map((h) => ({ ...h, ton: h.ton + (mau.get(h.id) || 0), nhuong: chung.has(h.cha_id), gia: gia.moi(h.id) })).sort((a, b) => Number(b.thieu > 0) - Number(a.thieu > 0));
   res.render('can-mua', { title: 'Món cần mua', rows, tien: rows.reduce((t, h) => t + h.thieu * (h.gia || 0), 0), thieuGia: rows.filter((h) => h.thieu && h.gia == null).length });
 });
 
