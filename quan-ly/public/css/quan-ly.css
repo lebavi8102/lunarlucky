@@ -10,6 +10,9 @@ small { display: block; color: var(--mo); font-size: 14px; font-weight: 400; }
 h1 { font-size: 26px; line-height: 34px; font-weight: 600;  text-wrap: balance; } h1 small { display: inline; font-size: 15px; margin-left: 8px; letter-spacing: 0; } h2 { font-size: 17px; line-height: 25px; font-weight: 600; margin-bottom: 14px; display: flex; align-items: center; gap: 12px; }
 .do { color: var(--do); } .xanh { color: var(--x); } .la { color: var(--la); } .mo { color: var(--mo); font-size: 14px; }
 input, select, textarea { font: inherit; color: inherit; width: 100%; min-height: 42px; padding: 8px 12px; border: 1px solid var(--v); border-radius: 8px; background: var(--o); transition: border-color .12s, box-shadow .12s; } input:hover, select:hover, textarea:hover { border-color: var(--x); } :is(input, select, textarea):focus { outline: 0; border-color: var(--x); box-shadow: 0 0 0 3px rgb(11 99 229 / .16); }
+input[type=date] { min-width: 0; max-width: 100%; }
+/* iPhone tự cộng thêm phần đệm vào bề rộng ô ngày nên ô tràn sang ô bên cạnh; bỏ kiểu riêng của máy thì ô nằm đúng cột */
+@supports (-webkit-touch-callout: none) { input[type=date] { -webkit-appearance: none; appearance: none; text-align: left; } input[type=date]::-webkit-date-and-time-value { margin: 0; text-align: left; } input[type=date][data-trong]::before { content: 'Chọn ngày'; color: var(--mo); font-weight: 400; } }
 ::placeholder { color: var(--mo); opacity: 1; }
 input[type=radio] { width: 16px; height: 16px; min-height: 0; accent-color: var(--x); flex-shrink: 0; margin: 0; } textarea { resize: vertical; }
 :focus-visible { outline: 2px solid var(--x); outline-offset: 2px; }

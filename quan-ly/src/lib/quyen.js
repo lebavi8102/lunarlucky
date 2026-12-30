@@ -9,7 +9,7 @@ const DAU = { nvkho: '/kiem-hang' }; // vai không có Tổng quan thì mở ph�
 const DUONG = [
   ['GET', /^\/$/, 'chung'], ['GET', /^\/media\/\d+$/, 'moi'], ['GET', /^\/khac$/, 'chung'], ['*', /^\/thong-bao(\/(moi|may|tat|thu|loai))?$/, 'chung'], ['GET', /^\/cai-dat$/, 'moi'], ['POST', /^\/cai-dat\/mat-khau$/, 'moi'],
   ['*', /^\/hoi$/, 'chung'], // từng câu xét quyền riêng trong lib/hoi.js
-  ['*', /^\/ban-hang$/, 'ban'], ['GET', /^\/ban-hang\/(qr|mon)$/, 'ban'], ['*', /^\/tao-set$/, 'ban'],
+  ['*', /^\/ban-hang$/, 'ban'], ['GET', /^\/ban-hang\/(qr|mon)$/, 'ban'], ['*', /^\/tao-set$/, 'ban'], ['GET', /^\/tao-set\/kho\/\d+$/, 'ban'],
   ['*', /^\/bao-gia\/(tao|\d+\/sua)$/, 'ban'], ['GET', /^\/bao-gia(\/\d+(\/in)?)?$/, 'don'], ['POST', /^\/bao-gia(\/\d+\/(chot|huy|mo-lai))?$/, 'ban'],
   ['POST', /^\/don-hang\/\d+\/dot(\/\d+(\/(xong|chua|xoa))?)?$/, 'ban'], ['GET', /^\/don-hang\/\d+\/(phieu-giao|qr)$/, 'don'],
   ['GET', /^\/(don-hang|khach-hang)(\/[^/]+)?$/, 'don'], ['GET', /^\/hoa-don\/\d+\/in$/, 'don'],

@@ -2,6 +2,7 @@
 const db = require('../db');
 const kho = require('./kho');
 const dh = require('./dong-hop');
+const lo = require('./lo');
 const hang = require('./hang');
 const { tenGoc, gom } = require('./mau');
 const { taoDon, chu } = require('./don-moi');
@@ -22,7 +23,15 @@ async function conTuDo() {
  *  khoa: giá nhập lấy theo phiếu nhập hàng nên không gõ lại ở đây. giu: mã món đang chọn dở. hd: vat.vao() → thuế trên hóa đơn mua vào (hdk: theo phiếu nhập), ruou: rượu bia. */
 function monChon(x, gia, giu = [], hd = null) {
   const dung = new Set([...giu, ...x.mau.flatMap((m) => m.ct.ds.map((c) => c.id))]); const cac = gom(x.mon.filter((m) => m.is_active));
-  return x.mon.filter((m) => m.is_active || dung.has(m.id)).map((m) => ({ id: m.id, ma: m.sku || '', ten: m.name.replace(' (chưa chọn màu)', ''), dv: m.don_vi || '', nhom: m.nhom || '', anh: m.image_id, lo: m.lo, gia: gia ? gia.moi(m.id) : null, ...(gia && gia.phieu(m.id) != null && { khoa: 1 }), ...(hd && vat.laRuou(m) && { ruou: 1 }), ...(hd && { hd: hd(m.id).muc, ...(hd(m.id).khoa && { hdk: 1 }) }), ...(!m.is_active && { an: 1 }), ...(cac.has(m.id) && { cac: cac.get(m.id).map((y) => ({ id: y.id, mau: y.mau })) }) }));
+  return x.mon.filter((m) => m.is_active || dung.has(m.id)).map((m) => ({ id: m.id, ma: m.sku || '', ten: m.name.replace(' (chưa chọn màu)', ''), dv: m.don_vi || '', nhom: m.nhom || '', anh: m.image_id, lo: m.lo, kho: m.ton, gia: gia ? gia.moi(m.id) : null, ...(gia && gia.phieu(m.id) != null && { khoa: 1 }), ...(hd && vat.laRuou(m) && { ruou: 1 }), ...(hd && { hd: hd(m.id).muc, ...(hd(m.id).khoa && { hdk: 1 }) }), ...(!m.is_active && { an: 1 }), ...(cac.has(m.id) && { cac: cac.get(m.id).map((y) => ({ id: y.id, mau: y.mau })) }) }));
+}
+
+/** Một món còn mấy và vì sao: ton cả kho, dem từng lô để ghi lại số đếm thật, lo phần còn tự do, don các đơn đang cần món này (đơn ghi tên chung thì màu nào cũng có thể bị lấy). */
+async function khoMon(id) {
+  const p = await db('products').where({ id: Number(id) || 0, loai: 'mon' }).first('id', 'name', 'cha_id'); if (!p) return null; await kho.dongBoDon();
+  const [nc, lots] = await Promise.all([dh.nhuCau(), lo.tonLo([p.id])]); const don = new Map();
+  for (const x of nc.can) for (const m of x.order_id ? x.ct.ds : []) if (m.id === p.id || (p.cha_id && m.id === p.cha_id)) { const d = don.get(x.order_id) || { id: x.order_id, ma: x.code, ten: x.customer_name, sl: 0 }; d.sl += m.sl * x.can; don.set(x.order_id, d); }
+  return { id: p.id, ten: p.name, kho: lots.reduce((t, l) => t + l.ton, 0), dem: lots.length ? lots.map((l) => ({ ...lo.tach(l.han), sl: l.ton })) : [{ han: null, sl: 0 }], lo: nc.con.filter((l) => l.id === p.id && l.ton > 0).map((l) => ({ han: l.han, ton: l.ton })), don: [...don.values()] };
 }
 
 /** Giá nhập gõ lúc chọn món: ghi vào món đó, các màu cùng tên thì cùng giá. Chỗ còn trống thì điền; doi: sửa cả giá đang có. */
@@ -117,4 +126,4 @@ async function trongGio(order, items) {
   }
   return ra;
 }
-module.exports = { ghiGia, conTuDo, monChon, tao, ban, thao, trongGio, cuaDon, TEN_TU };
+module.exports = { ghiGia, conTuDo, monChon, khoMon, tao, ban, thao, trongGio, cuaDon, TEN_TU };

@@ -23,6 +23,7 @@ async function trang(req, res, b, san, loi = null) {
       khach: khach.filter((k) => k.key !== 'le').map((k) => ({ ten: k.ten, dt: k.phone, dc: k.address, tinh: k.province })) } });
 }
 router.get('/tao-set', (req, res) => trang(req, res, { mau: req.query.mau, tinh: 'Hà Nội', xuat: '1' }, []));
+router.get('/tao-set/kho/:id', async (req, res) => { const k = await set.khoMon(req.params.id); res.set('Cache-Control', 'no-store').status(k ? 200 : 404).json(k || { error: 'Không tìm thấy món này.' }); });
 router.post('/tao-set', async (req, res) => {
   const xemGia = duoc(req.user, 'von');
   const b = Object.fromEntries(['ten', 'mau', 'sl', 'ngay', 'cong', 'gia', 'khach', 'dt', 'dc', 'tinh', 'tra', 'cach', 'note', 'xuat'].map((k) => [k, String(req.body[k] ?? '')])); const raw = docJson(req.body.data);
@@ -30,7 +31,8 @@ router.post('/tao-set', async (req, res) => {
   const cong = xemGia ? so(b.cong) : mau ? (await dh.congThucDon(null, mau))?.cong || 0 : 0; // không được xem giá vốn thì giữ công đóng của mẫu
   const r = await set.tao({ ten: b.ten, mau, mon, cong, gia: so(b.gia), sl: so(b.sl), don: req.body.lam === 'mau' ? null : { ten: b.khach, dt: b.dt, dc: b.dc, tinh: b.tinh, ngay: b.ngay, ghiChu: b.note, tra: so(b.tra), cach: b.cach, xuatVat: b.xuat === '1' } }, req.user.ten);
   if (r.error) return trang(req, res, b, mon.map((m) => ({ ...m, sl: m.sl || '' })), r.error);
-  bao(req, 'success', r.order ? `Đã tạo đơn ${r.order.code}. Món còn thiếu nằm ở mục Món cần mua.` : 'Đã lưu mẫu vào Hàng hóa, chưa tạo đơn nào.');
+  const thieu = r.order ? (await dh.nhuCau()).can.filter((x) => x.order_id === r.order.id).reduce((t, x) => t + x.thieuMon.length, 0) : 0;
+  bao(req, 'success', !r.order ? 'Đã lưu mẫu vào Hàng hóa, chưa tạo đơn nào.' : `Đã tạo đơn ${r.order.code}.${thieu ? ` Kho thiếu ${thieu} món, xem ở Món cần mua.` : ''}`);
   res.redirect(r.order ? `/don-hang/${r.order.id}` : `/hang-hoa/${r.productId}`);
 });
 module.exports = router;
