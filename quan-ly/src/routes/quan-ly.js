@@ -25,6 +25,7 @@ const taoSet = require('../lib/tao-set');
 const vat = require('../lib/vat');
 const xongDon = require('../lib/xong-don');
 const botChi = require('../lib/bot-chi');
+const { giaTriTon } = require('../lib/gia-tri-kho');
 const { ky: chonKy, laNgay, NHOM_CHI_PHI, KY_LOC, locKy } = require('../lib/ky');
 const { bao } = require('../lib/bao');
 const vietqr = require('../lib/vietqr');
@@ -42,15 +43,6 @@ const docJson = (v) => { try { return JSON.parse(String(v || '')); } catch (_) {
 const chuaTraDu = (q) => q.whereNot('status', 'cancelled').whereNotIn('payment_status', ['paid', 'refunded']);
 
 const KY_TQ = { 'hom-nay': 'Hôm nay', 'hom-qua': 'Hôm qua', '7-ngay': '7 ngày qua', 'thang-nay': 'Tháng này', 'thang-truoc': 'Tháng trước' };
-/** Tiền hàng đang nằm trong kho theo giá nhập; thieu: số mã còn hàng mà chưa có giá nhập. */
-async function giaTriTon(bang) {
-  const [lots, gia] = await Promise.all([lo.tonLo(), lo.gia()]); const dang = new Set(bang.map((h) => h.id)); const hop = bang.filter((h) => h.loai !== 'mon' && h.daDem && h.ton > 0);
-  const ct = await dh.congThuc(hop.map((h) => h.id)); const kq = { tien: 0, sl: 0, thieu: 0 }; const chua = new Set();
-  const cong = (id, sl, g) => { kq.sl += sl; if (g == null) chua.add(id); else kq.tien += sl * g; };
-  for (const l of lots) if (l.ton > 0 && dang.has(l.id)) cong(l.id, l.ton, gia.lo(l.id, l.han));
-  for (const h of hop) cong(h.id, h.ton, ct.has(h.id) ? dh.tamTinh(ct.get(h.id), gia) : h.cost_price_si ?? h.cost_price);
-  return { tien: Math.round(kq.tien), sl: kq.sl, thieu: chua.size };
-}
 router.get('/khac', (req, res) => res.render('khac', { title: 'Khác' }));
 router.get('/', async (req, res) => {
   const today = todayVN(); const q = (viec) => duoc(req.user, viec); const kyXem = Object.hasOwn(KY_TQ, String(req.query.ky)) ? req.query.ky : 'thang-nay'; const kh = chonKy(kyXem, today);

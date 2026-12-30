@@ -18,9 +18,9 @@ const bo = (s) => slugify(s).replace(/-/g, '');
 const THUONG = new Set('khach hang mau cong ty tnhh cty tm thuong mai dich vu anh chi co chu bac em ong ba ban no nao nay con da chua giao don kho hop gio tien bao nhieu ai het sap thu ngay hom qua tuan thang nam moi mua dat lay coc tra tong nha cung cap ncc nguoi gi la va cua cho voi tu den ton dong can thieu le si xem kiem tra tim danh sach sang chieu toi may minh shop cua so han su dung mon tim cac nhung duoc bi roi khong ko k huy dang nhat nhieu lon tat ca ngan'.split(' ')); THUONG.delete('mai');
 const XUNG = new Set(['anh', 'chi', 'co', 'chu', 'bac', 'em', 'ong', 'ba', 'ban', 'khach', 'ty', 'cty', 'shop', 'cap', 'ncc', 'truong', 'me', 'di', 'cau']);
 async function tenBiet() {
-  const [o, n, u] = await Promise.all([db('orders').distinct('customer_name', 'nguoi_nhan'), db('nha_cung_cap').select('ten'), db('users').select('ten')]);
+  const [o, n, u, c, k, ds] = await Promise.all([db('orders').distinct('customer_name', 'nguoi_nhan'), db('nha_cung_cap').select('ten'), db('users').select('ten'), db('expenses').distinct('nguoi', 'nguoi_ung'), db('khach_hang').pluck('ten'), require('./nguoi-chi').ds()]);
   const doi = new Set(); const le = new Set(); const mot = new Set();
-  for (const t of [...o.flatMap((x) => [x.customer_name, String(x.nguoi_nhan || '').split('·')[0]]), ...n.map((x) => x.ten), ...u.map((x) => x.ten)]) {
+  for (const t of [...o.flatMap((x) => [x.customer_name, String(x.nguoi_nhan || '').split('·')[0]]), ...n.map((x) => x.ten), ...u.map((x) => x.ten), ...c.flatMap((x) => [x.nguoi, x.nguoi_ung]), ...k, ...ds].filter(Boolean)) {
     const w = slugify(t).split('-').filter(Boolean); w.forEach((x, i) => { if (!THUONG.has(x) && x.length > 1) le.add(x); if (w[i + 1] && !(THUONG.has(x) && THUONG.has(w[i + 1]))) doi.add(`${x} ${w[i + 1]}`); });
     const rieng = w.filter((x) => !THUONG.has(x)); if (rieng.length === 1) mot.add(rieng[0]);
   }
@@ -62,6 +62,7 @@ const DAN = () => { const nay = todayVN(); const thu = new Intl.DateTimeFormat('
   return `Bạn chọn hàm tra sổ cho phần mềm bán hộp quà ở Việt Nam. Hôm nay là ${thu}, ${nay}. Tuần bắt đầu từ thứ Hai.
 Đọc câu hỏi, gọi hàm phù hợp với đúng điều kiện người hỏi nêu, không tự thêm điều kiện. Hỏi nhiều việc thì gọi nhiều hàm, tối đa 3.
 TEN1, TEN2... là tên đã che, có thể là khách, nhà cung cấp hoặc tên hàng; chép nguyên mã vào tham số hợp nghĩa.
+Hỏi cách làm hoặc nhờ làm hộ (tạo đơn, nhập hàng, sửa giá) thì gọi cach_lam.
 "Nợ" không nói rõ là khách nợ cửa hàng. "Mình nợ", "phải trả" là nợ nhà cung cấp. Câu hỏi có thể gõ không dấu. Câu hỏi nối tiếp thì lấy điều kiện còn thiếu từ các câu trước.`; };
 
 /** → { loi } hoặc { gui: câu đã gửi, ham: [{ ten, a }] }. phien = { ten: [], truoc: [] } của cuộc hỏi đang mở. */
