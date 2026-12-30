@@ -99,6 +99,7 @@ const luuMon = (id, b, by, coVon, chiDem = false) => bay(async () => {
     if (Object.keys(sua).length) await trx('products').where({ id: p.id }).update(sua); if (x.anh && p.image_id) await trx('media').where({ id: p.image_id }).del(); if (p.cha_id) await giaChung(trx, p.cha_id, sua);
     if (k) await ghiDem(trx, p, x.ds, k, by);
   });
+  if ('giaNhap' in x && x.giaNhap !== p0.cost_price) await dh.lamMoiVon([p0.id]);
   return { id: p0.id };
 });
 
@@ -126,6 +127,25 @@ const xoaMau = (id, by) => bay(async () => {
   });
   return { id: 0, goc: p0.cha_id, mau: p0.mau };
 });
+/** Hàng đang nằm ở tên chung, chưa ghi là màu nào: chuyển sang từng màu, tổng không đổi, hạn và giá nhập đi theo. chia: [{ id: màu, sl }]. bo: kho không có số hàng đó thì đưa về 0. */
+const ghiVaoMau = (gocId, { chia = [], bo = false }, by) => bay(async () => {
+  const ds = chia.filter((l) => l.sl !== 0); if (!bo && !ds.length) nem('Ghi số lượng cho từng màu.'); if (ds.some((l) => !Number.isInteger(l.sl) || l.sl < 0) || new Set(ds.map((l) => l.id)).size !== ds.length) nem('Có ô số lượng không hợp lệ.');
+  const g0 = await db('products').where({ id: Number(gocId) || 0, loai: 'mon' }).whereNull('cha_id').first('id'); if (!g0) nem('Không tìm thấy món này.'); await kho.dongBoDon(); const k = await phieuNgay(by); const doiGia = [];
+  const kq = await db.transaction(async (trx) => {
+    await khoaPhieu(trx, k); const nha = await khoaDong(trx('products').where((w) => w.where({ id: g0.id }).orWhere({ cha_id: g0.id })).orderBy('id')); const goc = nha.find((p) => p.id === g0.id);
+    const lots = (await lo.tonLo([goc.id], trx)).filter((l) => l.ton > 0); const co = lots.reduce((t, l) => t + l.ton, 0); if (!co) nem('Số hàng này vừa có người ghi màu rồi. Tải lại trang.');
+    if (bo) { await ghiDem(trx, goc, [{ han: null, sl: 0 }], k, by); return { sl: co, con: 0 }; }
+    const sl = ds.reduce((t, l) => t + l.sl, 0); if (sl > co) nem(`Chỉ có ${co} chưa ghi màu, không chia ${sl} được.`); const gia = await lo.gia(nha.map((p) => p.id), trx);
+    for (const l of ds) {
+      const p = nha.find((x) => x.id === l.id && x.cha_id && x.is_active); if (!p) nem('Màu này không còn. Tải lại trang.'); const moi = new Map((await lo.tonLo([p.id], trx)).map((x) => [x.han, Math.max(0, x.ton)]));
+      for (const x of lo.chia(lots, goc.id, l.sl, '').lay) { const han = lo.ngay(x.han); moi.set(han, (moi.get(han) || 0) + x.sl); }
+      if (gia.moi(p.id) == null && gia.moi(goc.id) != null) { await trx('products').where({ id: p.id }).update({ cost_price: Math.round(gia.moi(goc.id)) }); doiGia.push(p.id); }
+      await ghiDem(trx, p, [...moi].map(([han, n]) => ({ han, sl: n })), k, by);
+    }
+    const con = lots.filter((l) => l.ton); if (con.length) await ghiDem(trx, goc, con.map((l) => ({ han: l.han, sl: l.ton })), k, by); return { sl, con: co - sl };
+  });
+  if (doiGia.length) await dh.lamMoiVon(doiGia); return kq;
+});
 async function ghiMau(trx, p, x, k, by) {
   const sua = {}; if (x.gia) sua.price = x.gia; if (x.giaNhap) sua.cost_price = x.giaNhap; if (x.anh) [sua.image_id] = await trx('media').insert(x.anh);
   if (Object.keys(sua).length) { await trx('products').where({ id: p.id }).update(sua); if (x.anh && p.image_id) await trx('media').where({ id: p.image_id }).del(); await giaChung(trx, p.cha_id, sua); }
@@ -145,4 +165,4 @@ const themMon = (b, by, coVon, chiDem = false) => bay(async () => {
   });
 });
 
-module.exports = { danhSach, luuMon, themMon, themMau, xoaMau };
+module.exports = { danhSach, luuMon, themMon, themMau, xoaMau, ghiVaoMau };

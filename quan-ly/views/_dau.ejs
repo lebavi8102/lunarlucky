@@ -26,7 +26,7 @@
 const loc = (ds) => ds.filter(([, , q]) => duoc(q)); const coKho = duoc('kho'); const chung = duoc('chung'); // không có quyền chung thì chỉ có trang việc của mình và Tài khoản
 const nhom = [
   ['Bán hàng', [['/ban-hang', 'Bán hàng', 'ban', 'bag'], ['/tao-set', 'Tạo set quà', 'ban', 'box'], ['/bao-gia', 'Báo giá', 'don', 'pen'], ['/don-hang?loc=chua-giao', 'Đặt hàng', 'don', 'truck'], ['/don-hang', 'Hóa đơn', 'don', 'file'], ['/tra-hang', 'Trả hàng', 'don', 'back'], ['/khach-hang', 'Khách hàng', 'don', 'users']]],
-  ['Hàng hóa', [['/hang-hoa', 'Danh sách hàng hóa', 'kho', 'box'], ['/hang-hoa?loai=mon', 'Món lẻ', 'kho', 'bag'], ['/dong-hop', 'Đóng hộp', 'kho', 'box'], ['/han-dung', 'Hạn sử dụng', 'kho', 'calendar'], ['/kiem-hang', 'Kiểm hàng', 'kho', 'mat'], ['/kiem-kho', 'Phiếu kiểm kho', 'kho', 'pen'], ['/xuat-khac', 'Xuất khác', 'kho', 'logout']]],
+  ['Hàng hóa', [['/hang-hoa', 'Danh sách hàng hóa', 'kho', 'box'], ['/hang-hoa?loai=mon', 'Món lẻ', 'kho', 'bag'], ...(coKho && duoc('von') ? [['/gia-nhap', 'Điền giá nhập', 'kho', 'pen']] : []), ['/dong-hop', 'Đóng hộp', 'kho', 'box'], ['/han-dung', 'Hạn sử dụng', 'kho', 'calendar'], ['/kiem-hang', 'Kiểm hàng', 'kho', 'mat'], ['/kiem-kho', 'Phiếu kiểm kho', 'kho', 'pen'], ['/xuat-khac', 'Xuất khác', 'kho', 'logout']]],
   ['Mua hàng', [['/can-mua', 'Món cần mua', 'kho', 'file'], ['/nhap-hang', 'Nhập hàng', 'kho', 'truck'], ['/hoa-don-vat', 'Hóa đơn VAT', 'ncc', 'file'], ['/nha-cung-cap', 'Nhà cung cấp', 'ncc', 'building']]],
   ['Tra cứu', [['/hoi', 'Hỏi số liệu', 'chung', 'search']]],
   ['Tiền', [['/so-quy', 'Sổ quỹ', 'quy', 'wallet'], ['/bao-cao', 'Báo cáo', 'von', 'chart']]],
@@ -41,8 +41,8 @@ const nhom = [
   <% if (user) { %><nav class="menu" aria-label="Menu chính"><div>
     <% if (chung) { %><span><a href="<%= G %>/" <%- o('') %>>Tổng quan</a></span><% } %>
     <% if (!coKho && duoc('dem')) { %><span><a href="<%= G %>/kiem-hang" <%- o('/kiem-hang') %>>Kiểm hàng</a></span><span><a href="<%= G %>/hang-moi-ve" <%- o('/hang-moi-ve') %>>Hàng mới về</a></span><% } %>
-    <% if (coKho) { const h = cua('Hàng hóa'); %><span><a href="<%= G %>/hang-hoa" <%- o('/hang-hoa', '/kiem-hang', '/kiem-kho', '/xuat-khac', '/dong-hop', '/han-dung') %>>Hàng hóa</a>
-      <div class="xo hai-cot"><p><b>Hàng hóa</b><%- h.slice(0, 2).map(a).join('') %></p><p><b>Kho hàng</b><%- h.slice(2).map(a).join('') %></p></div></span>
+    <% if (coKho) { const h = cua('Hàng hóa'); %><span><a href="<%= G %>/hang-hoa" <%- o('/hang-hoa', '/gia-nhap', '/kiem-hang', '/kiem-kho', '/xuat-khac', '/dong-hop', '/han-dung') %>>Hàng hóa</a>
+      <div class="xo hai-cot"><p><b>Hàng hóa</b><%- h.filter(([u]) => /hang-hoa|gia-nhap/.test(u)).map(a).join('') %></p><p><b>Kho hàng</b><%- h.filter(([u]) => !/hang-hoa|gia-nhap/.test(u)).map(a).join('') %></p></div></span>
     <span><a href="<%= G %>/nhap-hang" <%- o('/nhap-hang', '/nha-cung-cap', '/can-mua', '/hoa-don-vat') %>>Mua hàng</a>
       <div class="xo"><p><b>Mua hàng</b><%- cua('Mua hàng').map(a).join('') %></p></div></span><% } %>
     <% if (duoc('don')) { %><span><a href="<%= G %>/don-hang" <%- o('/don-hang', '/tra-hang', '/bao-gia', '/tao-set') %>>Đơn hàng</a>

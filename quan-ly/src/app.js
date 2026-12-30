@@ -80,6 +80,7 @@ app.use(require('./routes/thong-bao'));
 app.use(require('./routes/hoi'));
 app.use(require('./routes/kiem-hang'));
 app.use(require('./routes/hang-ve'));
+app.use(require('./routes/gia-nhap'));
 app.use(require('./routes/dong-hop'));
 app.use(require('./routes/bao-gia'));
 app.use(require('./routes/tao-set'));

@@ -40,6 +40,20 @@ function docMot(s) {
 }
 
 const laChu = (b) => (b[0] === 0xff && b[1] === 0xfe ? b.toString('utf16le') : b.toString('utf8'));
+/** Dòng hàng trên một hóa đơn đã lưu: [{ ten, dvt, gia }], gia là giá một đơn vị sau chiết khấu, đã gồm thuế. Bỏ hàng khuyến mại, dòng ghi chú, hóa đơn ngoại tệ. */
+function dongHang(xml, khoaHd) {
+  const s = laChu(xml).replace(/(<\/?)[A-Za-z][\w.-]{0,30}:/g, '$1'); const ra = [];
+  for (let i = 0, r; (r = trong(s, 'DLHDon', i)); i = r.het) {
+    let h; try { h = docMot(r.v); } catch { continue; } if (h.khoa !== khoaHd) continue; const nt = chu(the(r.v, 'TTChung'), 'DVTTe', 5).toUpperCase(); if (nt && nt !== 'VND') break;
+    const ds = the(the(r.v, 'NDHDon'), 'DSHHDVu');
+    for (let j = 0, d; ra.length < 300 && (d = trong(ds, 'HHDVu', j)); j = d.het) {
+      const loai = chu(d.v, 'TChat', 2); const ten = chu(d.v, 'THHDVu', 200); if ((loai && loai !== '1') || !ten) continue; const sl = so(chu(d.v, 'SLuong')); const tien = so(chu(d.v, 'ThTien')); const suat = Number(/^\s*(\d+(?:\.\d+)?)\s*%/.exec(chu(d.v, 'TSuat', 12))?.[1]) || 0;
+      const g = Math.round((sl > 0 && tien > 0 ? tien / sl : so(chu(d.v, 'DGia'))) * (1 + suat / 100)); if (g > 0 && g <= 1e8) ra.push({ ten, dvt: chu(d.v, 'DVTinh', 30), gia: g });
+    } break;
+  }
+  return ra;
+}
+
 /** 1 file .xml → các hóa đơn trong đó. */
 function docXml(buf) {
   if (buf.length > LON) throw loi('File hóa đơn quá lớn.');
@@ -60,4 +74,4 @@ function docFile(buf) {
   if (!ra.length) throw sai && !/Excel/.test(sai.message) ? sai : loi('Trong file nén không có hóa đơn XML.');
   return ra;
 }
-module.exports = { docFile, khoa };
+module.exports = { docFile, dongHang, khoa };

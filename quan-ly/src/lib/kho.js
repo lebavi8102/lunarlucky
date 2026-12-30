@@ -113,8 +113,9 @@ async function soatPhieu({ loai, lines, nccId = null, giam = 0, tra = 0, cu = ne
   }
   return { tienHang };
 }
-/** Báo chuông một lần nhập hàng đã có giá. */
+/** Sau khi phiếu nhập có giá đã ghi xong: đơn đang chờ tính lại vốn theo giá mới, rồi báo chuông. */
 async function baoNhap({ phieu, lines, nccId, tienHang, giam, tra, by }) {
+  await require('./dong-hop').lamMoiVon([...new Set(lines.map((l) => l.productId))]);
   const n = nccId ? await db('nha_cung_cap').where({ id: nccId }).first('ten') : null; const can = tienHang - giam;
   await tb.ghi(n ? 'nhap' : 'nhap_le', { ten: `Nhập hàng${n ? `: ${n.ten}` : ''}`, chu: `${new Set(lines.map((l) => l.productId)).size} mặt hàng, số lượng ${tb.so(lines.reduce((t, l) => t + l.qty, 0))}`, href: `/nhap-hang/${phieu}`, by,
     tien: !can ? 'Chưa ghi giá' : `${tb.so(can)}, ${!n ? 'chưa chọn nhà cung cấp nên chưa trừ Sổ quỹ' : tra >= can ? 'đã trả đủ' : tra ? `đã trả ${tb.so(tra)}, còn nợ ${tb.so(can - tra)}` : 'chưa trả tiền'}` });

@@ -14,10 +14,11 @@ const DUONG = [
   ['POST', /^\/don-hang\/\d+\/dot(\/\d+(\/(xong|chua|xoa))?)?$/, 'ban'], ['GET', /^\/don-hang\/\d+\/(phieu-giao|qr)$/, 'don'],
   ['GET', /^\/(don-hang|khach-hang)(\/[^/]+)?$/, 'don'], ['GET', /^\/hoa-don\/\d+\/in$/, 'don'],
   ['POST', /^\/don-hang\/\d+\/(thu|hoan-tien)$/, 'thu'], ['POST', /^\/thu-tien\/\d+\/xoa$/, 'thu'], ['POST', /^\/khach-hang\/[^/]+\/thu-no$/, 'thu'],
-  ['POST', /^\/don-hang\/\d+\/vat$/, 'von'], ['POST', /^\/don-hang\/\d+\/(trang-thai|sua|dieu-chinh)$/, 'ban'], ['POST', /^\/khach-hang(\/[^/]+\/(sua|xoa))?$/, 'ban'],
+  ['POST', /^\/don-hang\/\d+\/vat$/, 'von'], ['POST', /^\/don-hang\/\d+\/(trang-thai|xong|sua|dieu-chinh)$/, 'ban'], ['POST', /^\/khach-hang(\/[^/]+\/(sua|xoa))?$/, 'ban'],
   ['*', /^\/tra-hang\/tao$/, 'ban'], ['GET', /^\/tra-hang(\/\d+)?$/, 'don'], ['POST', /^\/tra-hang(\/\d+\/huy)?$/, 'ban'],
   ['GET', /^\/nhap-hang\/PN[^/]*$/, 'phieu'],
   ['*', /^\/kiem-hang(\/(ds|mon(\/\d+(\/(xoa-)?mau)?)?))?$/, 'dem'], ['*', /^\/hang-moi-ve(\/ds)?$/, 'dem'],
+  ['GET', /^\/gia-nhap$/, 'kho'], ['POST', /^\/gia-nhap\/\d+$/, 'kho'], // còn phải xem được giá vốn, xét trong routes/gia-nhap.js
   ['*', /^\/(hang-hoa|nhap-hang|kiem-kho|xuat-khac|dong-hop)(\/|$)/, 'kho'], ['GET', /^\/(can-mua|han-dung)$/, 'kho'],
   ['*', /^\/nha-cung-cap(\/|$)/, 'ncc'], ['*', /^\/hoa-don-vat(\/|$)/, 'ncc'], ['*', /^\/so-quy(\/|$)/, 'quy'], ['GET', /^\/bao-cao$/, 'von'],
 ];

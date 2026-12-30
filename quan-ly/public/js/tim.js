@@ -33,5 +33,5 @@
       return { khop, gan: nhat ? [...nang].filter(([, d]) => d && d >= muc).sort((a, b) => b[1] - a[1] || a[0].i - b[0].i).slice(0, 8).map(([x]) => x.h) : [] };
     };
   };
-  return { tao };
+  return { tao, chuan, gan };
 });

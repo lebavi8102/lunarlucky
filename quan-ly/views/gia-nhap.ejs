@@ -1,0 +1,17 @@
+<%- include('_dau') %>
+<div class="trang mot gn" data-gia-nhap data-csrf="<%= csrfToken %>" data-tong="<%= tong %>">
+<div class="gn-dau"><h1><%= don ? `Giá nhập cho đơn ${don.customer_name}` : 'Điền giá nhập' %></h1><% if (don) { %><a class="nut xam" href="<%= G %>/don-hang/<%= don.id %>">Về đơn</a><% } %></div>
+<% if (rows.length) { %><div class="gn-tien"><p><b data-gn-roi><%= vnd(tong - rows.length) %></b> / <%= vnd(tong) %> món đã có giá</p><progress max="<%= tong %>" value="<%= tong - rows.length %>" aria-label="Số món đã có giá nhập"></progress></div>
+<% if (rows.length > 8) { %><div class="o-tim gn-tim"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><input type="search" data-gn-tim placeholder="Tìm món" aria-label="Tìm món" autocomplete="off"></div><% } %>
+<ul class="gn-ds"><% rows.forEach((h) => { %>
+<li class="gn-m" data-id="<%= h.id %>" data-ten="<%= h.ten %> <%= h.mau.join(' ') %>" data-ma="<%= h.ma %>"<% if (h.le) { %> data-le="<%= h.le %>"<% } %>>
+  <span class="gn-anh"><% if (h.anh) { %><img src="/media/<%= h.anh %>" alt="" loading="lazy" width="52" height="52"><% } else { %><svg class="ic" aria-hidden="true"><use href="#i-box"/></svg><% } %></span>
+  <label class="gn-ten" for="gn-<%= h.id %>"><b><%= h.ten %></b><% if (h.mau.length) { %><small>Màu: <%= h.mau.join(', ') %></small><% } %><small>Tồn: <%= vnd(h.ton) %><%= h.dv ? ` ${h.dv}` : '' %><%= h.le ? `, giá lẻ ${vnd(h.le)}` : '' %></small><% if (h.khach.length && !don) { %><small class="gn-can">Cần cho đơn <%= h.khach[0] %><%= h.khach.length > 1 ? ` và ${h.khach.length - 1} đơn nữa` : '' %></small><% } %></label>
+  <span class="gn-o"><input id="gn-<%= h.id %>" type="text" inputmode="numeric" data-tien-o enterkeyhint="next" autocomplete="off" maxlength="12" placeholder="Giá nhập" aria-describedby="gb-<%= h.id %>"><svg class="ic" aria-hidden="true"><use href="#i-xong"/></svg></span>
+  <% if (h.goiY) { %><button class="gn-goi" type="button" data-gia="<%= h.goiY.gia %>"><b><%= vnd(h.goiY.gia) %></b><span><%= h.goiY.chu %></span></button><% } %>
+  <p class="gn-bao" id="gb-<%= h.id %>" role="status"></p>
+</li><% }) %></ul>
+<p class="trong" data-gn-khong hidden>Không có món nào tên như vậy.</p><% } %>
+<div class="trong" data-gn-het <%= rows.length ? 'hidden' : '' %>><p><%= don ? 'Đơn này đã đủ giá nhập.' : 'Món nào cũng có giá nhập rồi.' %></p><% if (don) { %><a class="nut" href="<%= G %>/don-hang/<%= don.id %>">Xem lãi của đơn</a><% } %></div></div>
+<script src="<%= asset('/js/gia-nhap.js') %>" defer></script>
+<%- include('_cuoi') %>

@@ -37,6 +37,10 @@
     choQr = setTimeout(() => { const n = so(e.target.value); if (n > 0 && n <= Number(h.dataset.max)) h.src = `${h.dataset.qr}?tien=${n}`; }, 350);
   });
   document.addEventListener('change', (e) => { if (!e.target.matches('[data-chon-ai]')) return; const m = $('[data-moi]', e.target.form); m.hidden = e.target.value !== 'moi'; const i = $('input', m); i.required = !m.hidden; if (!m.hidden) i.focus(); });
+  // Hộp Giao xong: chọn ngày giao thật, thuế và lãi đổi theo ngày đó
+  const doiNgayGiao = (f) => { const x = JSON.parse(f.dataset.xong); const sau = x.sau && f.elements.ngay.value > x.het8; const m = $('[data-muc]', f); if (m) m.textContent = `Tính thuế theo ngày này: ${sau ? x.sau : 8}%`; const l = $('[data-lai]', f); if (l) { const n = sau ? x.lai.sau : x.lai.truoc; l.textContent = tien(Math.abs(n)); l.className = n < 0 ? 'do' : 'la'; l.previousElementSibling.textContent = `${n < 0 ? 'Lỗ' : 'Lãi'} đơn này`; } };
+  document.addEventListener('change', (e) => { const f = e.target.name === 'ngay' && e.target.closest('form[data-xong]'); if (f) doiNgayGiao(f); });
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-xong] [data-ngay]'); if (b) { b.form.elements.ngay.value = b.dataset.ngay; doiNgayGiao(b.form); } });
   document.addEventListener('change', (e) => { if (e.target.name !== 'vai') return; const o = $('[data-xem-von]', e.target.form); if (o) o.hidden = e.target.value === 'nvkho'; }); // nhân viên kho không có phần xem giá vốn
   document.querySelectorAll('form[data-mot-lan]').forEach((f) => f.addEventListener('submit', (e) => { if (e.defaultPrevented) return; const b = $('[type=submit]:not([hidden])', f); b.disabled = true; if (f.dataset.dang) b.textContent = f.dataset.dang; }));
   // Điện thoại: nút tìm, nút thao tác khác ở đầu trang; nút mắt ẩn số tiền
@@ -86,7 +90,7 @@
   document.addEventListener('submit', async (e) => {
     const f = e.target; if (!f.dataset.hoi) return; const b = e.submitter || $('[type=submit]', f);
     if (f.dataset.dongY) { delete f.dataset.dongY; setTimeout(() => { b.disabled = true; }); return; }
-    e.preventDefault(); f.closest('dialog.viec-phu[open]')?.close(); if (!await hoiLai(f.dataset.hoi, b.textContent.trim() || b.getAttribute('aria-label'))) return;
+    e.preventDefault(); f.closest('dialog.viec-phu[open]')?.close(); if (!await hoiLai(f.dataset.hoi, f.dataset.chuNut || b.textContent.trim() || b.getAttribute('aria-label'))) return;
     f.dataset.dongY = '1'; f.requestSubmit(b);
   });
   if (/^#p\d+$/.test(location.hash)) $(`[data-p="${location.hash.slice(2)}"]`)?.scrollIntoView({ block: 'center' }); // vừa sửa một dòng Sổ quỹ thì về đúng dòng đó
@@ -843,6 +847,17 @@
       } catch (_) { loi.textContent = 'Mất mạng, chưa lưu được. Kiểm tra mạng rồi bấm lại.'; loi.hidden = false; } finally { nut.forEach((b) => { b.disabled = false; }); }
     });
   }
+  // Ghi hàng ở tên chung vào từng màu: gõ tới đâu báo còn lại tới đó
+  const demMau = (f) => {
+    const co = Number(f.dataset.ghiMau); const os = [...f.querySelectorAll('.gm-m input')]; const n = (o) => Number(o.value.replace(/\D/g, '')); const con = co - os.reduce((t, o) => t + n(o), 0); const viet = (x) => new Intl.NumberFormat('en-US').format(x);
+    const p = $('[data-gm-con]', f); p.textContent = con < 0 ? `Quá ${viet(-con)} ${f.dataset.dv}` : con ? `Còn ${viet(con)} ${f.dataset.dv}` : 'Đủ rồi'; p.className = `gm-tong ${con < 0 ? 'do' : con ? '' : 'la'}`; $('[type=submit]', f).disabled = con < 0 || con === co;
+    os.forEach((o) => { o.parentElement.querySelector('[data-con-lai]').hidden = con <= 0 || !!n(o); }); return con;
+  };
+  document.addEventListener('input', (e) => { const f = e.target.closest?.('[data-ghi-mau]'); if (f) demMau(f); });
+  document.addEventListener('click', (e) => {
+    const nut = e.target.closest?.('[data-con-lai]'); if (nut) { const f = nut.closest('form'); const o = nut.parentElement.querySelector('input'); o.value = demMau(f); demMau(f); return; }
+    if (e.target.closest?.('[data-mo="ghi-mau"]')) { const f = document.querySelector('#ghi-mau [data-ghi-mau]'); if (f) demMau(f); }
+  });
   document.addEventListener('click', (e) => { const a = e.target.closest?.('a[data-hop-hang]'); if (!a || e.ctrlKey || e.metaKey || e.shiftKey || !mayTinh()) return; e.preventDefault(); moHopHang(a.href); });
   ganForm(document);
 

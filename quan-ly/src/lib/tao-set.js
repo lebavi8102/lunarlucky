@@ -117,4 +117,4 @@ async function trongGio(order, items) {
   }
   return ra;
 }
-module.exports = { conTuDo, monChon, tao, ban, thao, trongGio, cuaDon, TEN_TU };
+module.exports = { ghiGia, conTuDo, monChon, tao, ban, thao, trongGio, cuaDon, TEN_TU };

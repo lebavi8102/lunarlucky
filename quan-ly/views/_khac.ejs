@@ -1,6 +1,6 @@
 <%# Trang Khác trên điện thoại: xếp nhóm như app KiotViet, 2 cột, biểu tượng nhỏ cạnh chữ; mục nào chưa xếp nhóm thì dồn vào nhóm cuối %>
 <% const con = nhom.flatMap(([, ds]) => ds); const TEN = { '/hang-hoa': 'Hàng hóa', '/kiem-kho': 'Kiểm kho', '/hoi': 'Hỏi số liệu' };
-const NHOM = [['Giao dịch', ['/ban-hang', '/don-hang', '/don-hang?loc=chua-giao', '/tra-hang', '/so-quy', '/bao-gia', '/tao-set']], ['Hàng hóa', ['/hang-hoa', '/hang-hoa?loai=mon', '/nhap-hang', '/kiem-hang', '/kiem-kho', '/dong-hop', '/xuat-khac', '/han-dung', '/can-mua']], ['Đối tác', ['/khach-hang', '/nha-cung-cap']], ['Báo cáo và thuế', ['/bao-cao', '/hoa-don-vat']]]
+const NHOM = [['Giao dịch', ['/ban-hang', '/don-hang', '/don-hang?loc=chua-giao', '/tra-hang', '/so-quy', '/bao-gia', '/tao-set']], ['Hàng hóa', ['/hang-hoa', '/hang-hoa?loai=mon', '/gia-nhap', '/nhap-hang', '/kiem-hang', '/kiem-kho', '/dong-hop', '/xuat-khac', '/han-dung', '/can-mua']], ['Đối tác', ['/khach-hang', '/nha-cung-cap']], ['Báo cáo và thuế', ['/bao-cao', '/hoa-don-vat']]]
   .map(([t, us]) => [t, us.map((u) => { const i = con.findIndex(([x]) => x === u); return i < 0 ? null : con.splice(i, 1)[0]; }).filter(Boolean)]);
 NHOM.at(-1)[1].push(...con); const dong = (u, i, t) => { %><a href="<%= G + u %>"><svg class="ic" aria-hidden="true"><use href="#i-<%= i %>"/></svg><span><%= t %></span><svg class="ic toi" aria-hidden="true"><use href="#i-toi"/></svg></a><% }; %>
 <div class="khac"><h1 class="an-chu">Khác</h1>
