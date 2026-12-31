@@ -16,7 +16,7 @@ const DUONG = [
   ['POST', /^\/don-hang\/\d+\/(thu|hoan-tien)$/, 'thu'], ['POST', /^\/thu-tien\/\d+\/xoa$/, 'thu'], ['POST', /^\/khach-hang\/[^/]+\/thu-no$/, 'thu'],
   ['POST', /^\/don-hang\/\d+\/vat$/, 'von'], ['POST', /^\/don-hang\/\d+\/(trang-thai|xong|sua|dieu-chinh)$/, 'ban'], ['POST', /^\/khach-hang(\/[^/]+\/(sua|xoa))?$/, 'ban'],
   ['*', /^\/tra-hang\/tao$/, 'ban'], ['GET', /^\/tra-hang(\/\d+)?$/, 'don'], ['POST', /^\/tra-hang(\/\d+\/huy)?$/, 'ban'],
-  ['GET', /^\/nhap-hang\/PN[^/]*$/, 'phieu'],
+  ['GET', /^\/nhap-hang\/PN[^/]*$/, 'phieu'], ['POST', /^\/nhap-hang\/PN[^/]*\/doi-ncc$/, 'ncc'],
   ['*', /^\/kiem-hang(\/(ds|mon(\/\d+(\/(xoa-)?mau)?)?))?$/, 'dem'], ['*', /^\/hang-moi-ve(\/ds)?$/, 'dem'],
   ['GET', /^\/gia-nhap$/, 'kho'], ['POST', /^\/gia-nhap\/\d+$/, 'kho'], // còn phải xem được giá vốn, xét trong routes/gia-nhap.js
   ['*', /^\/(hang-hoa|nhap-hang|kiem-kho|xuat-khac|dong-hop)(\/|$)/, 'kho'], ['GET', /^\/(can-mua|han-dung)$/, 'kho'],

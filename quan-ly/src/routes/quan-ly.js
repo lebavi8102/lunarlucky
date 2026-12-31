@@ -352,7 +352,7 @@ router.get('/nhap-hang/:phieu', async (req, res, next) => {
   if (req.query.xuat) return gui(res, `Nhap-hang-${x.phieu}`, [c('Mã hàng', 'ma'), c('Tên hàng', 'ten', 38), c('Hạn sử dụng', 'han', 14, 'date'), S('Số lượng', 'sl'), von && T('Đơn giá', 'don'), von && T('Giảm giá', 'giam'), von && T('Giá nhập', 'gia'), von && T('Thành tiền', 'tt')], dong);
   if (req.query.in) return res.render('in-phieu', { ...phieuIn(x, von), tieuDe: 'PHIẾU NHẬP HÀNG', ve: `${G}/nhap-hang/${x.phieu}`, trong: 0, ky: ['Người giao', 'Người nhận'], cot: cotIn(von, [x]) });
   const [vat] = duoc(req.user, 'ncc') && !x.tam ? await hdVat.phieuNhap(db, x.phieu) : []; const tra = duoc(req.user, 'ncc') && x.nhap?.ncc_id && !x.tam ? (await db('expenses').where({ loai: 'nhap_hang', ncc_id: x.nhap.ncc_id }).where('note', 'like', `%${x.phieu}%`).orderBy('id')).map((e) => ({ ...e, ma: `PC${quy.so6(e.id)}` })) : [];
-  res.render('phieu-nhap', { title: `Phiếu nhập ${x.phieu}`, x, vat: vat || null, hd: hdVat, quaHd: false, coHang: true, tra, dien: duoc(req.user, 'kho') && hangVe.suaDuoc(x, von) ? (x.choGia ? 'Điền giá' : 'Ghi nhà cung cấp') : '' });
+  res.render('phieu-nhap', { title: `Phiếu nhập ${x.phieu}`, x, dsNcc: duoc(req.user, 'ncc') && x.nhap?.ncc_id && !x.tam && !x.nhap.da_huy ? await db('nha_cung_cap').whereNot({ id: x.nhap.ncc_id }).orderBy('ten').select('id', 'ten') : [], vat: vat || null, hd: hdVat, quaHd: false, coHang: true, tra, dien: duoc(req.user, 'kho') && hangVe.suaDuoc(x, von) ? (x.choGia ? 'Điền giá' : 'Ghi nhà cung cấp') : '' });
 });
 /* Điền giá cho hàng mới về: người nhận hàng đã ghi số lượng, hàng đã vào kho, ở đây chỉ thêm tiền */
 const dangCho = async (req) => { const [x] = await kho.dsPhieu('nhap', 1, req.params.phieu); return x && { x, duoc: hangVe.suaDuoc(x, duoc(req.user, 'von')), cho: { phieu: x.phieu, ban: hangVe.dau(x.dong), nguoi: x.created_by, luc: x.created_at }, san: x.dong.map((d) => ({ ...dongPhieu(d), cu: true })) }; };
@@ -368,6 +368,11 @@ router.post('/nhap-hang/:phieu/gia', async (req, res, next) => {
   // Người nhận hàng vừa sửa số: lấy số mới, giữ giá đang gõ
   const doi = m.cho.ban !== b.ban; const gia = new Map(dong.map((l) => [lo.khoa(l.id, l.han), l])); const cu = new Set(m.san.map((l) => lo.khoa(l.id, l.han)));
   return trangPhieu(req, res, 'nhap-hang', { cho: m.cho, loi: r.error, note: String(b.note || ''), nccId: tien.nccId, san: doi ? m.san.map((l) => { const g = gia.get(lo.khoa(l.id, l.han)); return { ...l, gia: g?.gia ?? l.gia, giam: g ? g.giam : l.giam }; }) : dong.map((l) => ({ ...l, cu: cu.has(lo.khoa(l.id, l.han)) })) });
+});
+router.post('/nhap-hang/:phieu/doi-ncc', async (req, res) => {
+  const { phieu } = req.params; const r = await require('../lib/doi-ncc').doiNcc(phieu, { cu: req.body.cu, moi: req.body.moi }, req.user.ten);
+  bao(req, r.error ? 'error' : 'success', r.error || `Đã đổi phiếu ${phieu} từ ${r.cu} sang ${r.moi}.${r.tra ? ` Đã chuyển theo ${money(r.tra)} tiền đã trả.` : ''}${r.chung ? ` Còn ${money(r.chung)} trả chung nhiều phiếu vẫn nằm ở ${r.cu}.` : ''}${r.boHd ? ` ${r.boHd} hóa đơn VAT của bên cũ đã gỡ khỏi phiếu.` : ''}`);
+  return res.redirect(`${G}/nhap-hang/${encodeURIComponent(phieu)}`);
 });
 router.post('/nhap-hang/:phieu/huy', async (req, res) => {
   if (nhapTam.doc(req.params.phieu)) { const n = await nhapTam.xoa(req.params.phieu); bao(req, n ? 'success' : 'error', n ? `Đã hủy phiếu tạm ${req.params.phieu}.` : 'Phiếu tạm này không còn.'); return res.redirect(veDs(req, '/nhap-hang')); }

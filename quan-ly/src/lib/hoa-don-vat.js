@@ -174,4 +174,4 @@ async function tinhHinh() {
 }
 const phu = (p) => (p.tt === 'cho' ? (p.cho > 0 ? `Đã chờ ${p.cho} ngày` : 'Mới nhập hôm nay') : p.tt === 'sai' ? (Math.abs(p.lech) > LECH ? `${p.lech > 0 ? 'Thiếu' : 'Thừa'} ${v(Math.abs(p.lech))}` : 'Sai thông tin công ty') : p.tt === 'roi' ? `Số ${p.hd.map((h) => h.so).join(', ')}` : 'Không cần theo dõi');
 
-module.exports = { COT, TT, LECH, phieuNhap, doan, soatLai, them, ghep, khongPhai, boHd, boThu, boHetThu, doiLay, nhapFile, hoanTac, tinhHinh, tin, thongTin, phu, vanDe, cungTen };
+module.exports = { lanLuot, soat, COT, TT, LECH, phieuNhap, doan, soatLai, them, ghep, khongPhai, boHd, boThu, boHetThu, doiLay, nhapFile, hoanTac, tinhHinh, tin, thongTin, phu, vanDe, cungTen };
