@@ -4,6 +4,8 @@ const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 const db = require('../db');
 const config = require('../config');
 const tk = require('../lib/tai-khoan');
+const nk = require('../lib/nhat-ky');
+const may = require('../lib/may');
 
 const router = express.Router();
 const gioiHan = rateLimit({ windowMs: 10 * 60000, limit: 10, keyGenerator: (req) => ipKeyGenerator((config.isProd && req.get('cf-connecting-ip')) || req.ip), skipSuccessfulRequests: true, standardHeaders: true, legacyHeaders: false, requestWasSuccessful: (req, res) => res.statusCode < 400,
@@ -20,8 +22,9 @@ router.get('/dang-nhap', async (req, res) => {
 });
 router.post('/dang-nhap', gioiHan, async (req, res) => {
   const u = await tk.kiemTra(req.body.dang_nhap, req.body.mat_khau);
+  if (!u) { const co = await tk.coTen(req.body.dang_nhap); if (co) nk.tu({ nguoi: co.ten, nhom: 'vao', viec: `Gõ sai mật khẩu trên ${may.ten(req.get('user-agent'))}` }); }
   if (!u) return res.status(401).render('dang-nhap', { title: 'Đăng nhập', loi: 'Tên đăng nhập hoặc mật khẩu chưa đúng.', dangNhap: String(req.body.dang_nhap || '').slice(0, 60), den: den(req.body.den) });
-  await vao(req, u);
+  await vao(req, u); nk.tu({ nguoi: u.ten, nhom: 'vao', viec: `Đăng nhập trên ${may.ten(req.get('user-agent'))}` });
   res.redirect(den(req.body.den));
 });
 

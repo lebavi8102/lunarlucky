@@ -9,6 +9,7 @@ const config = require('./config');
 const db = require('./db');
 const KnexStore = require('./lib/session-store');
 const fmt = require('./lib/format');
+const may = require('./lib/may');
 const { duoc, gac } = require('./lib/quyen');
 const { csrfProtection } = require('./lib/csrf');
 const { ORDER_STATUS, PAYMENT_STATUS } = require('./lib/orders');
@@ -52,7 +53,7 @@ app.use(session({
 
 app.use(async (req, res, next) => {
   const u = req.session.uid ? await db('users').where({ id: req.session.uid }).first() : null;
-  req.user = u && u.phien === req.session.phien ? u : null;
+  req.user = u && u.phien === req.session.phien ? u : null; if (req.user) may.cham(req);
   const ban = req.user && req.method === 'GET' ? `${MA}-${fmt.todayVN()}-${req.user.id}-${db.nho.ban()}` : ''; // đổi số liệu, sang ngày mới, đổi bản phần mềm thì khác
   if (req.path === '/ban') return res.set('Cache-Control', 'no-store').status(ban ? 200 : 401).json({ ban });
   const san = !!req.get('x-san'); const flash = san ? null : req.session.flash || null; // tải sẵn thì không lấy mất câu báo của trang thật
@@ -75,6 +76,7 @@ app.use(async (req, res, next) => {
 app.use(csrfProtection);
 app.use(require('./routes/dang-nhap'));
 app.use(gac); // từ đây trở xuống: đã đăng nhập và đúng quyền
+app.use(require('./lib/nhat-ky').theoDoi); // ghi lại ai làm gì, cho mọi đường ghi ở dưới
 app.use(require('./routes/cai-dat'));
 app.use(require('./routes/thong-bao'));
 app.use(require('./routes/hoi'));

@@ -113,7 +113,12 @@ function normalizePhone(p) {
   return String(p || '').replace(/[^\d+]/g, '');
 }
 
-module.exports = { maSo, maTam, tenNgay, ngayGio,
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+/** Chấm màu cạnh tên màu của hàng: "Xanh biển" → mã màu; tên lạ thì không có chấm. */
+const CHAM_MAU = [['xanh lá', '#2f8f4e'], ['xanh rêu', '#5d6b34'], ['xanh biển', '#1f6fc4'], ['xanh ngọc', '#1ba39c'], ['xanh', '#2453b8'], ['đỏ', '#c8202f'], ['gold', '#c9a04e'], ['vàng', '#eab82e'], ['trắng', '#ffffff'], ['kem', '#f3e6cb'], ['be', '#dcc7a1'], ['nâu', '#7a4a28'], ['cam', '#ee7a1c'], ['hồng', '#ec7fa5'], ['tím', '#7b4bb0'], ['đen', '#1d1d22'], ['bạc', '#b9bec8'], ['xám', '#8a909c']];
+const maMau = (t) => { const s = String(t || '').normalize('NFC').toLowerCase(); return (CHAM_MAU.find(([k]) => s === k || s.startsWith(`${k} `)) || [])[1] || ''; };
+
+module.exports = { esc, maMau, maSo, maTam, tenNgay, ngayGio,
   SLOTS, slotLabel, deliveryWhen, SOURCES, sourceLabel,
   money, toDate, date, dateTime, longDate, ymd, nhanLo, todayVN, slugify, lines, parseJson, truncate,
   normalizePhone,

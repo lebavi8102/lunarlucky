@@ -168,9 +168,9 @@ module.exports = ({ sl, money, chu, nguyen, theoTen, bang }) => {
     phieu_chi: ['quy', 'Vào Sổ quỹ, bấm + Phiếu chi rồi ghi số tiền và loại chi.', '/so-quy?mo=phieu-chi', 'Lập phiếu chi'],
     phieu_thu: ['quy', 'Vào Sổ quỹ, bấm + Phiếu thu. Tiền khách trả đơn thì bấm Thu tiền trong đơn, không lập ở đây.', '/so-quy?mo=phieu-thu', 'Lập phiếu thu'],
     xem_lai: ['von', 'Lãi từng đơn nằm ngay trong đơn. Lãi cả tháng xem ở Báo cáo.', '/bao-cao', 'Mở Báo cáo'],
-    nhan_vien: ['chu', 'Vào Cài đặt, phần Tài khoản đăng nhập, thêm người và chọn việc họ được làm.', '/cai-dat', 'Mở Cài đặt'],
-    doi_mat_khau: ['moi', 'Vào Cài đặt, phần đổi mật khẩu của bạn.', '/cai-dat', 'Mở Cài đặt'],
-    sao_luu: ['chu', 'Vào Cài đặt, phần Sao lưu rồi tải về máy.', '/cai-dat', 'Mở Cài đặt'],
+    nhan_vien: ['chu', 'Vào Cài đặt, mục Người dùng, thêm người và chọn việc họ được làm.', '/cai-dat/nguoi-dung', 'Mở Cài đặt'],
+    doi_mat_khau: ['moi', 'Vào Cài đặt, mục Người dùng, bấm Đổi mật khẩu.', '/cai-dat', 'Mở Cài đặt'],
+    sao_luu: ['chu', 'Vào Cài đặt, mục Sao lưu rồi tải về máy.', '/cai-dat/sao-luu', 'Mở Cài đặt'],
   };
   function cachLam(a, u) {
     const c = Object.hasOwn(CACH, String(a.viec)) ? CACH[a.viec] : null; if (!c) return { cau: 'Em chưa biết chỉ việc này. Vào mục Khác để xem đủ các phần.', link: ['/khac', 'Mở mục Khác'], nut: true };

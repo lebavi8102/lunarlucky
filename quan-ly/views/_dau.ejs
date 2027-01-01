@@ -1,8 +1,9 @@
 <!doctype html>
-<html lang="vi"<% if (locals.ban) { %> data-so-ban="<%= ban %>"<% } %><% if (locals.theoBan) { %> data-theo-ban="<%= theoBan %>"<% if (coSo) { %> data-co-so<% } %><% } %>>
+<html lang="vi" class="sang"<% if (locals.ban) { %> data-so-ban="<%= ban %>"<% } %><% if (locals.theoBan) { %> data-theo-ban="<%= theoBan %>"<% if (coSo) { %> data-co-so<% } %><% } %>>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" media="(min-width: 901px)" content="#0b1c45">
   <meta name="theme-color" content="#ffffff">
   <script src="<%= asset('/js/nen.js') %>"></script>
   <script src="<%= asset('/js/tim.js') %>" defer></script>
@@ -18,6 +19,7 @@
   <link rel="stylesheet" href="<%= asset('/css/dien-thoai.css') %>">
   <link rel="stylesheet" href="<%= asset('/css/may-tinh.css') %>" media="(min-width: 901px)">
   <link rel="stylesheet" href="<%= asset('/css/kiot-dt.css') %>" media="(max-width: 900px)">
+  <link rel="stylesheet" href="<%= asset('/css/sang.css') %>">
 </head>
 <body class="<%= typeof bodyClass === 'undefined' ? '' : bodyClass %>">
 <%- include('_bieu-tuong') %>

@@ -59,8 +59,9 @@ async function capNhatVon(trx, orderId, productId) {
 async function lamMoiVon(ids = null, don = null) {
   if (ids && !ids.length) return 0; let nha = null;
   if (ids) { const goc = (await db('products').whereIn('id', ids).select('id', 'cha_id')).map((p) => p.cha_id || p.id); nha = new Set(await db('products').whereIn('id', goc).orWhereIn('cha_id', goc).pluck('id')); }
-  const dong = await db('order_items as i').join('orders as o', 'o.id', 'i.order_id').whereNotNull('i.product_id').whereNot('o.status', 'cancelled').modify((q) => don && q.where('o.id', don))
-    .where((w) => { w.whereNull('i.unit_cost'); if (ids) w.orWhereIn('o.status', CHUA_DI); }).orderBy('i.id').select('i.order_id', 'i.product_id', 'i.unit_cost');
+  const tat = await db('order_items as i').join('orders as o', 'o.id', 'i.order_id').whereNotNull('i.product_id').whereNot('o.status', 'cancelled').modify((q) => don && q.where('o.id', don))
+    .where((w) => { w.whereNull('i.unit_cost'); if (ids) w.orWhereIn('o.status', CHUA_DI); }).orderBy('i.id').select('i.order_id', 'i.product_id', 'i.unit_cost', 'o.status', 'o.completed_at', 'o.delivery_date', 'o.created_at');
+  const ks = require('./khoa-so'); const den = await ks.den(); const dong = tat.filter((i) => !(den && i.status === 'completed' && ks.ngayXong(i) <= den)); // tháng đã khóa thì giữ nguyên
   if (!dong.length) return 0; const [ct, rieng, gia] = await Promise.all([congThuc([...new Set(dong.map((i) => i.product_id))]), db('cong_thuc_don').whereIn('order_id', [...new Set(dong.map((i) => i.order_id))]), lo.gia()]);
   const cua = new Map(rieng.map((r) => [`${r.order_id}:${r.product_id}`, { ds: JSON.parse(r.ds), cong: r.cong_dong }])); const lam = new Map();
   for (const i of dong) { const k = `${i.order_id}:${i.product_id}`; const c = cua.get(k) || ct.get(i.product_id); if (c && (!nha || c.ds.some((m) => nha.has(m.id))) && (i.unit_cost != null || tamTinh(c, gia) != null)) lam.set(k, i); }
@@ -177,6 +178,7 @@ async function ghiDong(trx, { productId, orderId = null, sl, hanTu, note, by, tr
   // Khóa đơn rồi khóa hàng theo thứ tự mã, xong mới đọc tồn
   const o = orderId ? await khoaDong(trx('orders').where({ id: orderId })).first() : null;
   if (orderId && (!o || o.status === 'cancelled')) throw loiND('Đơn không còn hoặc đã hủy.');
+  const khoa = await require('./khoa-so').chanDon(trx, o); if (khoa) throw loiND(khoa);
   if (db.isMysql) await trx('products').whereIn('id', [productId, ...truoc.ds.map((m) => m.id)]).orderBy('id').forUpdate().select('id');
   const hop = await trx('products').where({ id: productId, loai: 'hop' }).first(); if (!hop) throw loiND('Không tìm thấy mẫu hộp.');
   const ct = await congThucDon(orderId, productId, trx); if (JSON.stringify(ct) !== JSON.stringify(truoc)) throw loiND('Công thức vừa được sửa, xem lại rồi đóng.');
@@ -205,7 +207,7 @@ async function huy(phieu, by) {
   const p = await db('phieu_dong').where({ phieu }).first(); if (!p) return { error: 'Không tìm thấy phiếu đóng hộp.' };
   const ids = await db('kho_so').where({ phieu }).distinct('product_id').pluck('product_id');
   return bat(async (trx) => {
-    if (p.order_id) await khoaDong(trx('orders').where({ id: p.order_id })).first('id');
+    if (p.order_id) { const khoa = await require('./khoa-so').chanDon(trx, await khoaDong(trx('orders').where({ id: p.order_id })).first()); if (khoa) throw loiND(khoa); }
     if (db.isMysql) await trx('products').whereIn('id', ids).orderBy('id').forUpdate().select('id');
     if (!(await trx('phieu_dong').where({ phieu, da_huy: false }).update({ da_huy: true }))) throw loiND('Phiếu này đã hủy rồi.');
     const ton = Number((await trx('kho_so').where({ product_id: p.product_id }).sum({ n: 'delta' }).first()).n) || 0;

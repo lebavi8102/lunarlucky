@@ -1,5 +1,6 @@
 /**
  * Đọc hộp thư Gmail nhận hóa đơn qua IMAP. Chỉ ĐỌC: mở hộp thư bằng EXAMINE, lấy thư bằng BODY.PEEK nên thư vẫn là chưa đọc, không xóa hay sửa gì.
+ * Chỉ tu-sao-luu.js ghi thêm thư (APPEND) vào nhãn riêng của nó, khi chủ đã bật tự sao lưu.
  * Mật khẩu ứng dụng nằm ở settings mat_gmail: không hiện lên trang, không có trong file sao lưu.
  */
 const crypto = require('crypto'); const net = require('net'); const tls = require('tls');
@@ -26,9 +27,10 @@ async function moImap() {
   const dong = async () => { for (;;) { const b = kho.length === 1 ? kho[0] : Buffer.concat(kho); kho = [b]; const i = b.indexOf('\r\n'); if (i >= 0) return (await lay(i + 2)).subarray(0, i).toString('latin1'); if (b.length > 1e6) throw loi('mang'); if (hong) throw hong; await cho(); } };
   const phan = async () => { let chu = ''; const tho = []; for (;;) { const d = await dong(); chu += d; const m = /\{(\d+)\}$/.exec(d); if (!m) return { chu, tho }; if (Number(m[1]) > THU_LON) throw loi('mang'); tho.push(await lay(Number(m[1]))); } };
   let so = 0;
-  const lenh = async (l) => {
-    const ma = `A${++so}`; s.write(`${ma} ${l}\r\n`); const ra = [];
-    for (;;) { const p = await phan(); if (p.chu.startsWith(`${ma} `)) { if (!/^\S+ OK/i.test(p.chu)) throw Object.assign(new Error('Gmail từ chối lệnh.'), { ma: 'no', tra: p.chu.slice(0, 300) }); return ra; } ra.push(p); if (ra.length > 20000) throw loi('mang'); }
+  /** kem: dữ liệu thô gửi kèm lệnh, chờ máy chủ báo sẵn sàng mới gửi. */
+  const lenh = async (l, kem) => {
+    const ma = `A${++so}`; s.write(`${ma} ${l}${kem ? ` {${kem.length}}` : ''}\r\n`); const ra = [];
+    for (;;) { const p = await phan(); if (kem && p.chu.startsWith('+')) { s.write(kem); s.write('\r\n'); kem = null; continue; } if (p.chu.startsWith(`${ma} `)) { if (!/^\S+ OK/i.test(p.chu)) throw Object.assign(new Error('Gmail từ chối lệnh.'), { ma: 'no', tra: p.chu.slice(0, 300) }); return ra; } ra.push(p); if (ra.length > 20000) throw loi('mang'); }
   };
   try { if (!/^\* OK/i.test((await phan()).chu)) throw loi('mang'); } catch (e) { s.destroy(); throw e; }
   return { lenh, dong: async () => { try { await lenh('LOGOUT'); } catch { /* đằng nào cũng đóng */ } s.destroy(); } };
@@ -38,6 +40,9 @@ async function vao(email, mk) {
   const k = await moImap();
   try { await k.lenh(`LOGIN ${boc(email)} ${boc(mk)}`); return k; } catch (e) { await k.dong(); throw e.ma === 'no' ? loi(/UNAVAILABLE|INUSE|LIMIT|too many/i.test(e.tra) ? 'mang' : 'dn') : e; }
 }
+
+/** Vào hộp thư đang nối bằng mật khẩu đã lưu, cho việc tự sao lưu. null = chưa nối. */
+async function vaoHop() { const email = (await settings.all()).vat_gmail; const mk = await settings.mat(KHOA); return email && mk ? vao(email, mk) : null; }
 
 const khongDau = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
 /** Các số có trong thư (bỏ dấu chấm, phẩy, số 0 đầu) để biết thư nói về hóa đơn nào. */
@@ -110,4 +115,4 @@ function batDau() {
   const chay = async () => { try { if ((await settings.all()).vat_dung !== '1' && await daNoi()) await doc(); } catch (e) { console.error('[gmail]', e.message); } };
   setTimeout(chay, 8000).unref(); setInterval(chay, CHU_KY).unref();
 }
-module.exports = { doc, noi, ngat, daNoi, batDau, xuLy };
+module.exports = { doc, noi, ngat, daNoi, vaoHop, batDau, xuLy };

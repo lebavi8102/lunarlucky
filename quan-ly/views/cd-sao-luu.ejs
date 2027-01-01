@@ -1,0 +1,11 @@
+<%- include('_dau') %>
+<% const csrf = `<input type="hidden" name="_csrf" value="${csrfToken}">`; %>
+<%- include('_cd-dau') %>
+<section class="the" id="sao-luu"><h2>Sao lưu <span class="nhan <%= sl ? 'completed' : 'cancelled' %>"><%= sl ? 'Tự chạy mỗi đêm' : 'Chưa tự chạy' %></span></h2>
+<% if (s.sl_loi) { %><div class="flash error" role="alert"><%= s.sl_loi %></div><% } %>
+<% if (sl) { %><p>Mỗi đêm gửi một bản vào <b><%= s.vat_gmail %></b>, nhãn <b><%= HOP_SL %></b>.<br>Lần gần nhất: <%= Number(s.sl_lan_cuoi) ? fmt.dateTime(Number(s.sl_lan_cuoi)) : 'chưa có' %>.</p><div class="hang-nut"><form action="<%= G %>/cai-dat/sao-luu-ngay" method="post" data-mot-lan><%- csrf %><button class="nut" type="submit">Sao lưu ngay</button></form><form action="<%= G %>/cai-dat/tu-sao-luu" method="post" data-hoi="Tắt tự sao lưu? Số liệu sẽ chỉ nằm trên web."><%- csrf %><button class="nut xam" type="submit">Tắt</button></form></div>
+<% } else if (noiGmail) { %><p>Số liệu đang chỉ nằm trên web. Bật lên thì mỗi đêm có một bản gửi vào <b><%= s.vat_gmail %></b>. Ai mở được Gmail này là xem được hết đơn, lãi, công nợ.</p><form action="<%= G %>/cai-dat/tu-sao-luu" method="post" data-mot-lan><%- csrf %><input type="hidden" name="bat" value="1"><button class="nut" type="submit">Bật tự sao lưu</button></form>
+<% } else { %><p>Số liệu đang chỉ nằm trên web. Nối <a href="<%= G %>/cai-dat/ket-noi#gmail-vat">Gmail nhận hóa đơn</a> trước thì mới bật tự sao lưu được.</p><% } %>
+<p style="margin-top:20px">Tải về máy đang dùng. Bản sao có cả tài khoản, đừng gửi cho người ngoài.</p><div class="hang-nut"><a class="nut xam" href="<%= G %>/cai-dat/ban-sao">Tải bản sao</a><a class="nut xam" href="<%= G %>/cai-dat/sao-luu.xlsx">Tải Excel</a><% if (trong) { %><button class="nut" type="button" data-nap-ban-sao>Nạp bản sao</button><input type="file" accept=".qlsao" multiple hidden data-file-ban-sao><% } %></div><% if (trong) { %><input type="hidden" name="_csrf" value="<%= csrfToken %>"><p class="mo" style="margin-top:8px" data-kq-ban-sao role="status">Chỉ nạp được khi chưa có đơn, kho, thu chi. Bản sao lấy từ Gmail thì chọn file số liệu mới nhất cùng tất cả file ảnh.</p><% } %></section>
+</div></div>
+<%- include('_cuoi') %>

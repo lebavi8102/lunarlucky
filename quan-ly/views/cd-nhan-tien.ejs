@@ -1,0 +1,10 @@
+<%- include('_dau') %>
+<% const csrf = `<input type="hidden" name="_csrf" value="${csrfToken}">`; %>
+<%- include('_cd-dau') %>
+<section class="the" id="ck"><h2>Tài khoản nhận tiền <span class="nhan <%= ck ? 'completed' : 'cancelled' %>"><%= ck ? 'Đang dùng' : 'Chưa có' %></span></h2>
+<% if (ck) { %><div class="qr"><img src="<%= G %>/cai-dat/qr" alt="Mã QR thử" width="176" height="176"><div><b><%= ck.nganHang %><br><%= ck.so %></b><p><%= ck.ten %></p><p>Quét thử bằng app ngân hàng, hiện đúng tên này là được.</p></div></div>
+<div class="hang-nut"><button class="nut xam" type="button" data-mo="sua-ck">Đổi tài khoản</button><form action="<%= G %>/cai-dat/ck" method="post" data-hoi="Bỏ tài khoản nhận tiền? Hóa đơn sẽ không còn mã QR."><%- csrf %><input type="hidden" name="xoa" value="1"><button class="nut nguy" type="submit">Bỏ</button></form></div>
+<% } else { %><p>Ghi tài khoản một lần, hóa đơn và lúc thu tiền sẽ có mã QR đúng số tiền để khách quét.</p><button class="nut" type="button" data-mo="sua-ck">Thêm tài khoản</button><% } %></section>
+</div></div>
+<dialog id="sua-ck" class="hop"><form action="<%= G %>/cai-dat/ck" method="post" data-mot-lan><%- csrf %><h2>Tài khoản nhận tiền</h2><label class="ca">Ngân hàng<select name="bin" required><option value="">Chọn ngân hàng</option><% NGAN_HANG.forEach(([bin, ten]) => { %><option value="<%= bin %>" <%= ck?.bin === bin ? 'selected' : '' %>><%= ten %></option><% }) %></select></label><label class="ca">Số tài khoản<input name="so" inputmode="numeric" maxlength="30" autocomplete="off" value="<%= ck?.so || '' %>" required></label><label class="ca">Tên chủ tài khoản<input name="ten" maxlength="80" autocomplete="off" autocapitalize="characters" value="<%= ck?.ten || '' %>" required></label><div class="nut-duoi"><button class="nut xam" type="button" data-dong-hop>Bỏ qua</button><button class="nut" type="submit">Lưu</button></div></form></dialog>
+<%- include('_cuoi') %>

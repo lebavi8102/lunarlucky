@@ -2,6 +2,7 @@
 const express = require('express');
 const db = require('../db');
 const kho = require('../lib/kho');
+const baoCaoThang = require('../lib/bao-cao-thang');
 const tt = require('../lib/thu-tien');
 const ncc = require('../lib/ncc');
 const khach = require('../lib/khach');
@@ -115,7 +116,7 @@ router.post('/hang-hoa/nhieu', async (req, res) => {
   if (viec === 'nhom') { const n = await hang.doiNhieu(ids, { nhom: req.body.nhom }); bao(req, 'success', `Đã chuyển ${n} hàng sang nhóm ${String(req.body.nhom || '').trim() || 'trống'}.`); }
   else if (viec === 'ngung' || viec === 'ban') { const n = await hang.doiNhieu(ids, { is_active: viec === 'ban' }); bao(req, 'success', viec === 'ban' ? `Đã cho bán lại ${n} hàng.` : `Đã ngừng kinh doanh ${n} hàng. Xem lại ở ô lọc Trạng thái hàng hóa.`); }
   else if (viec === 'xoa') {
-    const r = await hang.xoa(ids); const giu = r.giu.length ? `${keTen(r.giu)} đã có giao dịch hoặc đang dùng trong giỏ nên không xóa được. Không bán nữa thì bấm Ngừng kinh doanh.` : '';
+    const r = await hang.xoa(ids, req.user.ten); const giu = r.giu.length ? `${keTen(r.giu)} đã có giao dịch hoặc đang dùng trong giỏ nên không xóa được. Không bán nữa thì bấm Ngừng kinh doanh.` : '';
     bao(req, r.xoa.length ? 'success' : 'error', [r.xoa.length ? `Đã xóa ${keTen(r.xoa)}.` : '', giu].filter(Boolean).join(' ') || 'Không tìm thấy hàng này.'); if (r.xoa.length && /^\/hang-hoa\/\d/.test(ve)) ve = '/hang-hoa';
   }
   res.redirect(G + ve);
@@ -408,7 +409,7 @@ router.post('/nha-cung-cap/:id/tra', async (req, res) => {
   res.redirect(`${G}/nha-cung-cap/${Number(req.params.id)}`);
 });
 router.post('/nha-cung-cap/:id/xoa', async (req, res) => {
-  const r = await ncc.xoa(Number(req.params.id));
+  const r = await ncc.xoa(Number(req.params.id), req.user.ten);
   bao(req, r.error ? 'error' : 'success', r.error || `Đã xóa nhà cung cấp ${r.ten}.`);
   res.redirect(`${G}/nha-cung-cap`);
 });
@@ -484,8 +485,7 @@ router.post('/so-quy/nhap-da-dem', async (req, res) => {
 });
 router.post('/so-quy/so-du', async (req, res) => {
   const cash = so(req.body.cash); const bank = so(req.body.bank); const ngay = req.body.ngay;
-  const loi = !Number.isInteger(cash) || !Number.isInteger(bank) ? 'Số dư không hợp lệ.' : !laNgay(ngay) || ngay > todayVN() ? 'Chọn ngày hợp lệ, không ở tương lai.' : '';
-  if (!loi) await require('../lib/settings').save({ quy_tu_ngay: ngay, quy_dau_tien_mat: cash, quy_dau_ngan_hang: bank });
+  const loi = !Number.isInteger(cash) || !Number.isInteger(bank) ? 'Số dư không hợp lệ.' : !laNgay(ngay) || ngay > todayVN() ? 'Chọn ngày hợp lệ, không ở tương lai.' : (await quy.datSoDu({ ngay, cash, bank })).error || '';
   bao(req, loi ? 'error' : 'success', loi || 'Đã lưu số dư ban đầu.');
   res.redirect(`${G}/so-quy`);
 });
@@ -512,7 +512,7 @@ router.get('/so-quy/:id', async (req, res, next) => {
   const x = Number(req.params.id) ? await db('expenses').where({ id: Number(req.params.id) }).first() : null;
   if (!x) return next();
   const { loai } = x; const vao = !!quy.THU[loai]; const ma = `${vao ? 'PT' : 'PC'}${quy.so6(x.id)}`; const dem = await quy.daDem();
-  res.render('phieu-thu-chi', { ...(quy.suaDuoc(x) ? { sua: true, homNay: todayVN(), nhomThu: NHOM_THU, nhomChi: NHOM_CHI, tenNguoi: await tenNguoi() } : { sua: false }), nguoiChi: quy.nguoiChi(x), title: `Phiếu ${ma}`, khoa: !!x.web_id && await botChi.daNoi(), taiKhoan: quy.tenQuy({ quy: x.method, ngoai: quy.ngoai(x, dem) }), daDem: dem.has(Number(x.web_id)), x, vao, ma, ten: ['chi_phi', 'nop_thue'].includes(loai) || x.web_id ? x.category : quy.THU[loai] || quy.CHI[loai] || x.category });
+  res.render('phieu-thu-chi', { ...(quy.suaDuoc(x) ? { sua: true, homNay: todayVN(), nhomThu: NHOM_THU, nhomChi: NHOM_CHI, tenNguoi: await tenNguoi() } : { sua: false }), nguoiChi: quy.nguoiChi(x), title: `Phiếu ${ma}`, daKhoa: x.spent_on <= await require('../lib/khoa-so').den(), khoa: !!x.web_id && await botChi.daNoi(), taiKhoan: quy.tenQuy({ quy: x.method, ngoai: quy.ngoai(x, dem) }), daDem: dem.has(Number(x.web_id)), x, vao, ma, ten: ['chi_phi', 'nop_thue'].includes(loai) || x.web_id ? x.category : quy.THU[loai] || quy.CHI[loai] || x.category });
 });
 router.post('/so-quy/:id/sua', async (req, res) => {
   const id = Number(req.params.id) || 0; const r = await quy.sua(id, oPhieu(req.body), req.user.ten);
@@ -522,9 +522,9 @@ router.post('/so-quy/:id/sua', async (req, res) => {
 router.post('/so-quy/:id/xoa', async (req, res) => {
   const x = await db('expenses').where({ id: Number(req.params.id) || 0 }).first('id', 'web_id');
   if (x?.web_id && await botChi.daNoi()) { bao(req, 'error', 'Khoản này do bot ghi, xóa ở đây thì lần sau bot lại gửi về. Xóa ở trang quản trị web, mục Sổ thu chi.'); return res.redirect(`${G}/so-quy/${x.id}`); }
-  const n = x ? await db('expenses').where({ id: x.id }).del() : 0;
-  bao(req, n ? 'success' : 'error', n ? 'Đã xóa phiếu.' : 'Không tìm thấy phiếu.');
-  res.redirect(`${G}/so-quy`);
+  const r = x ? await quy.xoa(x.id, req.user.ten) : { error: 'Không tìm thấy phiếu.' };
+  bao(req, r.error ? 'error' : 'success', r.error || `Đã xóa phiếu ${r.ma}.`);
+  res.redirect(`${G}/so-quy${r.error && x ? `/${x.id}` : ''}`);
 });
 
 router.get('/don-hang', async (req, res) => {
@@ -632,7 +632,7 @@ router.post('/khach-hang/:key/sua', async (req, res, next) => {
   bao(req, 'success', `Đã lưu khách hàng ${r.ten}.`); res.redirect(`${G}/khach-hang/${r.key}`);
 });
 router.post('/khach-hang/:key/xoa', async (req, res) => {
-  const r = await khach.xoa(req.params.key);
+  const r = await khach.xoa(req.params.key, req.user.ten);
   bao(req, r.error ? 'error' : 'success', r.error || `Đã xóa khách hàng ${r.ten}.`);
   res.redirect(`${G}/khach-hang${r.error ? `/${encodeURIComponent(req.params.key)}` : ''}`);
 });
@@ -642,6 +642,11 @@ router.post('/khach-hang/:key/thu-no', async (req, res) => {
   res.redirect(`${G}/khach-hang/${encodeURIComponent(req.params.key)}`);
 });
 
+/** Báo cáo một tháng để in hoặc lưu PDF. */
+router.get('/bao-cao/thang/:t', async (req, res) => {
+  const { t } = req.params; if (!baoCaoThang.laThang(t) || t > todayVN().slice(0, 7)) return res.status(404).render('loi', { title: 'Không có tháng này', chu: 'Chọn một tháng đã qua hoặc tháng này.' });
+  res.render('in-thang', { bc: await baoCaoThang.mot(t), ct: require('../lib/cong-ty').CONG_TY });
+});
 router.get('/bao-cao', async (req, res) => {
   let ky = ['hom-nay', '7-ngay', '30-ngay', 'thang-nay', 'thang-truoc', 'nam-nay'].includes(req.query.ky) ? req.query.ky : 'thang-nay';
   let r = chonKy(ky);
@@ -653,7 +658,7 @@ router.get('/bao-cao', async (req, res) => {
     return gui(res, `Lai-lo-${r.from}-den-${r.to}`, [c('Mã đơn', 'code', 14), c('Khách', 'customer_name', 34), c('Trạng thái', 'tt', 16), c('Ngày giao', 'delivery_date', 12, 'date'), c('Giao xong', 'xong', 17, 'datetime'), S('Số hộp', 'qty'), ...LAI, T('Còn nợ', 'no')],
       [...nhom('CỘNG ĐƠN ĐÃ GIAO', bc.rows, bc.tong), ...(bc.thieuVon ? [{ customer_name: `(${bc.thieuVon} đơn thiếu giá nhập nên lãi đang cao hơn thực tế)` }] : []), ...(tongChi ? [{ customer_name: 'Chi phí trong kỳ', xLai: -tongChi }] : []), ...(bo ? [{ customer_name: 'Món lẻ xuất bỏ', xLai: -bo }] : []), { customer_name: 'LỢI NHUẬN CÒN LẠI', xLai: bc.tong.lai - tongChi - bo }, ...nhom('CỘNG ĐƠN CHƯA GIAO (chưa tính vào trên)', cho, tt.congLai(cho))]);
   }
-  res.render('bao-cao', { title: 'Báo cáo', ky, ...r, bc, cho, tongCho: tt.congLai(cho), chi: tongChi, bo });
+  res.render('bao-cao', { title: 'Báo cáo', khoaSo: r.to <= await require('../lib/khoa-so').den(), ky, ...r, bc, cho, tongCho: tt.congLai(cho), chi: tongChi, bo });
 });
 
 /* ---------- Màn bán hàng ---------- */

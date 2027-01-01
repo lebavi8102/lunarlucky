@@ -59,12 +59,14 @@ async function dangDung(q, ids) {
   return co;
 }
 /** Xóa hẳn những mã chưa dùng vào đâu. → { xoa: [tên], giu: [tên] } */
-const xoa = (ids) => db.transaction(async (trx) => {
-  const rows = await trx('products').whereIn('id', await caNha(trx, ids)).select('id', 'name', 'cha_id', 'image_id'); const co = await dangDung(trx, rows.map((r) => r.id)); const chon = new Set(ids);
+const xoa = (ids, by) => db.transaction(async (trx) => {
+  const rows = await trx('products').whereIn('id', await caNha(trx, ids)).select('*'); const co = await dangDung(trx, rows.map((r) => r.id)); const chon = new Set(ids);
   for (const r of rows) if (co.has(r.id) && r.cha_id) co.add(r.cha_id); // một màu đã dùng thì giữ cả tên chung
   const giu = rows.filter((r) => co.has(r.id) || co.has(r.cha_id)); const bo = rows.filter((r) => !giu.includes(r)).sort((a, b) => (b.cha_id ? 1 : 0) - (a.cha_id ? 1 : 0));
+  // Giữ bản chép để lấy lại: mỗi tên chung cùng các màu là một dòng. Ảnh để lại trong kho ảnh tới khi hết hạn lấy lại (lib/nhat-ky.js don)
+  const ct = []; for (const p of chia(bo.map((r) => r.id))) ct.push(...await trx('cong_thuc').whereIn('product_id', p));
+  const trongBo = new Set(bo.map((r) => r.id)); for (const r of bo.filter((x) => !x.cha_id || !trongBo.has(x.cha_id))) { const nha = bo.filter((x) => x.id === r.id || x.cha_id === r.id); await require('./nhat-ky').xoa(trx, { loai: 'products', ten: r.name, viec: `Xóa hàng hóa${nha.length > 1 ? ` cùng ${nha.length - 1} màu` : ''}`, cu: { products: nha, cong_thuc: ct.filter((c) => nha.some((x) => x.id === c.product_id)) }, by }); }
   for (const p of chia(bo.map((r) => r.id))) { await trx('cong_thuc').whereIn('product_id', p).del(); await trx('products').whereIn('id', p).whereNotNull('cha_id').del(); await trx('products').whereIn('id', p).del(); }
-  for (const p of chia(bo.map((r) => r.image_id).filter(Boolean))) await trx('media').whereIn('id', p).del();
   return { xoa: bo.filter((r) => chon.has(r.id)).map((r) => r.name), giu: giu.filter((r) => chon.has(r.id)).map((r) => r.name) };
 });
 /** Đổi nhiều hàng một lúc: nhóm hàng, đang bán hay ngừng. → số hàng đã đổi */

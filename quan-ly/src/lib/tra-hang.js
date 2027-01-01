@@ -64,7 +64,7 @@ async function tao(orderId, { lines, phi = 0, ngay, method, nhapKho = true, note
   await require('./kho').dongBoDon(); // đơn vừa giao xong phải trừ kho trước rồi mới nhập lại
   const r = await db.transaction(async (trx) => {
     const o = await trx('orders').where({ id: orderId }).modify((q) => db.isMysql && q.forUpdate()).first();
-    const loi = khongTraDuoc(o);
+    const loi = khongTraDuoc(o) || await require('./khoa-so').chan(trx, day) || await require('./khoa-so').chanDon(trx, o);
     if (loi) return { error: loi };
     const t = await tinhTra(o, trx);
     const ds = lines.filter((l) => l.sl !== 0);
@@ -108,6 +108,7 @@ async function huy(id, by) {
     const o = await trx('orders').where({ id: p.order_id }).modify((q) => db.isMysql && q.forUpdate()).first();
     const loi = khongTraDuoc(o);
     if (loi) return { error: `Không hủy phiếu được. ${loi}` };
+    const khoa = await require('./khoa-so').chan(trx, p.ngay) || await require('./khoa-so').chanDon(trx, o); if (khoa) return { error: khoa };
     if (!(await trx('tra_hang').where({ id, da_huy: false }).update({ da_huy: true }))) return { error: 'Phiếu này đã hủy rồi.' };
     const tra = p.tien_hang - p.phi;
     const conPhieu = await coPhieu(o.id, trx);

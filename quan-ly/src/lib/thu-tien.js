@@ -29,6 +29,7 @@ async function thu(orderId, { amount, paidOn, method, note, im = false }, by) {
 async function ghiThu(trx, orderId, { amount, day, method, note }, by) {
   const o = await trx('orders').where({ id: orderId }).modify((q) => db.isMysql && q.forUpdate()).first();
   if (!o) return { error: 'Không tìm thấy đơn.' };
+  const khoa = await require('./khoa-so').chan(trx, day); if (khoa) return { error: khoa };
   const no = conNo(o);
   if (!no) return { error: 'Đơn này không còn nợ (đã thu đủ, đã hủy hoặc đã hoàn tiền).' };
   if (amount > no) return { error: `Khách chỉ còn nợ ${money(no)}, không ghi ${money(amount)} được.` };
@@ -48,6 +49,7 @@ async function xoaThu(id, by) {
   const r = await db.transaction(async (trx) => {
     const t = await trx('thu_tien').where({ id }).modify((q) => db.isMysql && q.forUpdate()).first();
     if (!t) return { error: 'Không tìm thấy lần thu này.' };
+    const khoa = await require('./khoa-so').chan(trx, t.paid_on); if (khoa) return { error: khoa };
     const o = await trx('orders').where({ id: t.order_id }).modify((q) => db.isMysql && q.forUpdate()).first();
     if (o.payment_status === 'refunded') return { error: 'Đơn đã hoàn tiền, không xóa lần thu được.' };
     if (await require('./tra-hang').coPhieu(o.id, trx)) return { error: 'Đơn có phiếu trả hàng, hủy phiếu trả trước rồi mới xóa lần thu.' };
@@ -58,6 +60,7 @@ async function xoaThu(id, by) {
       payment_status: con ? 'deposit' : 'pending', deposit_amount: con, theo_web: false, paid_at: null, ...(con ? {} : { deposit_paid_at: null }),
       handled_log: themLog(o, `Xóa lần thu ${money(t.amount)} ghi nhầm`, by), updated_at: new Date(),
     });
+    await require('./nhat-ky').xoa(trx, { loai: 'thu_tien', nhom: 'tien', ten: `${o.customer_name} (${o.code})`, viec: `Xóa lần thu ${money(t.amount)} ngày ${ymd(t.paid_on)}`, href: `/don-hang/${o.id}`, cu: { thu_tien: [t] }, by });
     return { orderId: o.id, amount: t.amount };
   });
   return r;
@@ -79,12 +82,13 @@ async function gan(orders) {
   const by = new Map(orders.map((o) => [o.id, { qty: 0, qtyTra: 0, von: 0, thieuVon: false }]));
   const ids = [...by.keys()];
   const tra = await require('./tra-hang').daTra(ids); const coCT = new Set(await db('cong_thuc').distinct('product_id').pluck('product_id'));
+  const ks = require('./khoa-so'); const den = await ks.den(); const khoa = new Set(den ? orders.filter((o) => o.status === 'completed' && ks.ngayXong(o) <= den).map((o) => o.id) : []); // đã khóa sổ thì không mượn giá nhập điền về sau
   for (let i = 0; i < ids.length; i += 500) {
     const items = await db('order_items as i').leftJoin('products as p', 'p.id', 'i.product_id').whereIn('i.order_id', ids.slice(i, i + 500))
       .select('i.id', 'i.order_id', 'i.product_id', 'i.qty', 'i.unit_cost', 'p.cost_price');
     for (const it of items) {
       const x = by.get(it.order_id);
-      const c = it.unit_cost ?? (coCT.has(it.product_id) ? null : it.cost_price); // hộp có công thức không mượn giá nhập nguyên hộp
+      const c = it.unit_cost ?? (coCT.has(it.product_id) || khoa.has(it.order_id) ? null : it.cost_price); // hộp có công thức không mượn giá nhập nguyên hộp
       x.qty += Number(it.qty);
       const t = tra.get(it.id) || { qty: 0, kho: 0 };
       x.qtyTra += t.qty;

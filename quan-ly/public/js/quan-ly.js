@@ -366,7 +366,7 @@
   /** Gửi file Excel lên, luôn trả về { loi: [...] , ... }. */
   const guiFile = async (u, file, mb = 5) => {
     if (file.size > mb * 1024 * 1024) return { loi: [`File quá lớn, tối đa ${mb} MB.`] };
-    try { const r = await fetch(u, { method: 'POST', headers: { 'x-csrf-token': $('[name=_csrf]').value, 'content-type': 'application/octet-stream' }, body: await file.arrayBuffer() }); if (r.redirected) { location.reload(); return { loi: ['Đã hết phiên đăng nhập.'] }; } return await r.json(); } catch (_) { return { loi: ['Không gửi được file, thử lại.'] }; }
+    try { const r = await fetch(u, { method: 'POST', headers: { 'x-csrf-token': $('[name=_csrf]').value, 'content-type': 'application/octet-stream' }, body: file }); if (r.redirected) { location.reload(); return { loi: ['Đã hết phiên đăng nhập.'] }; } return await r.json(); } catch (_) { return { loi: ['Không gửi được file, thử lại.'] }; }
   };
   const danhSach = (ds, lop = '') => el('ul', { className: `ds-loi ${lop}` }, ...ds.slice(0, 50).map((t) => el('li', { textContent: t })), ...(ds.length > 50 ? [el('li', { textContent: `và ${ds.length - 50} dòng khác` })] : []));
 
@@ -406,9 +406,16 @@
   if (nb) {
     const o = $('[data-file-ban-sao]'); const kq = $('[data-kq-ban-sao]'); nb.addEventListener('click', () => o.click());
     o.addEventListener('change', async () => {
-      const [f] = o.files; o.value = ''; if (!f || !await hoiLai('Nạp bản sao? Mẫu hàng và tài khoản ở đây được thay bằng của bản sao.', 'Nạp')) return;
-      nb.disabled = true; kq.textContent = 'Đang nạp…'; const r = await guiFile('/cai-dat/nap-ban-sao', f, 30); if (!r.loi.length) { location.href = '/dang-nhap'; return; }
-      nb.disabled = false; kq.textContent = r.loi[0];
+      const laAnh = (f) => f.name.startsWith('anh-'); const ds = [...o.files].sort((a, b) => laAnh(b) - laAnh(a)); o.value = ''; // ảnh trước, số liệu sau
+      if (!ds.length || !await hoiLai('Nạp bản sao? Mẫu hàng và tài khoản ở đây được thay bằng của bản sao.', 'Nạp')) return;
+      const so = ds.filter((f) => !laAnh(f)).length; if (so > 1) { kq.textContent = 'Chỉ chọn một file số liệu, lấy file mới nhất. File ảnh thì chọn hết.'; return; }
+      nb.disabled = true; let anh = 0; const xong = (chu) => { nb.disabled = false; kq.textContent = chu; };
+      for (const [i, f] of ds.entries()) {
+        kq.textContent = ds.length > 1 ? `Đang nạp file ${i + 1}/${ds.length}…` : 'Đang nạp…'; let r = await guiFile('/cai-dat/nap-ban-sao', f, 500);
+        if (r.thieu && await hoiLai(`${r.loi[0]} Vẫn nạp mà không có các ảnh đó?`, 'Vẫn nạp')) r = await guiFile('/cai-dat/nap-ban-sao?thieu=1', f, 500);
+        if (r.loi.length) return xong(r.loi[0]); if (r.don !== undefined) { location.href = '/dang-nhap'; return; } anh += r.anh || 0;
+      }
+      xong(`Đã nạp ${anh} ảnh. Giờ chọn file số liệu.`);
     });
   }
 
@@ -849,7 +856,7 @@
     bangCanh.addEventListener('change', (e) => { if (e.target === het) oDong().filter(thay).forEach((x) => { x.checked = het.checked; }); if (e.target.matches('[data-chon-dong], [data-chon-het]')) dat(); }); bangCanh.addEventListener('doi-trang', dat); bangCanh.addEventListener('doi-dong', () => { oDong().forEach((x) => { if (x.closest('tr').hidden) x.checked = false; }); dat(); });
     $('[data-bo-chon]', daChon).addEventListener('click', () => { oDong().forEach((x) => { x.checked = false; }); dat(); }); dat(); // quay lại trang mà trình duyệt còn nhớ ô đã tích
     const gui = (v, nhom) => { const f = $('#nhieu'); f.elements.ids.value = chon().map((x) => x.value).join(','); f.elements.viec.value = v; f.elements.nhom.value = nhom || ''; f.elements.ve.value = location.pathname + location.search; f.submit(); };
-    const HOI = { ngung: (n) => [`Ngừng kinh doanh ${n} hàng? Hàng không hiện khi bán và nhập nữa, sổ sách giữ nguyên.`, 'Ngừng kinh doanh'], ban: (n) => [`Cho bán lại ${n} hàng?`, 'Đồng ý'], xoa: (n) => [`Xóa ${n} hàng? Xóa rồi không lấy lại được. Hàng đã có giao dịch thì được giữ lại.`, 'Xóa'] };
+    const HOI = { ngung: (n) => [`Ngừng kinh doanh ${n} hàng? Hàng không hiện khi bán và nhập nữa, sổ sách giữ nguyên.`, 'Ngừng kinh doanh'], ban: (n) => [`Cho bán lại ${n} hàng?`, 'Đồng ý'], xoa: (n) => [`Xóa ${n} hàng? Chủ cửa hàng lấy lại được trong 90 ngày, ở Cài đặt, mục Lịch sử thao tác. Hàng đã có giao dịch thì được giữ lại.`, 'Xóa'] };
     document.addEventListener('click', async (e) => { const b = e.target.closest('[data-nhieu]'); if (!b || !$('#nhieu')) return; const n = chon().length; if (n && await hoiLai(...HOI[b.dataset.nhieu](n))) gui(b.dataset.nhieu); });
     $('form[data-doi-nhom]')?.addEventListener('submit', (e) => { e.preventDefault(); gui('nhom', e.target.elements.nhom.value.trim()); });
   }

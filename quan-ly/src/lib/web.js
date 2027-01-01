@@ -53,7 +53,10 @@ async function chepMau() {
   return { moi, anh, loi, tong: hang.length };
 }
 
+const { toDate } = require('./format');
 const ngayGio = (v) => (v ? new Date(v) : null);
+/** Giá trị một ô để so đơn đang có với đơn web gửi: ngày giờ so theo giây, đúng/sai là 1/0. */
+const oSo = (k, v) => (v == null || v === '' ? '' : /_at$/.test(k) ? String(Math.floor(Number(toDate(v)) / 1000)) : String(typeof v === 'boolean' ? Number(v) : v));
 /** 1 đơn từ web → thêm mới / cập nhật / bỏ qua. */
 async function nhanMot(w, tuNgay) {
   const web = { web_status: w.status, web_payment: w.payment_status };
@@ -74,12 +77,22 @@ async function nhanMot(w, tuNgay) {
       ...Object.fromEntries(['source', 'customer_name', 'phone', 'address', 'province', 'nguoi_nhan', 'loi_chuc', 'delivery_date', 'delivery_slot', 'note', 'payment_method', 'payment_status', 'status', 'subtotal', 'discount', 'adjustment', 'adjustment_note', 'shipping_fee', 'vat_fee', 'vat_fee_percent', 'total', 'deposit_amount'].map((k) => [k, w[k] ?? null])),
       deposit_paid_at: ngayGio(w.deposit_paid_at), paid_at: ngayGio(w.paid_at), completed_at: ngayGio(w.completed_at),
     };
+    // Đã khóa sổ: ngày giao xong, ngày nhận tiền về muộn thì tính vào ngày đầu còn mở; đơn nằm trong tháng đã khóa chỉ nhận thêm tiền khách trả và thông tin khách
+    const ks = require('./khoa-so'); const den = await ks.den(trx); let dong = false;
+    if (den) {
+      const mo = new Date(`${ks.ngayMo(den)}T12:00:00+07:00`);
+      for (const k of ['completed_at', 'paid_at', 'deposit_paid_at']) if (don[k] && ks.ngayVN(don[k]) <= den) don[k] = co?.[k] || mo;
+      if (don.status === 'completed' && co?.status !== 'completed' && ks.ngayXong({ created_at: w.created_at, ...don }) <= den) don.completed_at = mo;
+      dong = !!co && !!(await ks.chanDon(trx, co));
+      if (dong) for (const k of ['status', 'subtotal', 'discount', 'adjustment', 'adjustment_note', 'shipping_fee', 'vat_fee', 'vat_fee_percent', 'total', 'completed_at', 'delivery_date', ...(w.payment_status === 'refunded' ? ['payment_status', 'deposit_amount', 'paid_at', 'deposit_paid_at'] : [])]) delete don[k];
+      if (dong) { delete don.web_ky; if (!Object.keys(don).some((k) => k !== 'updated_at' && oSo(k, co[k]) !== oSo(k, don[k]))) return ''; } // không nhớ là đã nhận, để mở khóa rồi thì lần soát đủ sau lấy lại
+    }
     if (co) {
       const doi = [co.status !== w.status && ORDER_STATUS[w.status], co.payment_status !== w.payment_status && PAYMENT_STATUS[w.payment_status]].filter(Boolean).join(', ');
       await trx('orders').where({ id: co.id }).update({ ...don, handled_log: themLog(co, doi || 'Cập nhật thông tin', 'web') });
       const dang = await trx('order_items').where({ order_id: co.id }).orderBy('id');
       const gon = (ds) => JSON.stringify(ds.map((i) => [i.product_id, i.name, i.price, i.qty, i.line_total, ct.has(i.product_id) ? null : i.unit_cost]));
-      if (gon(dang) !== gon(items)) { await trx('order_items').where({ order_id: co.id }).del(); await trx('order_items').insert(items.map((i) => ({ ...i, order_id: co.id }))); await tinhVon(co.id); }
+      if (!dong && gon(dang) !== gon(items)) { await trx('order_items').where({ order_id: co.id }).del(); await trx('order_items').insert(items.map((i) => ({ ...i, order_id: co.id }))); await tinhVon(co.id); }
       return 'sua';
     }
     const [id] = await trx('orders').insert({ ...don, web_id: w.id, code: w.code, created_by: 'web', created_at: ngayGio(w.created_at), handled_log: themLog({}, 'Nhận đơn', 'web') });

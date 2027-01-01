@@ -160,6 +160,6 @@ body:not(.pos) .ca-trang .nut-duoi { display: contents; } body:not(.pos) .ca-tra
 @media (max-width: 900px) {
 .hop.hop-hang .dong-x { display: grid; place-items: center; order: 0; } .hop.hop-hang { border-radius: 0 !important; } .hop-hang .fh-chan .chon { flex: 1 0 100%; } .hop.hop-hang .fh-chan > .nut:last-child { min-height: 46px; padding-block: 0; }
 .lap-nhap .dt-form > b { align-self: center; min-height: 0; } .lap-nhap .o-tim:has([data-hang-moi], [data-mo=ncc-moi]) > .tim-xoa { right: 40px; color: var(--mo); font-size: 20px; } .lap-nhap .o-tim:has([data-hang-moi]):has(.tim-xoa) > input:not(:placeholder-shown) { padding-right: 84px; }
-main .ds-trang > .bang:not(.con, .the .bang) { margin-inline: 0; }
+main :is(.ds-trang, .sq) > .bang:not(.con, .the .bang) { margin-inline: 0; }
 }
 @media (max-width: 900px) { .chan-trang { display: none; } } /* chia trang chỉ có trên máy tính */

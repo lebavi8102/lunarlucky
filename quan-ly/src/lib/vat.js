@@ -99,7 +99,7 @@ async function luu(orderId, { xuat, hd = [] }, by) {
   if (hd.some(([, m]) => !MUC_VAO.includes(m))) return { error: 'Mức thuế trên hóa đơn mua vào không hợp lệ.' };
   return db.transaction(async (trx) => {
     const o = await trx('orders').where({ id: orderId }).modify((q) => db.isMysql && q.forUpdate()).first(); if (!o) return { error: 'Không tìm thấy đơn.' };
-    if (o.status === 'cancelled') return { error: 'Đơn đã hủy.' };
+    if (o.status === 'cancelled') return { error: 'Đơn đã hủy.' }; const khoa = await require('./khoa-so').chanDon(trx, o); if (khoa) return { error: khoa };
     if (xuat) { const cu = await vao(hd.map(([id]) => id), trx); const doiHd = hd.filter(([id, m]) => !cu(id).khoa && cu(id).muc !== m); for (const [id, m] of doiHd) await ghiVao(trx, id, m); await ghiDon(trx, orderId); await lamMoi(trx, doiHd.map(([id]) => id), orderId); }
     const doi = !!o.xuat_vat !== !!xuat; await trx('orders').where({ id: orderId }).update({ xuat_vat: !!xuat, ...(doi && { handled_log: require('./orders').themLog(o, xuat ? 'Xuất hóa đơn VAT' : 'Không xuất hóa đơn VAT', by) }), updated_at: new Date() }); return { xuat: !!xuat };
   });

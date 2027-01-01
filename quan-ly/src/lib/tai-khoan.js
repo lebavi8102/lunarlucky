@@ -45,4 +45,5 @@ async function doiQuyen(id, vai, xemVon) {
   await db('users').where({ id }).update({ vai, xem_von: vai !== 'nvkho' && !!xemVon });
   return { ten: u.ten };
 }
-module.exports = { doiQuyen, tao, kiemTra, doiMatKhau };
+const coTen = (dangNhap) => db('users').where({ dang_nhap: chuan(dangNhap) }).first('ten');
+module.exports = { coTen, doiQuyen, tao, kiemTra, doiMatKhau };

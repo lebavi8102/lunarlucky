@@ -46,11 +46,11 @@ async function luu(id, { ten, phone, address, note, noDau, mst }, by) {
   return (await db('nha_cung_cap').where({ id }).update(row)) ? { id } : { error: 'Không tìm thấy nhà cung cấp.' };
 }
 
-async function xoa(id) {
+async function xoa(id, by) {
   const n = (await danhSach()).find((x) => x.id === id);
   if (!n) return { error: 'Không tìm thấy nhà cung cấp.' };
   if (n.phieu.length || n.tra.length) return { error: 'Nhà cung cấp đã có phiếu nhập hoặc lần trả tiền, không xóa được.' };
-  await db('nha_cung_cap').where({ id }).del();
+  await db.transaction(async (trx) => { const cu = await trx('nha_cung_cap').where({ id }).first(); await trx('nha_cung_cap').where({ id }).del(); if (cu) await require('./nhat-ky').xoa(trx, { loai: 'nha_cung_cap', ten: n.ten, viec: 'Xóa nhà cung cấp', cu: { nha_cung_cap: [cu] }, by }); });
   return { ten: n.ten };
 }
 
@@ -64,6 +64,7 @@ async function tra(id, { amount, paidOn, method, note }, by) {
   if (!Number.isInteger(amount) || amount <= 0 || amount > 2000000000) return { error: 'Ghi số tiền trả nhà cung cấp.' };
   const day = /^\d{4}-\d{2}-\d{2}$/.test(String(paidOn || '')) ? paidOn : todayVN();
   if (day > todayVN()) return { error: 'Ngày trả không được ở tương lai.' };
+  const khoa = await require('./khoa-so').chan(db, day); if (khoa) return { error: khoa };
   const n = await db('nha_cung_cap').where({ id }).first();
   if (!n) return { error: 'Không tìm thấy nhà cung cấp.' };
   await db('expenses').insert(dongTra(n, { amount, paidOn: day, method, note }, by));

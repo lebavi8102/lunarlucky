@@ -6,7 +6,7 @@ const { duoc, can } = require('./quyen');
 
 const so = (n) => new Intl.NumberFormat('en-US').format(Number(n) || 0);
 // xem: có một trong các quyền này thì thấy · tien: quyền thấy số tiền (không ghi = ai thấy thông báo cũng thấy tiền) · nhom: nhóm đẩy lên điện thoại (không ghi = chỉ hiện trong chuông)
-const NHOM = { giao: ['Nhắc giao hàng', '7h30 sáng, và 17h cho đơn giao ngày mai'], don: ['Đơn hàng', 'Đơn mới, đổi ngày giao, hủy, giao xong, trả hàng'], nhap: ['Nhập hàng', 'Hàng mới về chờ điền giá, ai nhập, bao nhiêu tiền'], hang: ['Hàng hóa', 'Thiếu hàng cho đơn, sắp hết, hết hạn'], no: ['Khách chưa trả đủ', 'Giao xong 3 ngày mà còn nợ'] };
+const NHOM = { giao: ['Nhắc giao hàng', '7h30 sáng, và 17h cho đơn giao ngày mai'], don: ['Đơn hàng', 'Đơn mới, đổi ngày giao, hủy, giao xong, trả hàng'], nhap: ['Nhập hàng', 'Hàng mới về chờ điền giá, ai nhập, bao nhiêu tiền'], hang: ['Hàng hóa', 'Thiếu hàng cho đơn, sắp hết, hết hạn'], no: ['Khách chưa trả đủ', 'Giao xong 3 ngày mà còn nợ'], may: ['Sao lưu số liệu', 'Hai ngày liền không sao lưu được'] };
 const LOAI = {
   nhap: { xem: ['phieu', 'ncc'], tien: ['von', 'ncc'], nhom: 'nhap', hinh: 'truck' },
   nhap_le: { xem: ['phieu'], tien: ['von'], nhom: 'nhap', hinh: 'truck' }, // không có nhà cung cấp: kế toán không có trang nào thấy phiếu này
@@ -15,6 +15,7 @@ const LOAI = {
   giao: { xem: ['don'], tien: ['kho'], nhom: 'giao', hinh: 'calendar' }, // tien ở đây là phần còn thiếu, chưa đóng: ai xem được kho mới thấy
   hang: { xem: ['kho'], nhom: 'hang', hinh: 'box' }, no: { xem: ['don'], nhom: 'no', hinh: 'clock' }, vat: { xem: ['ncc'], hinh: 'file' },
   thu: { xem: ['don'], hinh: 'wallet' }, ncc: { xem: ['ncc'], hinh: 'building' }, quy: { xem: ['quy'], hinh: 'wallet' },
+  may: { xem: ['chu'], nhom: 'may', hinh: 'cloud' }, // việc của phần mềm, chỉ chủ thấy
 };
 const co = (u, ds) => ds.some((q) => duoc(u, q));
 const duocXem = (u) => Object.keys(LOAI).filter((k) => co(u, LOAI[k].xem));

@@ -1,0 +1,6 @@
+<%- include('_dau') %>
+<%- include('_cd-dau') %>
+<section class="the"><p>Thấy máy lạ, hoặc mất điện thoại, thì bấm Đăng xuất. Máy đó phải gõ lại mật khẩu mới vào được.</p>
+<ul class="cd-may"><% may.forEach((m) => { %><li><%- include('_bt', { ten: /Windows|Mac|Linux/.test(m.may) ? 'maytinh' : 'dienthoai' }) %><div><b><%= m.nguoi %></b><span><%= m.may %></span><small><%= m.day ? 'Máy đang dùng' : `Dùng lúc ${fmt.ngayGio(m.luc)}` %></small></div><% if (!m.day) { %><form action="<%= G %>/cai-dat/may/<%= m.ma %>/ra" method="post" data-hoi="Đăng xuất máy <%= m.may %> của <%= m.nguoi %>?"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="nut xam" type="submit">Đăng xuất</button></form><% } %></li><% }) %></ul></section>
+</div></div>
+<%- include('_cuoi') %>

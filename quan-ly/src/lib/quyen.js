@@ -20,7 +20,7 @@ const DUONG = [
   ['*', /^\/kiem-hang(\/(ds|mon(\/\d+(\/(xoa-)?mau)?)?))?$/, 'dem'], ['*', /^\/hang-moi-ve(\/ds)?$/, 'dem'],
   ['GET', /^\/gia-nhap$/, 'kho'], ['POST', /^\/gia-nhap\/\d+$/, 'kho'], // còn phải xem được giá vốn, xét trong routes/gia-nhap.js
   ['*', /^\/(hang-hoa|nhap-hang|kiem-kho|xuat-khac|dong-hop)(\/|$)/, 'kho'], ['GET', /^\/(can-mua|han-dung)$/, 'kho'],
-  ['*', /^\/nha-cung-cap(\/|$)/, 'ncc'], ['*', /^\/hoa-don-vat(\/|$)/, 'ncc'], ['*', /^\/so-quy(\/|$)/, 'quy'], ['GET', /^\/bao-cao$/, 'von'],
+  ['*', /^\/nha-cung-cap(\/|$)/, 'ncc'], ['*', /^\/hoa-don-vat(\/|$)/, 'ncc'], ['*', /^\/so-quy(\/|$)/, 'quy'], ['GET', /^\/bao-cao(\/thang\/[\d-]+)?$/, 'von'],
 ];
 function duoc(u, viec) {
   if (!u) return false;

@@ -13,7 +13,7 @@
     <div data-ca-mau></div>
     <div class="ts-bang"><table data-bang hidden><thead><tr><th>Món trong 1 set</th><th class="ts-sl">Số lượng 1 set</th><% if (von) { %><th class="r">Giá nhập</th><th class="ts-hd">Hóa đơn vào</th><th class="r">Thành tiền</th><% } %><th></th></tr></thead><tbody data-dong></tbody>
       <% if (von) { %><tfoot><tr><td colspan="2"><label for="ts-cong">Công đóng 1 set</label></td><td class="r"><input id="ts-cong" name="cong" inputmode="numeric" data-tien-o value="<%= b.cong || '' %>" placeholder="0"></td><td class="ts-hd"></td><td></td><td></td></tr><tr class="ts-tong"><td colspan="3">Tiền vốn 1 set</td><td class="ts-hd"></td><td class="r"><b data-tong1></b></td><td></td></tr></tfoot><% } %></table>
-      <p class="trong" data-trong>Chưa chọn món nào.</p></div>
+      <p class="trong" data-trong><svg class="ic" aria-hidden="true"><use href="#i-box"/></svg>Chưa chọn món nào.</p></div>
     <button class="dt ts-them" type="button" data-them-mon>+ Thêm món</button>
   </section>
   <aside class="the ts-tinh">

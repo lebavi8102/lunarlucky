@@ -22,11 +22,11 @@ async function luu(key, b, by) {
   return { key: row.khoa, ten: row.ten };
 }
 
-async function xoa(key) {
+async function xoa(key, by) {
   const k = (await tt.khachHang()).find((x) => x.key === key);
   if (!k || !k.id) return { error: 'Không tìm thấy khách này.' };
   if (k.coDon) return { error: 'Khách đã có đơn, không xóa được.' };
-  await db('khach_hang').where({ id: k.id }).del();
+  await db.transaction(async (trx) => { const cu = await trx('khach_hang').where({ id: k.id }).first(); await trx('khach_hang').where({ id: k.id }).del(); if (cu) await require('./nhat-ky').xoa(trx, { loai: 'khach_hang', ten: k.ten, viec: 'Xóa khách hàng', cu: { khach_hang: [cu] }, by }); });
   return { ten: k.ten };
 }
 module.exports = { luu, xoa };

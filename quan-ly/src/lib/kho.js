@@ -185,6 +185,7 @@ async function huyNhap(phieu, by) {
   const ids = await db('kho_so').where({ phieu }).distinct('product_id').pluck('product_id');
   try {
     return await db.transaction(async (trx) => {
+      const pn = await trx('phieu_nhap').where({ phieu }).first('created_at'); const khoa = pn && await require('./khoa-so').chan(trx, require('./khoa-so').ngayVN(pn.created_at)); if (khoa) return { error: khoa };
       if (db.isMysql) await trx('products').whereIn('id', ids).orderBy('id').forUpdate().select('id');
       if (!(await trx('phieu_nhap').where({ phieu, da_huy: false }).update({ da_huy: true }))) return { error: 'Phiếu này không có hoặc đã hủy.' };
       const giu = await daoPhieu(trx, phieu, by); await trx('hoa_don_vat').where({ phieu }).update({ phieu: null });

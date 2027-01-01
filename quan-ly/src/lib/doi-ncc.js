@@ -13,6 +13,7 @@ async function doiNcc(phieu, { cu, moi }, by) {
     r = await lanLuot(() => db.transaction(async (trx) => {
       const p = await khoa(trx('phieu_nhap').where({ phieu: String(phieu) })).first();
       if (!p || p.da_huy) loi('Phiếu này không có hoặc đã hủy.');
+      const ks = require('./khoa-so'); const dong = await ks.chan(trx, ks.ngayVN(p.created_at)); if (dong) loi(dong);
       if (!p.ncc_id) loi('Phiếu này chưa ghi nhà cung cấp.');
       if (p.ncc_id !== Number(cu)) loi('Phiếu này vừa đổi nhà cung cấp ở máy khác. Xem lại rồi làm tiếp.');
       const n = await trx('nha_cung_cap').where({ id: Number(moi) || 0 }).first(); if (!n) loi('Chọn nhà cung cấp đúng của phiếu này.');

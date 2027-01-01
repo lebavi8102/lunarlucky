@@ -1,3 +1,4 @@
-<%# Doanh thu theo ngày: đường vẽ bằng quan-ly.js, bảng ẩn cho máy đọc màn hình %>
-<div class="bd" data-bd="<%= JSON.stringify(ngay.map((x) => [fmt.ymd(x.ngay), x.tien])) %>"></div>
+<%# Doanh thu theo ngày: cột vẽ bằng giao-dien.js, bảng ẩn cho máy đọc màn hình. caThang: kẻ trục tới hết tháng, ngày chưa tới để trống %>
+<% const truc = ngay.map((x) => [fmt.ymd(x.ngay), x.tien]); if (locals.caThang && ngay.length) { const t = ngay[0].ngay.slice(0, 8); const cuoi = new Date(Date.UTC(Number(t.slice(0, 4)), Number(t.slice(5, 7)), 0)).getUTCDate(); for (let d = Number(ngay.at(-1).ngay.slice(8)) + 1; d <= cuoi; d++) truc.push([fmt.ymd(`${t}${String(d).padStart(2, '0')}`), null]); } %>
+<div class="bd" data-bd="<%= JSON.stringify(truc) %>"></div>
 <div class="an-chu"><table><caption>Doanh thu theo ngày</caption><tbody><% ngay.forEach((x) => { %><tr><td><%= fmt.ymd(x.ngay) %></td><td><%= vnd(x.tien) %></td></tr><% }) %></tbody></table></div>
